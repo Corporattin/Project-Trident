@@ -107,3 +107,7 @@ func _draw():
 		label(250,645,f.result if f.result!="" else "Paused   /   Space to begin or resume",21,C[0])
 		label(250,676,("%d of 15 stopped   •   R to retry"% (f.kills[0]+f.kills[1])) if f.result!="" else "Position escorts and set fire permissions.",16)
 
+
+func _unhandled_key_input(e):
+	if e.is_action_pressed("ui_cancel"):
+		get_tree().change_scene_to_file("res://Patrol.tscn")
