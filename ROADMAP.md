@@ -2,7 +2,7 @@
 
 ## High priority · Coastal realism and shore defence
 
-Planning review · 23 December 2026 · Baseline `a83a130` · All items below are proposed.
+Planning review · 23 December 2026 · Baseline `a83a130` · The table tracks full acceptance goals. Initial coastal rendering and Harbor Shield are playable.
 
 **Art direction.** A believable Caribbean at sea, with a restrained 1980s command display. Keep the animated background, translucent dark glass, legible track symbols and neon accents. Let sunlight, water clarity, weather and materials determine the color of the world.
 
@@ -18,6 +18,10 @@ Planning review · 23 December 2026 · Baseline `a83a130` · All items below are
 | [ ] Shore combat · M7/M8 | Land-based anti-ship cruise missiles and friendly missile defence | An escort and a shore battery can defend the same relief ship, with results in replay |
 
 Start scale, UI layouts, model review and the shore encounter design together. Prove the water and vessel motion on one coast before extending them across the three sectors. Treat depth support as current work. Playable submarines, mine warfare, a larger fleet and campaign persistence follow the first coastal exercise.
+
+## Harbor Shield prototype
+
+F6 launches an independent fictional exercise with coastal launch sites, a friendly battery, a moving relief vessel and two escorts. The exercise records ship and battery outcomes in replay. Next, integrate a geographic harbor with real navigation constraints, improve shore silhouettes and align escort movement with the patrol simulation. The current schematic exercise uses a fixed route and separate scale.
 
 ## Existing milestones
 

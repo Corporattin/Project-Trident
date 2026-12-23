@@ -26,3 +26,8 @@
 - [x] Weather and light response, swell-driven ship motion, surface traffic geometry and O / F4 camera controls
 - [ ] Higher resolution bathymetry, submerged-object visibility tests and underwater gameplay
 - [ ] Finish model, lighting and interface polish and develop shore systems per ROADMAP.md
+
+## Harbor Shield
+- [x] Independent F6 exercise, shore raids, friendly battery and moving relief objective
+- [x] Chart and 3D convoy camera, battery controls, damage and replay
+- [ ] Geographic harbor, terrain-aware escort paths, collision handling and more varied raids

@@ -301,6 +301,7 @@ func act(action):
 		"report": page = "stand"
 		"confirm": world.end_watch()
 		"legacy": get_tree().change_scene_to_file("res://Patrol.tscn")
+		"harbor": get_tree().change_scene_to_file("res://Harbor.tscn")
 		"watch": get_tree().change_scene_to_file("res://Watch.tscn")
 		"log":
 			log_offset = 0
@@ -408,6 +409,7 @@ func _input(e):
 			if page=="home":
 				if k==KEY_F1: act("legacy")
 				if k==KEY_F2: act("watch")
+				if k==KEY_F6: act("harbor")
 			return
 		var keys = {KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
@@ -547,7 +549,7 @@ func home():
 		label(66,469,"TRAINING EXERCISES",14,PINK)
 	btn(65,498,371,"Island Passage     /     F1","legacy")
 	btn(65,544,371,"Southern Watch     /     F2","watch")
-	label(66,610,"Fleet defence    •    L for loadouts before sailing",14,AQUA)
+	btn(65,590,371,"Harbor Shield     /     F6","harbor")
 	if started:
 		label(65,688,world.stamp()+("   PAUSED" if s.paused else "   LIVE   •   Space pauses"),17,AQUA)
 		label(65,721,"Switching exercises discards unsaved orders.",15,MUTED)

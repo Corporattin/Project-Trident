@@ -30,4 +30,6 @@ Invoke-TridentCheck living/chart_test 'Coastal input passed' 850 4
 Invoke-TridentCheck living/weather_test 'Weather input passed' 760 4
 Invoke-TridentCheck loadout_test 'Loadout matrix passed' -Headless
 Invoke-TridentCheck fleet_play 'Equipment and replay passed' 640 6
+Invoke-TridentCheck harbor_test 'Harbor sweep passed' -Headless
+Invoke-TridentCheck harbor_play 'Harbor play passed' 780 6
 Write-Output "All Trident checks passed."

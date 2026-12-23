@@ -37,6 +37,12 @@ All 15 Verify.ps1 checks passed again after this pass. Reviewed menu, approach, 
 
 The geography sampler and ocean shader share a 576 by 384 estimated depth field. A partial bottom mesh underlies shallow water. Terrain relief and intermediate depths are synthetic. The swell drives own-ship heave, pitch and roll visually. Navigation remains two-dimensional. The seven procedural surface profiles in living/traffic_models.gd use approximate dimensions. O locks optics to a visible selected contact and F4 hides the HUD. The patrol replay captures approach, optics and clean views before boarding. Inspect fine horizon aliasing at high magnification in future camera work.
 
+## Harbor Shield | 2026-12-23
+
+F6 or Harbor Shield from the menu instantiates Harbor.tscn. The coastal flag selects the convoy variant of fleet.gd and watch.gd. M follows Mercy, G toggles shore fire, V switches view, J reviews the result and F3 returns. Other Southern Watch controls carry over. This is a compressed fictional port with decorative terrain and no collision model. The fixed-route relief ship has no independent helm. The battery shares target reservations with escorts. The limited preset changes both the seed and stores.
+
+All 17 checks passed, including simulated matrix and viewport play. Reviewed home, tactical, Mercy, pier, replay and limited-stores captures. With unchanged stations the standard preset won 16/16 kit combinations with battery support and 4/16 without. Limited won none at initial stations. Moving Brilliant to chart point (560,280) with limited default kits saved Mercy without a hit. The input test also played through loss with the battery held. These are deterministic fixtures. The GPU reported the existing shader cache warning.
+
 ## Next
 
 Follow ROADMAP.md for the priority visual, depth and shore-system work. Preserve the following gameplay backlog.

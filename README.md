@@ -1,6 +1,6 @@
 # Project Trident | Coastal Watch alpha
 
-Run **Play.cmd** in this folder on Thomas's PC. It opens the Godot 4.8 standard editor executable in game mode. Alternatively import project.godot and press F5 inside the editor. The title screen is animated. Enter opens the briefing, and Enter again takes command. In the briefing, choose USS Gravely with a Seahawk or USCGC Thetis with a Dolphin. Pick Kingston approaches, North coast or Port Antonio. Change the seed for another traffic pattern. Press M to open the Caribbean index. The earlier Island Passage and Southern Watch exercises remain on the main menu. Use F3 from either exercise to return.
+Run **Play.cmd** in this folder on Thomas's PC. It opens the Godot 4.8 standard editor executable in game mode. Alternatively import project.godot and press F5 inside the editor. The title screen is animated. Enter opens the briefing, and Enter again takes command. In the briefing, choose USS Gravely with a Seahawk or USCGC Thetis with a Dolphin. Pick Kingston approaches, North coast or Port Antonio. Change the seed for another traffic pattern. Press M to open the Caribbean index. The main menu also offers Island Passage, Southern Watch and Harbor Shield. Use F3 from an exercise to return.
 
 ## Check out the game
 
@@ -54,7 +54,16 @@ Save before switching exercises, restoring, starting over or closing the game. T
 - Forty-five contact slots cover ships and aircraft. The chart withholds undetected traffic. New arrivals reuse outbound slots. All three leads, their legitimate or unpermitted cargo, ship names and weather time are seeded. The scenario template always includes two assistance calls and one false lead.
 - Positions and clocks are shared. The deck camera compresses distances and uses simplified hulls and animation. Only nearby identified traffic is rendered. Dusk and squalls change visual conditions. The Caribbean overview is an index. The three local waters are separate sectors. The terrain is decorative and the ocean is animated.
 - Manual routes avoid the coastline and its safety margin. Old schematic patrol saves still use reef avoidance. The extra crossing-traffic maneuver applies during shadowing. Keep watch on manual routes. U controls one ship's station relative to another, not fleet formations.
-- Interdiction has release, seizure and rescue outcomes. Armed encounters remain in the separate Southern Watch exercise.
+- Interdiction has release, seizure and rescue outcomes. Armed encounters are in Southern Watch and Harbor Shield.
+
+## Harbor Shield
+
+Press **F6** at the main menu. Escort Mercy, the gold relief ship, past three coastal raids. Keep both escorts afloat until Mercy reaches the pier and the channel is clear. This fictional harbor uses its own compressed chart. The green semicircle shows the shore battery's coverage. The battery shares targets with the escorts and has seven shots.
+
+1. Choose **L** to change equipment before departure. Use **Space** to start or pause and **Tab** for speed.
+2. Select an escort with **1** or **2**, then right-click to move. The escorts stay on station until ordered. **F** toggles the selected ship's defenses. **G** toggles the shore battery. Watch the right panel for Mercy's hull, battery rounds and stops.
+3. Press **M** to follow Mercy, drag to orbit and use **V** to return to the chart. **J** opens replay after the result. Click the timeline to inspect the defense at that point.
+4. **R** retries with your kits. **H** resets with the other stores setting and default kits. For a harder watch, choose limited stores and move Brilliant closer to the pier before the convoy leaves her protective ring.
 
 ## Southern Watch
 

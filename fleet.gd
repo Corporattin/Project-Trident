@@ -30,7 +30,23 @@ var wave = 0
 var result = ""
 var rng = RandomNumberGenerator.new()
 
-func _init(seed_value=1982):
+# Fictional chart coordinates only. The relief ship follows its own route.
+const PIER = Vector2(474,220)
+const BATTERY = Vector2(474,162)
+const SITES = [Vector2(60,180),Vector2(871,180)]
+const COVER = 263
+var harbor = false
+var shore_auto = true
+var shore_stock = 7
+var shore_stops = 0
+var shore_wait = 0
+
+func _init(seed_value=1982,coastal=false):
+	harbor = coastal
+	if harbor:
+		pos.append(Vector2(474,566))
+		hp.append(3)
+		logbook = ["Escort Mercy to the pier."]
 	rng.seed = seed_value
 	spawn()
 
@@ -48,7 +64,7 @@ func set_link(on):
 		logbook.push_front("Independent navigation")
 
 func move(i,point):
-	var lo = Vector2(100,155)
+	var lo = Vector2(100,211 if harbor else 155)
 	var hi = Vector2(820,665)
 	if not formation:
 		dest[i] = point.clamp(lo,hi)
@@ -65,6 +81,8 @@ func record():
 	# A small read-only view of this tick. Objects in the live simulation keep moving.
 	var frame = {"tick":tick, "wave":wave, "result":result, "formation":formation,
 		"tracks":[], "shots":[], "pulses":pulses.duplicate(), "logbook":logbook.slice(0,6)}
+	for key in ["shore_auto","shore_stock","shore_stops","shore_wait"]:
+		frame[key] = get(key)
 	for k in ["pos","dest","heading","ammo","enabled","kills","hp","modules","aux","aux_kills","reload","lockout"]:
 		frame[k] = get(k).duplicate()
 	for track in tracks: frame.tracks.append({"p":track.p,"target":track.target})
@@ -99,6 +117,11 @@ func spawn():
 	wave += 1
 	logbook.push_front("Raid %d   /   Tracks acquired" % wave)
 	for i in range(3+wave):
+		if harbor:
+			var site = i%2 if wave==3 else wave-1
+			var start = SITES[site]+Vector2((i-2)*13,abs(i-2)*-8)
+			tracks.append({"p":start,"target":site if i==1 else 2,"busy":false})
+			continue
 		var a = [0.0,3.14,0.0][wave-1] + (i-2)*0.15
 		if wave == 3 and i%2:
 			a += PI
@@ -111,8 +134,26 @@ func step():
 	advance()
 	record()
 
+func battery_step():
+	shore_wait = maxi(0,shore_wait-1)
+	if not shore_auto or shore_wait or not shore_stock: return
+	var best = INF
+	var pick = null
+	for t in tracks:
+		if t.busy or BATTERY.distance_to(t.p)>COVER: continue
+		var d = t.p.distance_to(pos[t.target])
+		if d<best:
+			best = d
+			pick = t
+	if pick!=null:
+		pick.busy = true
+		shots.append({"p":BATTERY,"track":pick,"ship":2,"aim":pick.p})
+		shore_stock -= 1
+		shore_wait = 33
+
 func advance():
 	tick += 1
+	if harbor: pos[2] = pos[2].move_toward(PIER,.44)
 	pulses = pulses.filter(func(fx):return tick-fx.t<12)
 	for j in 2:
 		if pos[j]!=dest[j]: heading[j] = pos[j].direction_to(dest[j]).angle()
@@ -123,10 +164,10 @@ func advance():
 		if t.p.distance_to(pos[t.target]) < 10:
 			hp[t.target] -= 1
 			pulse(t.p,pos[t.target],"ff725a")
-			logbook.push_front(SHIPS[t.target]+"   /   Hit")
+			logbook.push_front(("Mercy" if t.target==2 else SHIPS[t.target])+"   /   Hit")
 			tracks.erase(t)
 			if hp[t.target] <= 0:
-				result = "Ship lost"
+				result = "Relief ship lost" if t.target==2 else "Ship lost"
 				return
 	for s in shots.duplicate():
 		var t = s.track
@@ -137,14 +178,17 @@ func advance():
 		elif s.p.distance_to(t.p)<1:
 			shots.erase(s)
 			t.busy = false
-			if rng.randf() < [0.71,0.84][s.ship]:
-				kills[s.ship] += 1
+			var system = "Shore battery" if s.ship==2 else SYSTEMS[s.ship]
+			if rng.randf() < [0.71,0.84,0.79][s.ship]:
+				if s.ship==2: shore_stops += 1
+				else: kills[s.ship] += 1
 				pulse(s.p,s.p,"4affdf")
 				tracks.erase(t)
-				logbook.push_front(SYSTEMS[s.ship]+"   /   Intercept")
+				logbook.push_front(system+"   /   Intercept")
 			else:
-				logbook.push_front(SYSTEMS[s.ship]+"   /   Miss")
+				logbook.push_front(system+"   /   Miss")
 	close_defence()
+	if harbor: battery_step()
 	for j in 2:
 		if not enabled[j] or reload[j] or not ammo[j]:
 			continue
@@ -162,6 +206,10 @@ func advance():
 			reload[j] = [36,16][j]+(10 if modules[j]==1 else 0)
 	if tracks.is_empty():
 		if wave == 3:
-			result = "Watch complete"
+			if harbor and pos[2]!=PIER:
+				if logbook[0]!="Channel clear. Mercy inbound.":
+					logbook.push_front("Channel clear. Mercy inbound.")
+				return
+			result = "Harbor secure" if harbor else "Watch complete"
 		else:
 			spawn()

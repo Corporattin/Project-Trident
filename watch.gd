@@ -1,5 +1,10 @@
 extends Node2D
+const Traffic = preload("res://living/traffic_models.gd")
 const Fleet = preload("res://fleet.gd")
+@export var coastal = false
+var mercy
+var shore
+var follow_mercy = false
 var live = Fleet.new()
 var review = -1
 var fitting = false
@@ -27,6 +32,9 @@ func _ready():
 	sea.z_index = -2
 	add_child(sea)
 	sea.model.hide()
+	if coastal:
+		live = Fleet.new(1982,true)
+		build_harbor()
 	sea.visible = false
 	sea.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	sea.distance = 400
@@ -38,9 +46,24 @@ func _ready():
 		sea.view.add_child(unit)
 		ships.append(unit)
 		var l = 122 if i==0 else 111
-		sea.part(unit,Vector3(-6,1,0),Vector3(l,7,14),"71849a")
-		for j in 10:
-			sea.part(unit,Vector3(l*.5-5+j*1.6,1,0),Vector3(1.7,7,14-j*1.35),"71849a")
+		Traffic.plating(unit,l,15,-2,.6,"343441")
+		Traffic.plating(unit,l,15,.6,4.5,"63778a")
+		Traffic.plating(unit,l,15,4.5,4.75,"354859")
+		for side in [-1,1]:
+			sea.part(unit,Vector3(-7,5.55,side*7.36),Vector3(l*.65,.09,.09),"b4c4c9")
+			for j in 16:
+				sea.part(unit,Vector3(l*(j*.043-.38),5.14,side*7.36),Vector3(.1,.82,.1),"b4c4c9")
+				sea.part(unit,Vector3(j*4.6-40,3.54,side*7.5),Vector3(.68,.56,.1),"162732")
+			sea.part(unit,Vector3(13,13,side*6.7),Vector3(24,.6,1.1),"687c89")
+			sea.part(unit,Vector3(-9,11,side*5.5),Vector3(10,2,2.4),"384858")
+			sea.part(unit,Vector3(-9,12,side*5.5),Vector3(6,1.3,2.1),"b8bdaf")
+		sea.part(unit,Vector3(-8,20,0),Vector3(10.2,2.5,8.2),"273543")
+		sea.part(unit,Vector3(24,15.2,0),Vector3(9,.75,13),"8197a6")
+		for k in 6:
+			sea.part(unit,Vector3(27.6,14,k*2-5),Vector3(.26,1.6,.18),"91a7ad")
+		for h in [20,25,28]:
+			sea.part(unit,Vector3(10,h,0),Vector3(.75,.5,36-h),"415563")
+		sea.part(unit,Vector3(10,34,0),Vector3(.26,6,.26),"667980")
 		sea.part(unit,Vector3(14,9,0),Vector3(26,10,13),"adbcc9")
 		sea.part(unit,Vector3(24,14,0),Vector3(7,1.5,12),"182739")
 		sea.part(unit,Vector3(-27,8,0),Vector3(21,8,13),"93a6bc")
@@ -97,10 +120,38 @@ func ball(color,unlit):
 	return sphere
 
 func offset(p):
-	var delta = (p-f.pos[active])*1.55
+	var delta = (p-f.pos[2 if follow_mercy else active])*1.55
 	return Vector3(delta.x,0,delta.y)
 
+func build_harbor():
+	mercy = Node3D.new()
+	sea.view.add_child(mercy)
+	Traffic.build(sea,mercy,4)
+	mercy.rotation.y = PI/2
+	shore = Node3D.new()
+	sea.view.add_child(shore)
+	sea.part(shore,Vector3(0,0,-125),Vector3(2000,9,300),"857664")
+	sea.part(shore,Vector3(0,3,-145),Vector3(2000,9,300),"465948")
+	sea.part(shore,Vector3(43,0,72),Vector3(18,8,128),"635e5c")
+	for k in 32:
+		var ridge = ball("405664",false)
+		ridge.reparent(shore)
+		ridge.position = Vector3(k*65-995,0,-245-54*sin(k))
+		ridge.scale = Vector3(280,110+85*sin(k*.72),230)
+	for site in [Fleet.BATTERY,Fleet.SITES[0],Fleet.SITES[1]]:
+		var diff = (site-Fleet.BATTERY)*1.55
+		var base = Vector3(diff.x,8,-15)
+		sea.part(shore,base,Vector3(46,12,21),"adb2af")
+		sea.part(shore,base+Vector3.UP*14,Vector3(2,28,2),"344052")
+		sea.part(shore,base+Vector3.UP*28,Vector3(16,6,3),"70859b")
+		for j in 4:
+			sea.part(shore,base+Vector3(32+5*j,5,0),Vector3(3,14,3),"4b5961").rotation.x = .7
+
 func sync_scene():
+	if coastal:
+		mercy.position = offset(f.pos[2])
+		mercy.rotation.x = (3-f.hp[2])*.07
+		shore.position = offset(Fleet.BATTERY)
 	for i in 2:
 		for k in 3: kit_parts[i][k].visible = (f.modules[i]==k+1)
 		ships[i].position = offset(f.pos[i])
@@ -137,6 +188,14 @@ func sync_scene():
 		m.rotation.y = -s.p.direction_to(s.aim).angle()
 	sea.update_scene(f.tick*.05,0,false,false)
 
+func follow_convoy():
+	if not follow_mercy or not cinema:
+		sea.yaw = .45
+		sea.pitch = .29
+		sea.distance = 340
+	follow_mercy = true
+	view_mode(true)
+
 func view_mode(state):
 	cinema = state
 	sea.visible = state
@@ -144,7 +203,7 @@ func view_mode(state):
 
 func reset_run(limited,keep=false):
 	var old = live
-	live = Fleet.new(77 if limited else 1982)
+	live = Fleet.new(77 if limited else 1982,coastal)
 	if limited: live.base_ammo = [7,7]
 	for i in 2: live.fit(i,old.modules[i] if keep else 0)
 	speed = 0
@@ -216,8 +275,13 @@ func _input(e):
 			KEY_SPACE:
 				if review==live.history.size()-1 and review>=0: review = 0
 				speed = 1 if speed == 0 else 0
-			KEY_1: active = 0
-			KEY_2: active = 1
+			KEY_1: active = 0; follow_mercy = false
+			KEY_2: active = 1; follow_mercy = false
+			KEY_M:
+				if coastal:
+					follow_convoy()
+			KEY_G:
+				if coastal and playing: live.shore_auto = not live.shore_auto
 			KEY_F:
 				if playing: live.enabled[active] = not live.enabled[active]
 			KEY_H: reset_run(live.rng.seed!=77)
@@ -240,6 +304,11 @@ func _input(e):
 			return
 		if e.button_index not in [1,2]: return
 		var p = e.position
+		if coastal and e.button_index==1 and Rect2(950,462,313,86).has_point(p):
+			if p.y<505:
+				follow_convoy()
+			elif playing: live.shore_auto = not live.shore_auto
+			return
 		if review>=0 and Rect2(37,658,860,52).has_point(p):
 			review = roundi(clampf((p.x-50)/834.0,0,1)*(live.history.size()-1))
 			speed = 0
@@ -256,6 +325,7 @@ func _input(e):
 		if p.y < 78 and p.x > 945:
 			speed = [0,1,2][clampi(int((p.x-945)/110),0,2)]
 		elif p.x > 935 and p.y > 155 and p.y < 465:
+			follow_mercy = false
 			active = int((p.y-155)/155)
 			if p.x > 1160 and playing:
 				live.enabled[active] = not live.enabled[active]
@@ -263,6 +333,7 @@ func _input(e):
 			if e.button_index == MOUSE_BUTTON_RIGHT and playing:
 				live.move(active,p)
 			elif e.button_index == MOUSE_BUTTON_LEFT:
+				follow_mercy = false
 				active = 0 if p.distance_to(f.pos[0]) < p.distance_to(f.pos[1]) else 1
 func label(x,y,s,size=16,col=WHITE):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,col)
@@ -275,7 +346,7 @@ func _draw():
 		box(0,0,1280,80,Color("090922df"))
 		box(935,80,345,720,Color("090922da"))
 		box(0,732,935,68,Color("090922df"))
-		label(30,118,"FOLLOW   /   HMS "+Fleet.SHIPS[active]+"    •    Drag to orbit",16)
+		label(30,118,"FOLLOW   /   "+("Mercy" if follow_mercy else "HMS "+Fleet.SHIPS[active])+"    •    Drag to orbit",16)
 	else:
 		box(0,0,1280,800,Color("090922"))
 		box(0,80,935,652,Color("101332"))
@@ -284,17 +355,18 @@ func _draw():
 		for i in 13:
 			box(0,105+i*50,935,1,Color("20254a"))
 	label(30,49,"TRIDENT",27,C[0])
-	label(195,47,"SOUTHERN WATCH    /    SOUTH ATLANTIC    •    1982",16)
+	label(195,47,"HARBOR SHIELD    /    RELIEF CONVOY" if coastal else "SOUTHERN WATCH    /    SOUTH ATLANTIC    •    1982",16)
 	label(745,47,"T+ %03ds    RAID  %d/3" % [int(f.tick/20.0),f.wave],16,GOLD)
 	for i in 3:
 		box(948+110*i,18,100,44,C[0] if speed==i else Color("162e3d"))
 		label(968+110*i,46,["PAUSE","   1×","   2×"][i],16,Color("071925") if speed==i else WHITE)
-	if not cinema: label(26,114,("LIMITED STORES" if live.rng.seed == 77 else "EXERCISE  01") + "     /     Protect both ships",16,DIM)
+	if not cinema: label(26,114,("LIMITED" if live.rng.seed==77 else "COASTAL")+"   /   Escort Mercy to the pier" if coastal else ("LIMITED STORES" if live.rng.seed == 77 else "EXERCISE  01") + "     /     Protect both ships",16,DIM)
 	label(966,126,"TASK GROUP" if review<0 else "REPLAY   /   READ ONLY",20)
 	if review<0 and not fitting:
 		action_button(538,90,191,"L   Refit" if live.result else ("B   Linked" if f.formation else "B   Link orders"),f.formation)
 	if not fitting and (live.result or live.tick==0):
 		action_button(739,90,173,("J   Exit replay" if review>=0 else "J   Replay") if live.result else "L   Loadouts",true)
+	if coastal and not cinema: harbor_chart()
 	if f.formation and not cinema: draw_dashed_line(f.pos[0],f.pos[1],Color("6fbaf799"),1.4,5)
 	for fx in f.pulses:
 		if cinema: break
@@ -336,12 +408,18 @@ func _draw():
 		draw_line(p,p+p.direction_to(f.pos[t.target])*20,RED,2)
 		draw_arc(p,8,0,TAU,4,RED,2,true)
 	for s in ([] if cinema else f.shots):
-		draw_line(f.pos[s.ship],s.p,Color(GOLD,0.45),2)
+		draw_line(Fleet.BATTERY if s.ship==2 else f.pos[s.ship],s.p,Color(GOLD,0.45),2)
 		draw_circle(s.p,4,GOLD)
-	label(967,506,"WATCH LOG",17,DIM)
-	label(1104,506,"%d / 15 stopped"%(f.kills[0]+f.kills[1]),15)
-	for i in mini(6,f.logbook.size()):
-		label(967,542+i*30,f.logbook[i],15,GOLD if i==0 else WHITE)
+	var ly = 584 if coastal else 506
+	if coastal:
+		box(952,464,310,84,Color("142841"))
+		box(952,464,3,84,Color("ffda91"))
+		label(969,492,"M   Mercy     /     Hull %d of 3"%f.hp[2],16,Color("ffda91"))
+		label(969,529,"G   Shore   %s     x %d    /    %d stops"%["AUTO" if f.shore_auto else "HOLD",f.shore_stock,f.shore_stops],15,C[0] if f.shore_auto else GOLD)
+	label(967,ly,"WATCH LOG",17,DIM)
+	label(1104,ly,"%d / 15 stopped"%(f.kills[0]+f.kills[1]+f.shore_stops),15)
+	for i in mini(5 if coastal else 6,f.logbook.size()):
+		label(967,ly+36+i*30,f.logbook[i],15,GOLD if i==0 else WHITE)
 	if review>=0:
 		box(26,608,884,110,Color("090e24f4"))
 		label(50,645,"REPLAY     /     %04.1f s"%[review/20.0],18,C[0])
@@ -351,18 +429,41 @@ func _draw():
 		box(50,681,length,4,C[0])
 		draw_circle(Vector2(50+length,683),7,C[0])
 	elif f.result!="":
-		box(143,506,637,207,Color("070f24f9"))
-		box(143,506,637,3,C[0] if f.result=="Watch complete" else RED)
-		label(171,552,f.result,29,C[0] if f.result=="Watch complete" else RED)
+		box(143,506,637,219,Color("070f24f9"))
+		box(143,506,637,3,C[0] if f.result in ["Watch complete","Harbor secure"] else RED)
+		label(171,552,f.result,29,C[0] if f.result in ["Watch complete","Harbor secure"] else RED)
 		for i in 2:
 			label(171,591+30*i,"%s    /    Missiles  %d    •    Auxiliary  %d    •    Hits taken  %d"%[Fleet.SHIPS[i],f.kills[i]-f.aux_kills[i],f.aux_kills[i],3-f.hp[i]],16)
-		label(171,678,"J   Review engagement      L   Refit      R   Repeat with same kits",16,GOLD)
+		if coastal: label(171,653,"Mercy    /    Hull %d of 3       Shore battery    /    %d stopped"%[f.hp[2],f.shore_stops],16,C[0])
+		label(171,697,"J   Review engagement      L   Refit      R   Repeat with same kits",16,GOLD)
 	elif speed==0 and not fitting:
 		box(157,610,622,86,Color("07131fec"))
 		label(181,645,"Paused   /   Space to begin or resume",21,C[0])
-		label(181,676,"L   Fit equipment before departure     •     B   Link escort orders" if not f.tick else "Right-click to move    •    F toggles defence on the selected ship",16)
+		label(181,676,"G   Shore battery    /    M   Follow Mercy    /    L   Loadouts" if coastal else "L   Fit equipment before departure     •     B   Link escort orders" if not f.tick else "Right-click to move    •    F toggles defence on the selected ship",16)
 	label(26,774,"V   Chart / 3D      1 / 2   Select      F   Auto      B   Link      Space   Pause      Tab   Speed      R   Retry      H   Stores      F3   Main",16)
 	if fitting: equipment()
+
+func harbor_chart():
+	var sand = Color("ffda91")
+	var edge = PackedVector2Array()
+	for j in 94:
+		edge.append(Vector2(j*10,190+5*sin(j*.28)+3*cos(j*.7)))
+	var land = edge.duplicate()
+	land.append_array(PackedVector2Array([Vector2(930,138),Vector2(0,138)]))
+	draw_colored_polygon(land,Color("203f49"))
+	draw_polyline(edge,Color("568c86"),2,true)
+	for site in Fleet.SITES:
+		draw_arc(site,10,0,TAU,4,RED,2,true)
+		label(site.x+55 if site.x<400 else site.x-110,site.y-6,"LAUNCH",13,RED)
+	if f.shore_auto and f.shore_stock:
+		draw_arc(Fleet.BATTERY,Fleet.COVER,0,PI,96,Color("80ffafab"),2,true)
+	box(467,155,14,14,C[0] if f.shore_auto else DIM)
+	label(495,168,"SHORE   /   "+("AUTO" if f.shore_auto else "HOLD"),14,C[0])
+	box(489,186,8,46,DIM)
+	var pm = f.pos[2]
+	if pm!=Fleet.PIER: draw_dashed_line(pm,Fleet.PIER,Color(sand,.65),1.5,7)
+	draw_colored_polygon(PackedVector2Array([pm+Vector2(0,-14),pm+Vector2(7,-6),pm+Vector2(7,12),pm+Vector2(-7,12),pm+Vector2(-7,-6)]),sand)
+	label(pm.x+28,pm.y+5,"Mercy",16,sand)
 
 func action_button(x,y,w,title,bright):
 	var tint = Color("1e4756") if bright else Color("18203a")
