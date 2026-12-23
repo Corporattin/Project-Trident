@@ -68,6 +68,14 @@ func run():
 		fast()
 		await process_frame
 	await snap("approach")
+	key(KEY_O)
+	await snap("optics")
+	assert(p.optics and p.ocean.cam.fov<36)
+	key(KEY_F4)
+	await snap("clean")
+	assert(p.clean and p.buttons.is_empty())
+	key(KEY_F4)
+	key(KEY_O)
 	key(KEY_V)
 	var seen_rescue = false
 	var checked_save = false

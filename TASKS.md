@@ -20,3 +20,9 @@
 - [ ] Broader vessel catalogue, equipment provenance and flight-deck management
 - [ ] Multi-ship patrol command, escort station keeping and persistent logistics
 - [ ] More raid patterns and difficulty tuning
+
+## Coastal rendering
+- [x] Blue Current shared nautical scale, shallow bottom mesh and band-derived depth texture
+- [x] Weather and light response, swell-driven ship motion, surface traffic geometry and O / F4 camera controls
+- [ ] Higher resolution bathymetry, submerged-object visibility tests and underwater gameplay
+- [ ] Finish model, lighting and interface polish and develop shore systems per ROADMAP.md

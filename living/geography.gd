@@ -8,6 +8,8 @@ var region
 var center
 var x_scale
 var grid
+const METERS = 1852.0
+var depths = PackedFloat32Array()
 var ras
 var ports = []
 var cache = []
@@ -130,3 +132,31 @@ func nearest_port(p):
 		if ports[i].mooring.distance_to(p)<ports[closest].mooring.distance_to(p):
 			closest = i
 	return closest
+
+# Simulated relief constrained to the existing Natural Earth depth bands.
+# The coarse shore-clearance raster gives the inner shelf a sloping profile.
+func make_depths():
+	if not depths.is_empty(): return
+	depths.resize(CELLS)
+	var floor_m = [0.0,200.0,1000.0,2000.0]
+	var thickness = [200.0,800.0,1000.0,1800.0]
+	for i in CELLS:
+		var band = ras[i]
+		if band>=4: continue
+		var shore_nm = (ras[CELLS+i]+.5)*.125
+		var f = 1.0-exp(-shore_nm*shore_nm*.036)
+		depths[i] = floor_m[band]+thickness[band]*f
+
+func depth_at(point):
+	if not water(point): return 0.0
+	make_depths()
+	var v = (point*8.0-Vector2(.5,.5)).clamp(Vector2.ZERO,Vector2(575,383))
+	var i = int(v.x)+576*int(v.y)
+	var j = i+576 if v.y<383 else i
+	var right = 1 if v.x<575 else 0
+	return lerpf(lerpf(depths[i],depths[i+right],fposmod(v.x,1.0)),
+		lerpf(depths[j],depths[j+right],fposmod(v.x,1.0)),fposmod(v.y,1.0))
+
+func depth_texture():
+	make_depths()
+	return ImageTexture.create_from_image(Image.create_from_data(576,384,false,Image.FORMAT_RF,depths.to_byte_array()))

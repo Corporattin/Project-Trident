@@ -43,6 +43,8 @@ var scene_sun
 var log_offset = 0
 var rendered_course = -PI/2
 var auto_frame = true
+var clean = false
+var optics = false
 
 var last_alert = ""
 var s:
@@ -70,6 +72,8 @@ func _ready():
 	build_models()
 	set_process_input(true)
 
+const Traffic = preload("res://living/traffic_models.gd")
+
 func build_models():
 	for c in s.contacts:
 		var ship = Node3D.new()
@@ -80,15 +84,7 @@ func build_models():
 			ocean.part(ship,Vector3(1,0,0),Vector3(4,.4,26),"b9d2dd")
 			ocean.part(ship,Vector3(-10,2,0),Vector3(4,5,.6),"e55a55")
 			continue
-		var size = [57,52,15,18,37,35,40][c.kind]
-		var tint = ["ad5848","2c4664","147888","eef2f6","c76653","eee9de","8595ab"][c.kind]
-		ocean.part(ship,Vector3(0,1,0),Vector3(size,4,size*.24),tint)
-		ocean.part(ship,Vector3(-size*.27,4,0),Vector3(size*.22,6,size*.2),"e8e9f1")
-		ocean.part(ship,Vector3(-size*.27,7,0),Vector3(size*.2,1,size*.21),"22364e")
-		ocean.part(ship,Vector3(-size*.3,9,0),Vector3(.4,4,.4),"b1bac8")
-		if c.kind in [0,4]:
-			for k in 4:
-				ocean.part(ship,Vector3(size*(.15*k-.09),4,0),Vector3(size*.14,5,size*.21),["108893","ae6d46","ba4642","285488"][k])
+		Traffic.build(ocean,ship,c.kind)
 
 func begin(number):
 	world = Sim.new(number,zone,hull)
@@ -103,8 +99,11 @@ func begin(number):
 	if world.geo:
 		terrain = Terrain.new()
 		terrain.generate(world.geo)
+		ocean.sea.set_shader_parameter("seabed",terrain.bathymetry)
 		ocean.view.add_child(terrain)
 	started = true
+	clean = false
+	optics = false
 	for item in hulls:
 		ocean.view.remove_child(item)
 		item.queue_free()
@@ -182,6 +181,17 @@ func render_ocean(dt):
 	if terrain:
 		terrain.visible = started and not showcase
 		terrain.locate(s.own,rendered_course,light,ocean.rain)
+	var nautical = world.geo!=null and not showcase
+	ocean.sea.set_shader_parameter("mapped",nautical)
+	ocean.sea.set_shader_parameter("origin_nm",s.own)
+	ocean.sea.set_shader_parameter("east",Vector2.from_angle(rendered_course))
+	var sun_alt = .58*daylight
+	var sun_az = -.9-float(s.elapsed)/Sim.LIMIT*1.1-rendered_course
+	var sun_dir = Vector3(cos(sun_az)*cos(sun_alt),sin(sun_alt),sin(sun_az)*cos(sun_alt))
+	scene_sun.look_at(-sun_dir,Vector3.UP)
+	scene_sun.light_color = Color("ffad7c").lerp(Color("fff5e3"),daylight)
+	ocean.sea.set_shader_parameter("to_sun",sun_dir)
+	ocean.sea.set_shader_parameter("mist",Color("ff997d") if showcase else Color("f49b73").lerp(Color("bddbe9"),daylight).lerp(Color("8197ae"),ocean.rain))
 	ocean.sky.set_shader_parameter("sunlight",light)
 	ocean.sky.set_shader_parameter("watch",float(s.elapsed)/Sim.LIMIT if not showcase else -1.0)
 	ocean.sea.set_shader_parameter("sunlight",light)
@@ -202,12 +212,17 @@ func render_ocean(dt):
 		ocean.cam.look_at(center)
 		ocean.sky.set_shader_parameter("horizon",.5-tan(t)/.65)
 	var air_delta = relative(s.air)
-	var helo = air_delta.normalized() * minf(air_delta.length()*185,112+23*air_delta.length())
+	var helo = air_delta*Sim.Map.METERS
+	ocean.water.position = Vector3.ZERO
+	ocean.cam.fov = 36
+	ocean.sky.set_shader_parameter("sun_pixel",ocean.cam.unproject_position(ocean.cam.global_position+sun_dir*1000)/Vector2(1280,800) if ocean.cam.global_basis.z.dot(sun_dir)<0 else Vector2(-4,-4))
 	if s.sortie!=-1 and not showcase:
 		ocean.heli.rotation.y = lerp_angle(ocean.heli.rotation.y,rendered_course-s.air_heading,1.0-exp(-6.0*dt))
-		ocean.heli.position += Vector3(helo.x,0,helo.y)*ocean.lift
+		var diff = Vector3(helo.x,0,helo.y)*ocean.lift
+		ocean.heli.global_position += diff
 		if ocean.follow:
-			ocean.cam.position += Vector3(helo.x,0,helo.y)*ocean.lift
+			ocean.cam.position += diff
+			ocean.water.position = diff
 	else:
 		ocean.heli.rotation.y = 0
 	for c in s.contacts:
@@ -217,11 +232,21 @@ func render_ocean(dt):
 		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			continue
-		var range3d = 112+offset.length()*23
-		var pos = offset.normalized()*range3d
+		var pos = offset*Sim.Map.METERS
 		h.position = Vector3(pos.x,72 if c.kind==7 else .4*sin(scenery+c.id),pos.y)
 		h.rotation.y = rendered_course-c.vel.angle()
 		h.rotation.x = .03*sin(scenery+c.id)
+
+	if optics and not chart and not showcase and not ocean.follow and hulls[s.selected].visible:
+		var length_m = Traffic.LENGTH[selected().kind]
+		var aim = hulls[s.selected].position+Vector3.UP*length_m*.08
+		ocean.cam.position = Vector3(30,25,0)
+		if aim.distance_to(ocean.cam.position)>30:
+			ocean.cam.look_at(aim)
+			ocean.cam.look_at(aim+ocean.cam.basis.x*length_m*.28)
+			ocean.cam.fov = clampf(rad_to_deg(2*atan(length_m*.58/aim.distance_to(ocean.cam.position))),.055,35.)
+			ocean.sky.set_shader_parameter("horizon",.5+ocean.cam.basis.z.y/(-2*tan(deg_to_rad(ocean.cam.fov)*.5)))
+			ocean.sky.set_shader_parameter("sun_pixel",Vector2(-4,-4))
 
 func selected():
 	return s.contacts[s.selected]
@@ -243,6 +268,9 @@ func frame_target():
 	ocean.follow = false
 
 func act(action):
+	if action in ["chart","cam","menu"]:
+		clean = false
+		optics = false
 	var i = s.selected
 	match action:
 		"start": page = "brief"
@@ -327,6 +355,14 @@ func act(action):
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k = e.keycode
+		if page=="" and k in [KEY_F4,KEY_O]:
+			chart = false
+			if k==KEY_F4: clean = not clean
+			else:
+				ocean.follow = false
+				optics = not optics
+				clean = false
+			return
 		if k==KEY_F9:
 			act("load")
 			return
@@ -341,6 +377,9 @@ func _input(e):
 			act("backmap" if page=="atlas" else "map")
 			return
 		if k==KEY_ESCAPE:
+			if clean:
+				clean = false
+				return
 			if page=="atlas":
 				page = map_page
 				return
@@ -464,6 +503,7 @@ func xy(p):
 
 func _draw():
 	buttons.clear()
+	if clean and page=="": return
 	if page=="home":
 		home()
 	elif page=="brief":
@@ -681,7 +721,11 @@ func deck_tags():
 			var v = fposmod(n*.22883+scenery*(1.48+.09*(n%5)),1.0)
 			var a = Vector2(u*1280,v*800)
 			draw_line(a,a+Vector2(-9,25),Color(.7,.86,1,.19*ocean.rain),1.0,true)
-	if ocean.follow:
+	if optics and not ocean.follow and hulls[s.selected].visible:
+		box(26,100,350,37,Color("08112ade"))
+		label(38,125,"OPTICS    /    "+world.code(s.selected)+"     O   Return",16,AQUA)
+		return
+	elif ocean.follow:
 		box(26,100,415,37,Color("08112ade"))
 		label(38,125,world.unit.aircraft+"   /   "+world.flight_status()+"   /   %d min"%int(s.air_left/60.0),16,AQUA)
 	var obj = hulls[s.selected]
@@ -695,7 +739,7 @@ func deck_tags():
 			label(left+8,spot.y-43,title,14,GOLD,186)
 	elif not ocean.follow:
 		box(26,100,376,37,Color("08112ade"))
-		label(38,125,"Selected track outside visual contact",16,MUTED)
+		label(38,125,"Track outside camera view   /   O   Optics" if obj.visible else "Selected track outside visual contact",16,MUTED)
 
 func hud():
 	box(0,0,1280,85,Color("090e24f4"))
@@ -752,7 +796,7 @@ func hud():
 		btn(710+j*62,719,56,str(Sim.RATES[j])+"×","rate"+str(j),1 if s.rate==j else 0)
 	btn(1032,719,211,"On alert   /   "+s.assist,"assist_mode")
 	label(1035,706,"F5  Save    •    F9  Load",15,MUTED)
-	label(22,784,("Right-click   Course / follow      Shift   Append      1–3   Select lead      Tab   Time scale      Space   Pause" if chart else "Drag   Orbit      Wheel   Zoom      V   Chart      C   Flight camera      Tab   Clock      Space   Pause"),15,MUTED)
+	label(22,784,("Right-click   Course / follow      Shift   Append      1–3   Select lead      Tab   Time scale      Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
 
 func closed():
 	return s.leads.filter(func(i): return s.contacts[i].done).size()

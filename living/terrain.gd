@@ -1,9 +1,10 @@
 extends MeshInstance3D
 # Shoreline and distance-to-coast drive the silhouette. Relief is decorative.
-const SCALE = 64.0
-var origin = Vector3.ZERO
+const SCALE = 1852.0
+var bathymetry
 
 func generate(map):
+	bathymetry = map.depth_texture()
 	var vertices = PackedVector3Array()
 	var colors = PackedColorArray()
 	var indices = PackedInt32Array()
@@ -26,10 +27,10 @@ func generate(map):
 			var i = x+289*y
 			var d = dist[i]
 			var mountain = absf(noise.get_noise_2d(x,y))
-			var h = -3.5 if d==0 else 1.2+pow(mini(22,d),.95)*(1.45+6.5*mountain)
+			var h = -maxf(1.2,map.depth_at(Vector2(x,y)*.25)) if d==0 else 3.0+pow(mini(22,d),.95)*(6.5+20.5*mountain)
 			vertices.append(Vector3(x*SCALE*.25,h,y*SCALE*.25))
 			colors.append(Color("bca384") if d<2 else Color("32655c").lerp(Color("615386"),minf(h/69,1.0)))
-			if x<288 and y<192 and (d or dist[i+1] or dist[i+289] or dist[i+290]):
+			if x<288 and y<192 and (d or h > -110 or dist[i+1] or dist[i+289] or dist[i+290]):
 				indices.append_array(PackedInt32Array([i,i+1,i+289,i+1,i+290,i+289]))
 	var verts = []
 	verts.resize(Mesh.ARRAY_MAX)

@@ -2,6 +2,7 @@ extends Node2D
 var view = SubViewport.new()
 var cam = Camera3D.new()
 var model
+var water = MeshInstance3D.new()
 var sea = ShaderMaterial.new()
 var sky = ShaderMaterial.new()
 var course = 0.0
@@ -66,21 +67,24 @@ func _ready():
 		model = doc.generate_scene(data)
 		view.add_child(model)
 		ddg = model
-	var water = MeshInstance3D.new()
 	water.mesh = PlaneMesh.new()
-	water.mesh.size = Vector2(3600,3600)
+	water.mesh.size = Vector2(1800,1800)
 	water.mesh.subdivide_width = 500
 	water.mesh.subdivide_depth = 500
 	sea.shader = load("res://sea.gdshader")
+	water.custom_aabb = AABB(Vector3(-26100,-3,-26100),Vector3(52200,6,52200))
 	water.material_override = sea
 	view.add_child(water)
 	view.add_child(cam)
 	cam.fov = 36
-	cam.far = 4000
+	cam.near = .5
+	cam.far = 36000
 	var sun = DirectionalLight3D.new()
 	view.add_child(sun)
 	sun.rotation_degrees = Vector3(-32,-50,0)
-	sun.light_color = Color("ffbaac")
+	sun.light_color = Color("fff2d9")
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 650
 	sun.light_energy = 1.3
 	var env = Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -117,9 +121,12 @@ func update_scene(t,dt,flying,menu):
 	sky.set_shader_parameter("clock",t)
 	sea.set_shader_parameter("rain",rain)
 	sky.set_shader_parameter("rain",rain)
-	model.rotation.x = sin(t*.94)*(.018+rain*.038)
-	model.rotation.z = sin(t*.57)*(.002+rain*.011)
-	model.position.y = sin(t*1.2)*.18
+	var half_length = 35.0 if cutter else 68.0
+	var beam = 5.0 if cutter else 9.0
+	var response = .85 if cutter else .60
+	model.rotation.x = response*atan2(swell(0,-beam,t)-swell(0,beam,t),2*beam)
+	model.rotation.z = response*atan2(swell(half_length,0,t)-swell(-half_length,0,t),2*half_length)
+	model.position.y = response*(swell(0,0,t)*.5+.25*(swell(-half_length,0,t)+swell(half_length,0,t)))
 	lift = move_toward(lift,1.0 if flying else 0.0,dt*.45)
 	heli.position = Vector3(-60+lift*lift*55,6.65+lift*34,34*lift)
 	if cutter:
@@ -142,3 +149,6 @@ func update_scene(t,dt,flying,menu):
 	cam.position = focus+radius*Vector3(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
 	cam.look_at(focus)
 	sky.set_shader_parameter("horizon",.5-tan(tilt)/.65)
+
+func swell(x,z,t):
+	return (1.0+rain*1.4)*(.44*sin(x*.057+z*.044+t*1.02)+.22*sin(z*.136-x*.022-t*1.35))

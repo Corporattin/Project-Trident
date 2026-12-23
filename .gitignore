@@ -5,3 +5,7 @@
 *.gd.uid
 *.gdshader.uid
 __pycache__/
+
+*.glb.import
+*.png.import
+*.blend1

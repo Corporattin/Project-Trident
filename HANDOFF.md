@@ -1,6 +1,6 @@
 # Coastal Watch | alpha handoff
 
-Open Play.cmd or import project.godot in the standard Godot 4.8 executable. Git baseline 694071d contains the training scenarios. See git log for the successive workflow, simulation, integration and final validation commits. Work is local.
+Open Play.cmd or import project.godot in the standard Godot 4.8 executable. Git baseline 694071d contains the training scenarios. See git log for the successive workflow, simulation, integration and final validation commits. The private GitHub origin tracks master.
 
 ## State and modules
 
@@ -21,7 +21,7 @@ The rendered input replay clicked through the brief, followed an approaching con
 - Saved worlds keep region, ship, port service, weather, air search and deck-check state. Earlier saves without a zone load on the original schematic test chart. Save tests use isolated files. Never use the player's .blue-current.save as a test fixture.
 - living/catalogue.json records two historical pairings and their exercise settings. Godot reads the ships and helicopters from local GLBs. Regeneration commands and references are in README.md.
 - Southern Watch uses fleet.gd for combat, modules, linked orders and in-memory 20 Hz history. watch.gd switches between the current fleet and a read-only replay view. See docs/Training.md for controls. Standard stores and default kits retain the original defence result. Fitting and retry start a fresh engagement.
-- Gameplay still compresses camera distances. Civilian vessels and the two Southern Watch escorts have simplified models. Ports are offshore exercise points. Depths are broad bands. Weather is procedural. The aircraft uses a shared fuel allowance and a fixed postflight delay. The campaign, a full equipment database, group patrols and realistic damage systems are outstanding.
+- Blue Current now uses 1,852 scene metres per nautical mile for the coast, traffic and deployed helicopter. Legacy exercises retain their own staging. Civilian vessels and the two Southern Watch escorts have simplified models. Ports are offshore exercise points. Depths are broad bands. Weather is procedural. The aircraft uses a shared fuel allowance and a fixed postflight delay. The campaign, a full equipment database, group patrols and realistic damage systems are outstanding.
 
 ## Validation | 2026-12-23
 
@@ -31,7 +31,16 @@ All 15 Verify.ps1 checks passed using standard Godot 4.8. Keyboard and mouse rep
 - All twelve simulated geographic watches closed three cases and answered both calls without collisions. Shore checks rejected land, routed around a blocked headland and verified resupply and reload. The north coast input test used Thetis, zoomed and panned, resupplied, launched a Dolphin area search, restored it, retasked and recalled it and verified the deck lockout. In Port Antonio the squall reduced 6 nm identification to 3.3 nm before the range recovered.
 - The fleet simulation covered all 16 equipment pairings under two store settings. Both ships survived 16 standard and 12 limited runs at the starting stations. Limited stores with a point gun and decoys in the rendered input replay stopped 12 threats, three through auxiliaries. Both ships survived. The replay scrubbed, switched cameras, rejected live orders, retried and verified loss with all defences held. Results come from fixed exercise seeds and do not measure general win chances.
 
+## Coastal rendering pass
+
+All 15 Verify.ps1 checks passed again after this pass. Reviewed menu, approach, optics, mooring, Dolphin, storm and result captures. Seed 62123 finished at 100/100 with no collisions. Fine seams can appear in shallow water.
+
+The geography sampler and ocean shader share a 576 by 384 estimated depth field. A partial bottom mesh underlies shallow water. Terrain relief and intermediate depths are synthetic. The swell drives own-ship heave, pitch and roll visually. Navigation remains two-dimensional. The seven procedural surface profiles in living/traffic_models.gd use approximate dimensions. O locks optics to a visible selected contact and F4 hides the HUD. The patrol replay captures approach, optics and clean views before boarding. Inspect fine horizon aliasing at high magnification in future camera work.
+
 ## Next
+
+Follow ROADMAP.md for the priority visual, depth and shore-system work. Preserve the following gameplay backlog.
+
 
 1. Introduce a second ship to the geographic patrol. Build persistent relative stations and independent assignments for search and rescue.
 2. Add variation to Southern Watch. The default seed is forgiving with every package. Check that improvements have tradeoffs across raid patterns.

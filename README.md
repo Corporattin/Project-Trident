@@ -2,7 +2,13 @@
 
 Run **Play.cmd** in this folder on Thomas's PC. It opens the Godot 4.8 standard editor executable in game mode. Alternatively import project.godot and press F5 inside the editor. The title screen is animated. Enter opens the briefing, and Enter again takes command. In the briefing, choose USS Gravely with a Seahawk or USCGC Thetis with a Dolphin. Pick Kingston approaches, North coast or Port Antonio. Change the seed for another traffic pattern. Press M to open the Caribbean index. The earlier Island Passage and Southern Watch exercises remain on the main menu. Use F3 from either exercise to return.
 
+## Check out the game
+
+Accept the private repository invitation, then clone [Project Trident](https://github.com/Corporattin/Project-Trident) with GitHub Desktop. In Godot 4.8 standard, import the cloned project.godot, wait for asset import and press F5. The Windows scripts expect Godot on the desktop or a TRIDENT_GODOT path for verification. To contribute, fetch the latest master, create a branch, test your changes with Verify.ps1 on Windows and open a pull request. Keep saves, captures and generated caches out of commits.
+
 ## First watch
+
+In Blue Current, press **O** to inspect the selected visible vessel through magnified optics. Press **O** again to return to the orbit camera. **F4** toggles an unobstructed deck view. **V** switches back to the chart. Optics do not identify unknown traffic. The seabed is an illustrative estimate from broad geographic depth bands and shore distance. Do not use it for navigation.
 
 1. **Find T01.** Click the T01 lead, then press F to follow. Right-clicking the track on the chart does both. Press V for the deck camera. The ship turns and accelerates gradually. Gold marks a lead, a question mark beside a grey track marks an old position, and an aqua ring marks visual range.
 2. **Establish identity.** Approach inside the current ID radius or send your helicopter with L. A visual ID shows a name and flag. Hail with H when the track is live. Clear routine traffic and investigate any discrepancy. A paper mismatch alone does not establish guilt.

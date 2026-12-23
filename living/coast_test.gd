@@ -6,6 +6,9 @@ func _initialize():
 		var s = w.s
 		var map = w.geo
 		assert(map.water(s.own))
+		assert(map.depth_at(s.own)>0)
+		for edge in [Vector2(72,48),Vector2(30,48),Vector2(72,0),Vector2.ZERO]:
+			assert(map.depth_at(edge)>=0)
 		for c in s.contacts: assert(map.water(c.pos))
 		for p in map.ports:
 			print(p," ",map.position_text(p.site))
