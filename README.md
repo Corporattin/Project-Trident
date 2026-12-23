@@ -8,3 +8,7 @@ Reference https://www.fast-air.co.uk/falklands-25/
 
 Run Godot with --headless --path . --script test.gd to verify all four firing modes. Keep fleet.gd independent of watch.gd. Next work includes documented ship data, historical magazine validation, 3D models and a C# port when the .NET editor and SDK are available.
 
+
+## Build 0.3
+Enter opens the tactical chart. V switches chart and ocean. C follows the aircraft. Drag to orbit, wheel to zoom the ship. Esc opens the overlay without suspending patrol. Space pauses simulation and ocean. F2 switches scenarios and discards current progress. N restarts. The chase view illustrates flight state at compressed scale. It does not represent chart distances.
+Run Godot --script ui_test.gd with a GPU to test menu continuity and pause. Writes four PNG previews to the parent directory.

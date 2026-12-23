@@ -1,8 +1,8 @@
 extends Node2D
-const M = Color("72ead2")
+const M = Color("42fff0")
 const W = Color("e3f2f7")
-const D = Color("91acbd")
-const Y = Color("ffcc77")
+const D = Color("c1c9ed")
+const Y = Color("ff66be")
 var ship = Vector2(330,445)
 var air = ship
 var contacts = [Vector2(477,270),Vector2(680,390),Vector2(555,578)]
@@ -17,37 +17,16 @@ var model
 var status = "Select a track and press L to inspect."
 var actions = ["L   Launch / inspect","H   Hail vessel","I   Intercept","B   Board with USCG","R   Recover helicopter","N   New patrol"]
 
+var ocean = preload("res://ocean.gd").new()
+var menu = true
+var chart = false
+var started = false
+var clock = 0.0
+var drag = false
 func _ready():
-	var view = SubViewport.new()
-	view.size = Vector2i(420,240)
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	view.transparent_bg = true
-	view.msaa_3d = Viewport.MSAA_4X
-	add_child(view)
-	var doc = GLTFDocument.new()
-	var data = GLTFState.new()
-	if doc.append_from_file("res://gravely.glb",data) == OK:
-		model = doc.generate_scene(data)
-		view.add_child(model)
-	var cam = Camera3D.new()
-	view.add_child(cam)
-	cam.position = Vector3(-80,68,145)
-	cam.look_at(Vector3(0,9,0))
-	cam.fov = 34
-	var sun = DirectionalLight3D.new()
-	view.add_child(sun)
-	sun.rotation_degrees = Vector3(-48,-35,0)
-	sun.light_energy = 0.65
-	var env = Environment.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("a3bdd4")
-	env.ambient_light_energy = 0.32
-	cam.environment = env
-	var panel = TextureRect.new()
-	panel.texture = view.get_texture()
-	panel.position = Vector2(852,98)
-	add_child(panel)
-
+	ocean.z_index = -2
+	add_child(ocean)
+	model = ocean.model
 func order(k):
 	if k == KEY_SPACE:
 		paused = not paused
@@ -79,14 +58,55 @@ func order(k):
 
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
-		order(e.keycode)
-	if e is InputEventMouseButton and e.pressed and e.button_index == 1:
-		for i in 3:
-			if e.position.distance_to(contacts[i])<45:
-				order(KEY_1+i)
-		if Rect2(892,612,346,58).has_point(e.position):
-			order([KEY_L,KEY_H,KEY_I,KEY_B,KEY_R,KEY_N][phase])
-
+		if e.keycode in [KEY_ESCAPE,KEY_M]:
+			menu = not menu
+			started = true
+		elif e.keycode == KEY_C:
+			ocean.follow = not ocean.follow
+			chart = false
+			menu = false
+			started = true
+		elif e.keycode in [KEY_ENTER,KEY_V]:
+			if menu:
+				chart = e.keycode == KEY_ENTER
+			else:
+				chart = not chart
+			started = true
+			menu = false
+		elif not menu or e.keycode in [KEY_SPACE,KEY_F2,KEY_N]:
+			order(e.keycode)
+	if e is InputEventMouseMotion and drag and not menu and not chart:
+		ocean.yaw -= e.relative.x*.008
+		ocean.pitch = clampf(ocean.pitch+e.relative.y*.004,.08,.89)
+	if e is InputEventMouseButton:
+		var p = e.position
+		if e.button_index == 1:
+			drag = e.pressed
+		if not e.pressed:
+			return
+		if e.button_index in [4,5] and not menu and not chart:
+			ocean.distance = clampf(ocean.distance+(10 if e.button_index==5 else -10),85,310)
+		if e.button_index != 1:
+			return
+		if menu:
+			if p.x>55 and p.x<418 and p.y>=341 and p.y<581:
+				var i = int((p.y-341)/60)
+				if i<2:
+					chart = i==0
+					menu = false
+					started = true
+				else:
+					order(KEY_F2 if i==2 else KEY_N)
+		elif p.y<80 and p.x>1070:
+			menu = true
+		elif p.y<80 and p.x>850:
+			chart = not chart
+		elif Rect2(892,612,346,58).has_point(p):
+			order(KEY_SPACE if paused else [KEY_L,KEY_H,KEY_I,KEY_B,KEY_R,KEY_N][phase])
+		elif chart:
+			for i in 3:
+				if p.distance_to(contacts[i])<45:
+					order(KEY_1+i)
 var inspection = 0.0
 func advance(dt):
 	if paused or phase == 5:
@@ -123,33 +143,34 @@ func advance(dt):
 			status = "Aircraft aboard. Patrol complete."
 
 func _process(dt):
-	advance(dt)
-	if model:
-		model.rotation.y = sin(time*.24)*.55
+	if started:
+		advance(dt)
+	if not paused:
+		clock += dt
+	ocean.update_scene(clock,0 if paused else dt,air!=ship or task in [0,1,2],menu)
 	queue_redraw()
-
 func txt(x,y,s,size=17,c=W):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
 
 func land(points):
-	draw_colored_polygon(PackedVector2Array(points),Color("28504e"))
+	draw_colored_polygon(PackedVector2Array(points),Color("29526a"))
 
-func _draw():
-	draw_rect(Rect2(0,0,1280,800),Color("081623"))
-	draw_rect(Rect2(0,90,850,630),Color("0d2b3d"))
+func draw_chart():
+	pass
+	draw_rect(Rect2(0,90,850,630),Color("071331e8"))
 	for i in 17:
-		draw_line(Vector2(i*50,90),Vector2(i*50,720),Color("163849"))
+		draw_line(Vector2(i*50,90),Vector2(i*50,720),Color("203156"))
 	for i in 13:
-		draw_line(Vector2(0,100+i*50),Vector2(850,100+i*50),Color("163849"))
+		draw_line(Vector2(0,100+i*50),Vector2(850,100+i*50),Color("203156"))
 	land([Vector2(0,90),Vector2(710,90),Vector2(573,159),Vector2(413,142),Vector2(285,174),Vector2(212,131),Vector2(0,107)])
 	land([Vector2(0,455),Vector2(84,441),Vector2(182,460),Vector2(241,497),Vector2(140,491),Vector2(89,511),Vector2(0,489)])
 	land([Vector2(850,185),Vector2(739,223),Vector2(803,254),Vector2(836,310),Vector2(716,295),Vector2(709,326),Vector2(850,353)])
 	txt(356,126,"CUBA")
 	txt(51,478,"JAMAICA")
 	txt(784,321,"HAITI")
-	txt(24,52,"TRIDENT    /    ISLAND PASSAGE",25,M)
-	txt(560,50,"CARIBBEAN    •    2025",17)
-	txt(890,50,"01    /    MARITIME INTERDICTION",18,Y)
+
+
+
 	txt(26,690,"CARIBBEAN SEA     /     Schematic chart",15,D)
 	for i in 3:
 		var p = contacts[i]
@@ -170,14 +191,55 @@ func _draw():
 		draw_line(air-Vector2(9,0),air+Vector2(9,0),W,3)
 		draw_line(air-Vector2(0,9),air+Vector2(0,9),W,3)
 		txt(air.x+13,air.y+18,"MH-60R",14)
+	
+func glass(rect):
+	draw_rect(rect,Color("090823cc"))
+	draw_rect(rect,Color("6cddff77"),false,1.5)
+	draw_rect(Rect2(rect.position,Vector2(70,3)),M)
+
+func _draw():
+	var state = "PAUSED" if paused else "LIVE"
+	if menu:
+		glass(Rect2(32,75,412,644))
+		txt(62,127,"T  /  03      NAVAL COMMAND",16,M)
+		txt(61,218,"TRIDENT",73,Y)
+		txt(58,214,"TRIDENT",73,W)
+		for i in 5:
+			draw_rect(Rect2(64+i*12,236,277-i*12,3),Y.lerp(M,i*.25))
+		txt(64,302,"CARIBBEAN   //   ISLAND PASSAGE",17,W)
+		var items = ["Tactical chart","Deck camera","Southern Watch","Restart patrol"]
+		for i in 4:
+			var r = Rect2(55,341+i*60,363,54)
+			var hot = r.has_point(get_global_mouse_position())
+			draw_rect(r,Color("1f829ca6") if hot else Color("34245888"))
+			txt(70,376+i*60,["ENTER","V","F2","N"][i],15,M)
+			txt(153,376+i*60,items[i],20)
+		txt(63,631,state+"   /   "+("USS GRAVELY" if not started else "PATROL    %03d s"%int(time)),17,Y)
+		txt(63,669,status,15,D)
+		draw_rect(Rect2(863,713,417,87),Color("08072199"))
+		txt(883,749,"DDG 107    /    USS GRAVELY",21,W)
+		txt(883,775,"FLIGHT IIA     +     MH-60R",14,M)
+		return
+	glass(Rect2(16,15,1248,60))
+	txt(39,53,"TRIDENT    /    ISLAND PASSAGE",22,M)
+	txt(490,52,state+"     •     2025    /    CARIBBEAN",16,Y)
+	txt(885,52,"V    "+("DECK VIEW" if chart else "CHART"),16)
+	txt(1100,52,"ESC   MENU",16)
+	if chart:
+		draw_chart()
+	glass(Rect2(867,319,396,386))
 	txt(891,357,"USS Gravely",28)
 	txt(891,388,"DDG 107    /    Arleigh Burke • Flight IIA",16,D)
+	txt(891,454,"TRACK  0%d    /    "%(sel+1)+(names[sel] if known[sel] else "Unknown"),15,Y)
 	txt(891,424,"MH-60R    /    "+("On deck" if ship==air else "Airborne"),17,M)
 	txt(891,478,"PATROL   %02d:%02d"%[int(time/60),int(time)%60],16,Y)
 	txt(891,517,"Locate the unregistered cargo vessel.",17)
 	txt(891,554,status,16,M)
 	draw_rect(Rect2(892,612,346,58),M if task==-1 else D)
 	txt(916,648,"Space to resume" if paused else ("In progress…" if task!=-1 else actions[phase]),19,Color("071723"))
-	txt(28,767,"1 / 2 / 3   Select track       Click action or use its key       Space   Pause       N   Restart       F2   Southern Watch       Esc   Return",16)
+	draw_rect(Rect2(0,732,1280,68),Color("08071bc9"))
+	txt(28,767,"1–3   Track      •      Space   Pause      •      C   Follow helo    •    Drag   Orbit    •    Wheel   Ship zoom    •    F2   Watch      •      N   Restart",16)
+
+
 
 

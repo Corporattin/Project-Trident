@@ -6,9 +6,9 @@ var speed = 0
 var credit = 0.0
 const WHITE = Color("e4f1ef")
 const DIM = Color("87a8b7")
-const C = [Color("63e6ce"), Color("7fbaff")]
+const C = [Color("42fff0"), Color("b5a0ff")]
 const RED = Color("ff876e")
-const GOLD = Color("f7cd79")
+const GOLD = Color("ff75c8")
 
 func _process(dt):
 	credit += dt*speed*20
@@ -55,12 +55,12 @@ func box(x,y,w,h,col):
 	draw_rect(Rect2(x,y,w,h),col)
 
 func _draw():
-	box(0,0,1280,800,Color("091521"))
-	box(0,80,935,652,Color("0c2432"))
+	box(0,0,1280,800,Color("090922"))
+	box(0,80,935,652,Color("101332"))
 	for i in 19:
-		box(20+i*50,80,1,652,Color("153442"))
+		box(20+i*50,80,1,652,Color("20254a"))
 	for i in 13:
-		box(0,105+i*50,935,1,Color("153442"))
+		box(0,105+i*50,935,1,Color("20254a"))
 	label(30,49,"TRIDENT",27,C[0])
 	label(195,47,"SOUTHERN WATCH    /    SOUTH ATLANTIC    •    1982",16)
 	label(745,47,"T+ %03ds    RAID  %d/3" % [int(f.tick/20.0),f.wave],16,GOLD)
@@ -101,7 +101,7 @@ func _draw():
 	label(967,506,"WATCH LOG",17,DIM)
 	for i in mini(6,f.logbook.size()):
 		label(967,542+i*30,f.logbook[i],15,GOLD if i==0 else WHITE)
-	label(26,774,"1 / 2   Select ship        Right-click   Move        F   Auto / hold        Space   Play / pause        Tab   Speed        R   Restart      H   Limited stores",17)
+	label(26,774,"1 / 2   Select ship        Right-click   Move        F   Auto / hold        Space   Play / pause        Tab   Speed        R   Reset    H   Limited    Esc   Menu",17)
 	if f.result != "" or speed==0:
 		box(225,610,485,86,Color("07131f"))
 		label(250,645,f.result if f.result!="" else "Paused   /   Space to begin or resume",21,C[0])
@@ -111,3 +111,4 @@ func _draw():
 func _unhandled_key_input(e):
 	if e.is_action_pressed("ui_cancel"):
 		get_tree().change_scene_to_file("res://Patrol.tscn")
+
