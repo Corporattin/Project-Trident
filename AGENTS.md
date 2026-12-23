@@ -1,0 +1,1 @@
+For each build run Verify.ps1, inspect the rendered screenshots in the parent directory and extend input-driven play tests for changed gameplay. Verify a complete player journey and failure cases before reporting success. Record any gaps.

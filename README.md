@@ -16,3 +16,7 @@ Run Godot --script ui_test.gd with a GPU to test menu continuity and pause. Writ
 ## Build 0.4
 Island Passage chart: right-click sets course, Shift + right-click appends, X clears manual movement, up/down select speed. Automatic intercept takes control through recovery. Routes use straight segments and reject land crossings.
 Southern Watch: V switches to the live 3D escort view. 1 and 2 select the camera target. Drag to orbit and scroll to zoom. Give movement orders on the chart. Models and track markers are placeholders. Run nav_test.gd with a GPU to check switching and navigation.
+
+## Build 0.5
+Right-click a track on the chart and use V to follow. Surface identification occurs within a fictional 7.5 nm with unobstructed sight. Civilian contacts clear automatically. Hail the flagged boat, board and seize cargo. Recall the helicopter only if deployed. No lethal response is modeled.
+Verify.ps1 runs the regression suite and input replay using Godot 4.8. The play test clicks the menu, orders approaches to two contacts, switches cameras, hails and boards. Screenshots go to the parent folder.

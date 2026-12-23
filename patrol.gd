@@ -6,7 +6,7 @@ const Y = Color("ff66be")
 var ship = Vector2(330,445)
 var air = ship
 var contacts = [Vector2(477,270),Vector2(680,390),Vector2(555,578)]
-var names = ["Fishing vessel","Registry mismatch","Coastal freighter"]
+var names = ["Fishing vessel","Cargo boat • ID conflict","Coastal freighter"]
 var known = [false,false,false]
 var sel = 0
 var task = -1
@@ -14,7 +14,7 @@ var phase = 0
 var time = 0.0
 var paused = false
 var model
-var status = "Select a track and press L to inspect."
+var status = "Right-click a track or launch aircraft."
 var actions = ["L   Launch / inspect","H   Hail vessel","I   Intercept","B   Board with USCG","R   Recover helicopter","N   New patrol"]
 
 var ocean = preload("res://ocean.gd").new()
@@ -27,6 +27,14 @@ func _ready():
 	ocean.z_index = -2
 	add_child(ocean)
 	model = ocean.model
+	for i in 3:
+		var boat = Node3D.new()
+		ocean.view.add_child(boat)
+		targets.append(boat)
+		ocean.part(boat,Vector3(0,1,0),Vector3(27,4,8),"bf5945")
+		ocean.part(boat,Vector3(-6,5,0),Vector3(8,5,7),"edf0eb")
+		ocean.part(boat,Vector3(-6,8,0),Vector3(7,1,6),"233143")
+		ocean.part(boat,Vector3(6,4,0),Vector3(10,3,6),"6d8594")
 func order(k):
 	if k == KEY_SPACE:
 		paused = not paused
@@ -41,11 +49,17 @@ func order(k):
 	if phase == 0 and k in [KEY_1,KEY_2,KEY_3]:
 		sel = k-KEY_1
 	if phase == 0 and k == KEY_L:
+		airborne = true
 		task = sel
 		status = "Seahawk en route to T0%d."%(sel+1)
 	elif phase == 1 and k == KEY_H:
-		phase = 2
-		status = "Vessel stopped. Close for inspection."
+		if ship.distance_to(contacts[1])<=ID_RANGE:
+			route.clear()
+			phase = 3
+			status = "Vessel stopped. Boarding authorized."
+		else:
+			phase = 2
+			status = "Vessel stopped. Close for inspection."
 	elif phase == 2 and k == KEY_I:
 		if not clear_leg(ship,contacts[1]+Vector2(-45,42)):
 			notice = "Plot a clear approach first"
@@ -144,7 +158,37 @@ func navigate(p,append):
 	notice = ""
 	if not append:
 		route.clear()
+	for i in 3:
+		if p.distance_to(contacts[i])<22:
+			if phase==0 and task==-1:
+				sel = i
+			if not append:
+				ocean.yaw = -1.32
+				ocean.pitch = .34
+				ocean.distance = 265
+				ocean.follow = false
+			p = contacts[i].move_toward(origin,45)
+			if not clear_leg(origin,p):
+				return
+			break
 	route.append(p)
+
+const ID_RANGE = 75.0
+var airborne = false
+var targets = []
+func identify(i):
+	if known[i]:
+		return
+	known[i] = true
+	if i == 1:
+		sel = i
+		phase = 1
+		if task in [0,1,2]:
+			task = -1
+		route.clear()
+		status = "T02 identified. Hail to investigate."
+	elif phase == 0:
+		status = "T0%d civilian cleared. Continue patrol."%(i+1)
 
 var inspection = 0.0
 func advance(dt):
@@ -152,27 +196,28 @@ func advance(dt):
 		return
 	time += dt
 	if route and task != 3:
-		var deck = air==ship and task==-1
+		var deck = not airborne
 		heading = ship.direction_to(route[0]).angle()
 		ship = ship.move_toward(route[0],dt*throttle*12)
 		if deck:
 			air = ship
 		if ship == route[0]:
 			route.pop_front()
+	for i in 3:
+		if ship.distance_to(contacts[i]) <= ID_RANGE and clear_leg(ship,contacts[i]):
+			identify(i)
 	if task in [0,1,2]:
 		air = air.move_toward(contacts[task],dt*92)
 		if air == contacts[task]:
-			known[task] = true
+			var index = task
 			task = -1
-			if sel == 1:
-				phase = 1
-				status = "Registry mismatch. Hail T02."
-			else:
-				status = "Traffic cleared. Inspect another track."
+			identify(index)
 	elif task == 3:
 		var goal = contacts[1]+Vector2(-45,42)
 		heading = ship.direction_to(goal).angle()
 		ship = ship.move_toward(goal,dt*36)
+		if not airborne:
+			air = ship
 		if ship == goal:
 			task = -1
 			phase = 3
@@ -180,24 +225,29 @@ func advance(dt):
 	elif task == 4:
 		inspection += dt
 		if inspection >= 4:
-			phase = 4
+			phase = 4 if airborne else 5
 			task = -1
-			status = "Unlisted cargo secured. Recall aircraft."
+			status = "Cargo seized. Recall aircraft." if airborne else "Cargo seized. Patrol complete."
 	elif task == 5:
 		air = air.move_toward(ship,dt*92)
 		if air == ship:
 			task = -1
 			phase = 5
-			status = "Aircraft aboard. Patrol complete."
+			airborne = false
+			status = "Cargo seized. Aircraft recovered."
 
 func _process(dt):
 	if started:
 		advance(dt)
 	if not paused:
 		clock += dt
-	ocean.course = heading + .68
+	for i in 3:
+		var rel = (contacts[i]-ship).rotated(-heading)*2.4
+		targets[i].position = Vector3(rel.x,0,rel.y)
+		targets[i].visible = not menu and rel.length()<750
+	ocean.course = 0.0
 	ocean.sea.set_shader_parameter("underway",1.0 if not started or route or task==3 else 0.0)
-	ocean.update_scene(clock,0 if paused else dt,air!=ship or task in [0,1,2],menu)
+	ocean.update_scene(clock,0 if paused else dt,airborne,menu)
 	queue_redraw()
 func txt(x,y,s,size=17,c=W):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,c)
@@ -239,6 +289,7 @@ func draw_chart():
 		draw_dashed_line(ship,contacts[1],M)
 	if task == 4:
 		draw_circle(ship.lerp(contacts[1],inspection/4),5,W)
+	draw_arc(ship,ID_RANGE,0,TAU,96,Color(M,.65),1.5,true)
 	var prev = ship
 	for i in route.size():
 		draw_dashed_line(prev,route[i],M,2)
@@ -294,13 +345,16 @@ func _draw():
 	txt(891,454,"TRACK  0%d    /    "%(sel+1)+(names[sel] if known[sel] else "Unknown"),15,Y)
 	txt(891,424,"MH-60R    /    "+("On deck" if ship==air else "Airborne"),17,M)
 	txt(891,478,"PATROL   %02d:%02d"%[int(time/60),int(time)%60],16,Y)
-	txt(891,517,"Locate the unregistered cargo vessel.",17)
+	txt(891,517,"Resolve the registry mismatch.",17)
 	txt(891,554,status,16,M)
+	txt(891,589,"Range %.1f nm    /    ID inside 7.5 nm"%(ship.distance_to(contacts[sel])/10.0),16,D)
 	draw_rect(Rect2(892,612,346,58),M if task==-1 else D)
 	txt(916,648,"Space to resume" if paused else ("In progress…" if task!=-1 else actions[phase]),19,Color("071723"))
 	draw_rect(Rect2(0,732,1280,68),Color("08071bc9"))
 	txt(28,757,"Right-click   Course     Shift + right-click   Append     X   Stop     Up / Down   Speed     1–3   Track     C   Helicopter     Space   Pause",16)
 	txt(28,784,notice if notice else "HDG %03d°     /     %s     /     %d waypoints"%[posmod(roundi(rad_to_deg(heading))+90,360),"Intercept" if task==3 else (["Slow","Cruise","Full"][throttle-1] if route else "Stopped"),route.size()],15,M)
+
+
 
 
 
