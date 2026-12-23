@@ -77,6 +77,9 @@ func order(k):
 
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_F3:
+			get_tree().change_scene_to_file("res://living/Blue.tscn")
+			return
 		if e.keycode in [KEY_ESCAPE,KEY_M]:
 			menu = not menu
 			started = true
@@ -328,6 +331,7 @@ func _draw():
 			txt(153,376+i*60,items[i],20)
 		txt(63,631,state+"   /   "+("USS GRAVELY" if not started else "PATROL    %03d s"%int(time)),17,Y)
 		txt(63,669,status,15,D)
+		txt(63,701,"F3    Living Caribbean",15,M)
 		draw_rect(Rect2(863,713,417,87),Color("08072199"))
 		txt(883,749,"DDG 107    /    USS GRAVELY",21,W)
 		txt(883,775,"FLIGHT IIA     +     MH-60R",14,M)
@@ -351,8 +355,9 @@ func _draw():
 	draw_rect(Rect2(892,612,346,58),M if task==-1 else D)
 	txt(916,648,"Space to resume" if paused else ("In progress…" if task!=-1 else actions[phase]),19,Color("071723"))
 	draw_rect(Rect2(0,732,1280,68),Color("08071bc9"))
-	txt(28,757,"Right-click   Course     Shift + right-click   Append     X   Stop     Up / Down   Speed     1–3   Track     C   Helicopter     Space   Pause",16)
+	txt(28,757,"Right-click   Course     Shift + right-click   Append     X   Stop     Up / Down   Speed     1–3   Track     C   Helo   Space   Pause   F3   Main",16)
 	txt(28,784,notice if notice else "HDG %03d°     /     %s     /     %d waypoints"%[posmod(roundi(rad_to_deg(heading))+90,360),"Intercept" if task==3 else (["Slow","Cruise","Full"][throttle-1] if route else "Stopped"),route.size()],15,M)
+
 
 
 

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float clock;
+uniform float sunlight = 1.0;
 uniform float underway = 1.0;
 varying vec3 p;
 float hash(vec2 u){return fract(sin(dot(u,vec2(41.3,289.1)))*43758.54);}
@@ -27,7 +28,8 @@ void fragment(){
  float foam=(1.-smoothstep(.0,5.,trail))*smoothstep(.32,.8,b)*smoothstep(15.,75.,-p.x);
  foam+=smoothstep(76.,94.,-p.x)*(1.-smoothstep(2.,14.,abs(p.z)))*c;
  col=mix(col,vec3(.53,.92,1.),underway*foam*exp(-abs(p.x+80.)*.008));
- ALBEDO=mix(col,vec3(1.,.48,.4),smoothstep(180.,1100.,d));
+ ALBEDO=(.24+.76*sunlight)*mix(col,vec3(1.,.48,.4),smoothstep(180.,1100.,d));
 }
+
 
 

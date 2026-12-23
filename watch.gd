@@ -85,6 +85,7 @@ func _process(dt):
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
+			KEY_F3: get_tree().change_scene_to_file("res://living/Blue.tscn")
 			KEY_V:
 				cinema = not cinema
 				sea.visible = cinema
@@ -185,7 +186,7 @@ func _draw():
 	label(967,506,"WATCH LOG",17,DIM)
 	for i in mini(6,f.logbook.size()):
 		label(967,542+i*30,f.logbook[i],15,GOLD if i==0 else WHITE)
-	label(26,774,"V   Chart / 3D      1 / 2   Ship      Right-click   Chart move      F   Auto      Space   Pause      Tab   Speed      R   Reset      H   Limited      Esc   Menu",16)
+	label(26,774,"V   Chart / 3D      1 / 2   Ship      Right-click   Chart move      F   Auto      Space   Pause      Tab   Speed      R   Reset      H   Limited      F3   Main",16)
 	if f.result != "" or speed==0:
 		box(225,610,485,86,Color("07131f"))
 		label(250,645,f.result if f.result!="" else "Paused   /   Space to begin or resume",21,C[0])
@@ -195,6 +196,7 @@ func _draw():
 func _unhandled_key_input(e):
 	if e.is_action_pressed("ui_cancel"):
 		get_tree().change_scene_to_file("res://Patrol.tscn")
+
 
 
 

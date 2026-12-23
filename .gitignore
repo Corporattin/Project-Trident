@@ -1,1 +1,6 @@
 .godot/
+.blue-current.save*
+.playthrough-save*
+.verify-slot*
+*.gd.uid
+*.gdshader.uid

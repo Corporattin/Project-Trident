@@ -1,7 +1,7 @@
 config_version=5
 [application]
-config/name="Trident | Island Passage"
-run/main_scene="res://Patrol.tscn"
+config/name="Trident | Living Caribbean"
+run/main_scene="res://living/Blue.tscn"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=800
@@ -12,3 +12,4 @@ window/stretch/mode="canvas_items"
 renderer/rendering_method="gl_compatibility"
 [debug]
 file_logging/enable_file_logging=false
+

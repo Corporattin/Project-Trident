@@ -1,10 +1,26 @@
 $ErrorActionPreference = "Stop"
-Set-Location $PSScriptRoot
+Set-Location -LiteralPath $PSScriptRoot
 $engine = "$HOME\Desktop\Godot_v4.8-stable_win64.exe"
-foreach ($case in @("test","nav_test","patrol_test","ui_test","play_test")) {
-    $frames = if ($case -eq "play_test") {550} else {50}
-    $out = & $engine --fixed-fps 30 --log-file "$env:TEMP\Trident-$case.log" --script "$case.gd" --quit-after $frames 2>&1 | Out-String
-    Write-Output $out
-    $marker = if ($case -eq "test") {"Watch complete"} else {"passed"}
-    if ($LASTEXITCODE -ne 0 -or $out -match "SCRIPT ERROR|Assertion failed|Parse Error" -or $out -notmatch $marker) { throw "$case failed or timed out" }
+if ($env:TRIDENT_GODOT) { $engine = $env:TRIDENT_GODOT }
+function Invoke-TridentCheck {
+    param([string]$Case,[string]$Expected,[int]$Frames=50,[int]$Fps=30,[switch]$Headless)
+    $flags = @("--fixed-fps",$Fps,"--log-file","$env:TEMP\Trident-$([IO.Path]::GetFileName($Case)).log","--script","$Case.gd","--quit-after",$Frames)
+    if ($Headless) { $flags += "--headless" }
+    $outputText = & $engine @flags 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $clean = $outputText -replace "(?m)^ERROR: Can't create shader cache folder,.*$",""
+    if ($code -ne 0 -or $clean -match "ERROR:|Assertion failed|Parse Error" -or $clean -notmatch $Expected) {
+        Write-Output $outputText
+        throw "$Case failed or timed out"
+    }
+    Write-Output "PASS    $Case"
 }
+Invoke-TridentCheck test '3 Watch complete' -Headless
+Invoke-TridentCheck nav_test 'Navigation and camera passed'
+Invoke-TridentCheck patrol_test 'Patrol passed' -Headless
+Invoke-TridentCheck ui_test 'Menu and pause passed'
+Invoke-TridentCheck play_test 'Ship only patrol passed' 550
+Invoke-TridentCheck living/sim_test 'Simulation passed' -Headless
+Invoke-TridentCheck living/watch_test 'Seed sweep passed' -Headless
+Invoke-TridentCheck living/playthrough 'Living patrol passed' 1850 4
+Write-Output "All Trident checks passed."

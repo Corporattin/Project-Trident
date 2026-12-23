@@ -25,9 +25,9 @@ func _init(number=1):
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
 		"air":HOME, "sortie":-1, "air_left":8100, "board":-1, "finish":0,
 		"inspections":0, "errors":0, "collisions":0, "saved":0, "missed":0, "seized":0,
-		"correct":0, "clear":0, "exits":0, "last_hit":-300, "avoiding":false,
+		"correct":0, "clear":0, "exits":0, "last_hit":-300, "guard":-1, "guard_side":1.0, "avoiding":false,
 		"weather_at":rng.randi_range(4200,6600), "forecast":false, "sunset":false,
-		"rate":2, "assist":"Slow", "last_event":"", "paused":false
+		"rate":1, "assist":"Slow", "last_event":"", "paused":false
 	}
 	var first = rng.randf_range(-PI,PI)
 	var legal = rng.randi_range(0,2)
@@ -159,6 +159,7 @@ func stop():
 	s.path.clear()
 	s.speed = 0.0
 	s.turn = 0
+	s.guard = -1
 	s.avoiding = false
 
 func follow(i,close_in=false):
@@ -179,12 +180,41 @@ func target():
 		return goal if water(goal) else c.fix
 	return s.path[0] if s.path else s.own
 
+# Leave room for crossing traffic while under a follow order. Hold one side
+# until clear so a moving vessel cannot flip the order each simulation tick.
+func traffic_guard(point):
+	if s.follow<0 or point.distance_to(s.own)<.08:
+		s.guard = -1
+		return point
+	var forward = s.own.direction_to(point)
+	var lateral = forward.orthogonal()
+	if s.guard>=0:
+		var d = s.contacts[s.guard].pos-s.own
+		if d.length()>1.4 or d.dot(forward)<-.06 or absf(d.dot(lateral))>.56:
+			s.guard = -1
+	if s.guard<0:
+		for c in s.contacts:
+			if c.kind==7 or c.id==s.follow:
+				continue
+			var d = c.pos-s.own
+			if d.length_squared()>1.0 or d.dot(forward)<0 or absf(d.dot(lateral))>.38:
+				continue
+			s.guard = c.id
+			s.guard_side = -1.0 if d.dot(lateral)>0 else 1.0
+			break
+	if s.guard>=0:
+		var flank = s.contacts[s.guard].pos+lateral*s.guard_side*.72
+		if clear(s.own,flank):
+			return flank
+	return point
+
 func helm(seconds):
 	if s.board>=0:
 		return
 	var dest = target()
 	var point = detour(s.own,dest)
 	s.avoiding = point!=dest
+	point = traffic_guard(point)
 	var gap = s.own.distance_to(point)
 	var desired = s.set_speed
 	if gap<.055:
@@ -201,6 +231,8 @@ func helm(seconds):
 		change = wrapf((point-s.own).angle()-s.course,-PI,PI)
 		s.course += clampf(change,-.024*seconds,.024*seconds)
 	s.turn = signf(change) if absf(change)>.03 else 0
+	if s.guard>=0:
+		desired = minf(desired,14)
 	if absf(change)>.42:
 		desired = minf(desired,5)
 	s.speed = move_toward(s.speed,desired,seconds*.14)
@@ -227,8 +259,8 @@ func traffic(seconds):
 			s.missed += 1
 			note(code(c.id)+" assistance window closed.",true)
 		if not c.held:
-			if c.kind!=7 and c.pos.distance_to(s.own)<.64 and c.vel.dot(s.own-c.pos)>0:
-				c.vel = c.vel.rotated(1.85)
+			if c.kind!=7 and c.pos.distance_to(s.own)<.5 and c.vel.dot(s.own-c.pos)>0:
+				c.vel = s.own.direction_to(c.pos).rotated(.6)*c.vel.length()
 			if c.lead and not c.reacted and c.pos.distance_to(s.own)<5:
 				c.reacted = true
 				c.vel = c.vel.rotated(PI/4)*.76
@@ -263,6 +295,7 @@ func traffic(seconds):
 			else:
 				c.pos = next
 		if c.kind!=7 and c.pos.distance_to(s.own)<.16 and s.speed>1 and s.elapsed-s.last_hit>120:
+
 			s.last_hit = s.elapsed
 			s.collisions += 1
 			stop()
@@ -476,5 +509,8 @@ func load_slot(path):
 	rng.state = s.random_state
 	alert = false
 	return true
+
+
+
 
 
