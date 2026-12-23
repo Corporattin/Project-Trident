@@ -1,0 +1,480 @@
+extends RefCounted
+# Simulation units: nautical miles east/south, knots, seconds since 14:00.
+const SIZE = Vector2(72,48)
+const HOME = Vector2(36,24)
+const REEFS = [Vector2(18,12),Vector2(54,36)]
+const SHOAL = 2.2
+const LIMIT = 21600
+const RATES = [1,5,15,30,60]
+const TYPES = ["Container","Tanker","Fisher","Yacht","Freighter","Cutter","Patrol ship","Airliner"]
+const PORTS = ["Kingston","Colón","San Juan","Cartagena","Bridgetown","Miami","Curaçao","Belize City"]
+const FLAGS = ["Panama","Bahamas","Jamaica","Colombia","Curaçao","USA","Barbados","Belize"]
+const LOADS = ["Containers","Fuel oil","Catch","Passengers","Dry goods","Relief stores","Patrol","Passengers"]
+const PREFIX = ["Coral","Silver","North","Morning","Royal","Blue","Sea","Cape","Isla","Jade","Amber","Port"]
+const SUFFIX = ["Bay","Star","Skye","Runner","Lark","Wave","Dawn","Crown","Fortune","Tide","Rose","Key","Light"]
+const HEADINGS = ["E","SE","S","SW","W","NW","N","NE"]
+var s: Dictionary
+var rng = RandomNumberGenerator.new()
+var alert = false
+
+func _init(number=1):
+	rng.seed = number
+	s = {
+		"version":1, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":22,
+		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "turn":0, "fuel":100.0,
+		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
+		"air":HOME, "sortie":-1, "air_left":8100, "board":-1, "finish":0,
+		"inspections":0, "errors":0, "collisions":0, "saved":0, "missed":0, "seized":0,
+		"correct":0, "clear":0, "exits":0, "last_hit":-300, "avoiding":false,
+		"weather_at":rng.randi_range(4200,6600), "forecast":false, "sunset":false,
+		"rate":2, "assist":"Slow", "last_event":"", "paused":false
+	}
+	var first = rng.randf_range(-PI,PI)
+	var legal = rng.randi_range(0,2)
+	for i in 3:
+		var dir = Vector2.from_angle(first + i*TAU/3.0)
+		var p = HOME+dir*[6.8,12.0,18.0][i]
+		if not clear(HOME,p):
+			p = HOME+dir*14.0
+		var c = create(i,[4,2,0][(i+number)%3],p,dir.orthogonal()*rng.randf_range(4,8))
+		c.lead = true
+		c.illicit = i!=legal
+		c.signal = "Unmatched seal" if rng.randf()<.5 else "Duplicate registry"
+		c.live = true
+		c.lock = 1
+		s.leads.append(i)
+	for i in range(3,5):
+		var c = create(i,3 if i==3 else 2,HOME+Vector2(7,5) * (1 if i==3 else -1),Vector2(-2,1) if i==3 else Vector2(2,-1))
+		c.call_at = (1500 if i==3 else 8400)+rng.randi_range(0,800)
+		c.signal = "Medical evacuation" if i==3 else "Engine failure"
+	for i in range(5,45):
+		var kind = [0,1,2,3,4,0,2,4,5,6,7,0,2][(i+number)%13]
+		var loc = Vector2(rng.randf_range(1,71),rng.randf_range(1,47))
+		while not water(loc) or loc.distance_to(HOME)<3:
+			loc = Vector2(rng.randf_range(1,71),rng.randf_range(1,47))
+		var vel = Vector2.from_angle(rng.randf_range(0,TAU))*[16,13,6,10,12,19,18,225][kind]
+		create(i,kind,loc,vel)
+	s.random_state = rng.state
+	note("On watch. Check all three registry leads.")
+	sense()
+
+func create(id,kind,p,v):
+	var index = (id*17+s.number)%156
+	var a = rng.randi_range(0,7)
+	var c = {"id":id, "kind":kind,"name":PREFIX[index%12]+" "+SUFFIX[int(index/12.0)],
+		"flag":FLAGS[rng.randi_range(0,7)],"from":PORTS[a],"to":PORTS[(a+rng.randi_range(1,7))%8],
+		"pos":p, "vel":v, "live":false, "fix":p, "seen":0, "lock":0, "known":false,
+		"lead":false, "illicit":false, "call_at":0, "deadline":0, "signal":"",
+		"stage":"Open", "held":false, "reacted":false, "report":"", "done":false, "bumps":0}
+	s.contacts.append(c)
+	return c
+
+func stamp(when=-1):
+	var seconds = s.elapsed if when<0 else when
+	return "%02d:%02d"%[14+int(seconds/3600.0),int(seconds/60.0)%60]
+
+func duration(seconds):
+	return "%02dh %02dm"%[int(seconds/3600.0),int(seconds/60.0)%60]
+
+func code(i):
+	return "T%02d"%(i+1)
+
+func note(msg,important=false):
+	s.log.push_front(stamp()+"   "+msg)
+	if s.log.size()>150:
+		s.log.pop_back()
+	if important:
+		s.last_event = msg
+		if s.assist!="Off":
+			alert = true
+			s.rate = mini(1,s.rate)
+			if s.assist=="Pause":
+				s.paused = true
+
+func water(p):
+	if p.x<0 or p.x>SIZE.x or p.y<0 or p.y>SIZE.y:
+		return false
+	for r in REEFS:
+		if p.distance_to(r)<=SHOAL:
+			return false
+	return true
+
+func clear(a,b):
+	if not water(b):
+		return false
+	for r in REEFS:
+		if Geometry2D.get_closest_point_to_segment(r,a,b).distance_to(r)<SHOAL+.02:
+			return false
+	return true
+
+func detour(a,b):
+	if clear(a,b):
+		return b
+	var best = a
+	var cost = INF
+	for r in REEFS:
+		for j in 16:
+			var p = r+Vector2.from_angle(j*PI/8)*3.4
+			if clear(a,p) and clear(p,b) and a.distance_to(p)+p.distance_to(b)<cost:
+				cost = a.distance_to(p)+p.distance_to(b)
+				best = p
+	if best==a:
+		for r in REEFS:
+			if Geometry2D.get_closest_point_to_segment(r,a,b).distance_to(r)<=SHOAL+.02:
+				for j in 16:
+					var p = r+Vector2.from_angle(j*PI/8)*3.4
+					if clear(a,p) and p.distance_to(b)<cost:
+						cost = p.distance_to(b)
+						best = p
+	return best
+
+func weather():
+	return s.elapsed>=s.weather_at and s.elapsed<s.weather_at+2400
+
+func visual_range():
+	return (3.3 if weather() else 6.0) * (.72 if s.elapsed>=14400 else 1.0)
+
+func radar():
+	return 14.0 if weather() else 22.0
+
+func bearing(v):
+	return posmod(roundi(rad_to_deg(v.angle()))+90,360)
+
+func event_active(c):
+	return c.deadline>0 and not c.done
+
+func route(p,append=false):
+	if s.board>=0 or s.result!="":
+		return "Finish boarding before moving"
+	if not water(p):
+		return "Unsafe point • choose open water"
+	if not append:
+		s.path.clear()
+	s.follow = -1
+	s.path.append(p)
+	return "Course plotted"
+
+func stop():
+	s.follow = -1
+	s.path.clear()
+	s.speed = 0.0
+	s.turn = 0
+	s.avoiding = false
+
+func follow(i,close_in=false):
+	var c = s.contacts[i]
+	if s.board>=0 or s.result!="":
+		return "Boarding in progress"
+	if c.kind==7 or c.lock==0:
+		return "Select a surface track"
+	s.path.clear()
+	s.follow = i
+	s.offset = .88 if close_in else 1.65
+	return ("Closing on " if close_in else "Shadowing ")+code(i)
+
+func target():
+	if s.follow>=0:
+		var c = s.contacts[s.follow]
+		var goal = c.fix.move_toward(s.own,s.offset)
+		return goal if water(goal) else c.fix
+	return s.path[0] if s.path else s.own
+
+func helm(seconds):
+	if s.board>=0:
+		return
+	var dest = target()
+	var point = detour(s.own,dest)
+	s.avoiding = point!=dest
+	var gap = s.own.distance_to(point)
+	var desired = s.set_speed
+	if gap<.055:
+		desired = 0.0
+		if s.path and not s.avoiding:
+			s.path.pop_front()
+			if not s.path:
+				note("Waypoint reached. Holding position.")
+		if s.follow>=0 and not s.contacts[s.follow].live:
+			stop()
+			note("Last known position reached. Track lost.",true)
+	var change = 0.0
+	if gap>.001:
+		change = wrapf((point-s.own).angle()-s.course,-PI,PI)
+		s.course += clampf(change,-.024*seconds,.024*seconds)
+	s.turn = signf(change) if absf(change)>.03 else 0
+	if absf(change)>.42:
+		desired = minf(desired,5)
+	s.speed = move_toward(s.speed,desired,seconds*.14)
+	var next = s.own+Vector2.from_angle(s.course)*minf(gap,s.speed*seconds/3600.0)
+	if gap>.055 and absf(change)<1.35 and clear(s.own,next):
+		s.own = next
+	s.fuel = maxf(0,s.fuel-(1.25+pow(s.speed/30.0,2)*17.5)*seconds/3600.0)
+
+func traffic(seconds):
+	for c in s.contacts:
+		if c.call_at>0 and s.elapsed>=c.call_at:
+			c.call_at = 0
+			c.deadline = s.elapsed+3900
+			c.held = true
+			c.done = false
+			c.stage = "SOS"
+			c.report = ""
+			c.known = true
+			s.calls.append(c.id)
+			note("SOS "+code(c.id)+" • "+c.signal+" by "+stamp(c.deadline),true)
+		if event_active(c) and s.elapsed>=c.deadline:
+			c.stage = "Missed"
+			c.done = true
+			s.missed += 1
+			note(code(c.id)+" assistance window closed.",true)
+		if not c.held:
+			if c.kind!=7 and c.pos.distance_to(s.own)<.64 and c.vel.dot(s.own-c.pos)>0:
+				c.vel = c.vel.rotated(1.85)
+			if c.lead and not c.reacted and c.pos.distance_to(s.own)<5:
+				c.reacted = true
+				c.vel = c.vel.rotated(PI/4)*.76
+			var next = c.pos+c.vel*seconds/3600.0
+			if c.lead or c.call_at>0:
+				if next.x<6 or next.x>66:
+					c.vel.x *= -1
+				if next.y<5 or next.y>43:
+					c.vel.y *= -1
+				next = c.pos+c.vel*seconds/3600.0
+			if next.x<0 or next.x>72 or next.y<0 or next.y>48:
+				# Hand off through traffic to a fresh inbound contact.
+				s.exits += 1
+				c.name = PREFIX[(s.exits+c.id)%12]+" "+str(100+s.exits)
+				c.from = c.to
+				c.to = PORTS[(c.id+s.exits)%8]
+				c.known = false
+				c.lock = 0
+				c.live = false
+				c.seen = 0
+				c.report = ""
+				c.stage = "Open"
+				c.done = false
+				if s.follow==c.id:
+					stop()
+					note("Tracked vessel left the sector.",true)
+				if s.sortie==c.id:
+					s.sortie = -2
+				next = Vector2(fposmod(next.x,72),fposmod(next.y,48))
+			if not water(next) and c.kind!=7:
+				c.vel = -c.vel
+			else:
+				c.pos = next
+		if c.kind!=7 and c.pos.distance_to(s.own)<.16 and s.speed>1 and s.elapsed-s.last_hit>120:
+			s.last_hit = s.elapsed
+			s.collisions += 1
+			stop()
+			note("Collision with "+code(c.id)+". Engines stopped.",true)
+	s.random_state = rng.state
+
+func sense():
+	for c in s.contacts:
+		var d = s.own.distance_to(c.pos)
+		var da = s.air.distance_to(c.pos) if s.sortie!=-1 else INF
+		# Port reports give coarse leads. Only local sensors give a live track.
+		var contact = d<=radar() or da<13 or event_active(c) or c.kind==7 or (not c.lead and c.id%3!=0)
+		if contact:
+			c.live = true
+			c.seen = s.elapsed
+			c.fix = c.pos
+			c.lock = 2 if d<radar()*.6 or da<7 else 1
+		else:
+			if c.live and c.id==s.follow:
+				note(code(c.id)+" lost. Proceeding to last fix.",true)
+			c.live = false
+			if c.lead and s.elapsed-c.seen>=600:
+				c.fix = c.pos.snapped(Vector2(2,2))
+				if not water(c.fix):
+					c.fix = c.pos
+				c.seen = s.elapsed
+				c.lock = 1
+			elif not c.lead and s.elapsed-c.seen>=480:
+				c.lock = 0
+		if not c.known and c.kind!=7 and ((d<=visual_range() and clear(s.own,c.pos)) or da<2.0):
+			c.known = true
+			if c.lead:
+				note(code(c.id)+" • "+c.name+" identified. Hail for papers.",true)
+			elif c.id==s.follow or c.id==s.selected:
+				note(code(c.id)+" • "+c.name+" identified.")
+		if c.kind==7:
+			c.known = true
+
+func aircraft(seconds):
+	if s.sortie==-1:
+		s.air = s.own
+		return
+	s.air_left = maxi(0,s.air_left-seconds)
+	if s.sortie>=0 and s.air_left < 600+s.air.distance_to(s.own)*42:
+		s.sortie = -2
+		note("Seahawk returning on fuel reserve.",true)
+	var dest = s.own if s.sortie==-2 else s.contacts[s.sortie].pos
+	s.air = s.air.move_toward(dest,112.0*seconds/3600)
+	if s.sortie==-2 and s.air==s.own:
+		s.sortie = -1
+		note("Aircraft recovered.")
+	if s.air_left<=0 and s.sortie!=-1:
+		s.sortie = -1
+		s.air = s.own
+		s.errors += 1
+		note("Aircraft diverted. No further sorties.",true)
+
+func launch(i):
+	if s.sortie==-2 or s.air_left<1200:
+		return "Aircraft returning or low on fuel"
+	var c = s.contacts[i]
+	if c.lock==0 or c.kind==7:
+		return "Select a surface contact"
+	s.sortie = i
+	note("Seahawk assigned to "+code(i)+".")
+	return "Aircraft tracking "+code(i)
+
+func recall():
+	if s.sortie==-1:
+		return "Aircraft already aboard"
+	s.sortie = -2
+	return "Aircraft returning"
+
+func hail(i):
+	var c = s.contacts[i]
+	if event_active(c):
+		return "Send help with the Assist order"
+	if not c.known or not c.live or c.kind==7:
+		return "Obtain a positive surface ID first"
+	if c.done or c.stage!="Open":
+		return "Radio check already logged"
+	if c.lead:
+		c.held = true
+		c.stage = "Held"
+		c.report = c.signal+" • inspect cargo"
+		note(code(i)+" stopped. "+c.signal+".",true)
+		return "Approach to within 1.5 nm"
+	c.report = "Manifest matches • released"
+	c.done = true
+	c.stage = "Cleared"
+	s.clear += 1
+	note(c.name+" cleared to continue.")
+	return c.report
+
+func board(i):
+	var c = s.contacts[i]
+	if s.board>=0:
+		return "Team already deployed"
+	if c.stage!="Held":
+		return "Hail and obtain a discrepancy first"
+	if c.pos.distance_to(s.own)>1.5 or not clear(s.own,c.pos):
+		follow(i,true)
+		return "Closing • press B again within 1.5 nm"
+	stop()
+	s.board = i
+	s.finish = s.elapsed+240
+	s.inspections += 1
+	note("Team aboard "+c.name+". Four minutes to inspect.")
+	return "Inspecting • advance the clock"
+
+func resolve(i,seize):
+	var c = s.contacts[i]
+	if c.stage!="Evidence":
+		return "Inspect before making a ruling"
+	c.done = true
+	c.stage = "Seized" if seize else "Released"
+	c.held = seize
+	if seize==c.illicit:
+		s.correct += 1
+		if seize:
+			s.seized += 1
+		c.report = "Ruling upheld • "+c.stage
+	else:
+		s.errors += 1
+		c.report = "Review failed • "+c.stage
+	note(code(i)+" • "+c.report,true)
+	return c.report
+
+func assist(i):
+	var c = s.contacts[i]
+	if not event_active(c):
+		return "No active distress call here"
+	if c.pos.distance_to(s.own)>1.7 and (s.sortie==-1 or s.air.distance_to(c.pos)>1.7):
+		follow(i,true)
+		return "Close to 1.7 nm, then press A"
+	c.done = true
+	c.stage = "Assisted"
+	c.held = false
+	c.report = "All safe • assistance complete"
+	s.saved += 1
+	if s.follow==i:
+		stop()
+	note(c.name+" assisted.",true)
+	return "Rescue complete"
+
+func score():
+	var pts = [roundi(35*s.correct/3.0),maxi(0,20-10*s.collisions),mini(15,5*s.inspections),
+		clampi(roundi(s.fuel/6.0),0,10),5*s.saved,maxi(0,10-5*s.errors)]
+	return pts
+
+func end_watch(reason="Stood down"):
+	if s.result!="":
+		return
+	s.result = reason
+	s.paused = true
+	note("End of watch • "+reason)
+
+func step(seconds=2):
+	if s.paused or s.result!="":
+		return
+	s.elapsed += seconds
+	traffic(seconds)
+	helm(seconds)
+	aircraft(seconds)
+	sense()
+	if weather() and not s.forecast:
+		s.forecast = true
+		note("Squall • visibility reduced for 40 min.",true)
+	if s.elapsed>=14400 and not s.sunset:
+		s.sunset = true
+		note("Dusk • shorter visual range.",true)
+	if s.board>=0 and s.elapsed>=s.finish:
+		var c = s.contacts[s.board]
+		c.stage = "Evidence"
+		c.report = "Undeclared crates • no permit" if c.illicit else "Permit matches • seal replaced"
+		s.board = -1
+		note(code(c.id)+" • "+c.report,true)
+	if s.fuel<=0:
+		end_watch("Fuel exhausted")
+	elif s.collisions>=3 or s.errors>=2:
+		end_watch("Relieved of command")
+	elif s.elapsed>=LIMIT:
+		end_watch("Watch expired")
+	elif s.correct+s.errors>=3 and s.leads.all(func(id): return s.contacts[id].done) and s.saved+s.missed>=2 and s.sortie==-1:
+		end_watch("All cases closed")
+
+func save_slot(path):
+	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if file==null:
+		return false
+	file.store_var(s,false)
+	file.flush()
+	var success = file.get_error()==OK
+	file.close()
+	if not success:
+		return false
+	return DirAccess.rename_absolute(path+".tmp",path)==OK
+
+func load_slot(path):
+	var file = FileAccess.open(path,FileAccess.READ)
+	if not file:
+		return false
+	var data = file.get_var(false)
+	file.close()
+	if not data is Dictionary or data.get("version",0)!=1 or data.get("contacts",[]).size()!=45:
+		return false
+	for k in s:
+		if not data.has(k):
+			return false
+	s = data
+	rng.state = s.random_state
+	alert = false
+	return true
+
+
