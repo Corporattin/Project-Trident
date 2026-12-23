@@ -12,3 +12,7 @@ Run Godot with --headless --path . --script test.gd to verify all four firing mo
 ## Build 0.3
 Enter opens the tactical chart. V switches chart and ocean. C follows the aircraft. Drag to orbit, wheel to zoom the ship. Esc opens the overlay without suspending patrol. Space pauses simulation and ocean. F2 switches scenarios and discards current progress. N restarts. The chase view illustrates flight state at compressed scale. It does not represent chart distances.
 Run Godot --script ui_test.gd with a GPU to test menu continuity and pause. Writes four PNG previews to the parent directory.
+
+## Build 0.4
+Island Passage chart: right-click sets course, Shift + right-click appends, X clears manual movement, up/down select speed. Automatic intercept takes control through recovery. Routes use straight segments and reject land crossings.
+Southern Watch: V switches to the live 3D escort view. 1 and 2 select the camera target. Drag to orbit and scroll to zoom. Give movement orders on the chart. Models and track markers are placeholders. Run nav_test.gd with a GPU to check switching and navigation.

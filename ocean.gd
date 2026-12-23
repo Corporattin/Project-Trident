@@ -4,6 +4,7 @@ var cam = Camera3D.new()
 var model
 var sea = ShaderMaterial.new()
 var sky = ShaderMaterial.new()
+var course = 0.0
 var yaw = -0.56
 var pitch = 0.22
 var distance = 232.0
@@ -90,7 +91,7 @@ func update_scene(t,dt,flying,menu):
 	lift = move_toward(lift,1.0 if flying else 0.0,dt*.45)
 	heli.position = Vector3(-60+lift*lift*55,6.65+lift*34,34*lift)
 	rotor.rotation.y += dt*(28 if lift>0 else 0)
-	var angle = yaw + (sin(t*.16)*.19 if menu else 0.0)
+	var angle = yaw + course + (sin(t*.16)*.19 if menu else 0.0)
 	var focus = Vector3(0,11,0)
 	var radius = 211.0 if menu else distance
 	if menu:
@@ -104,6 +105,7 @@ func update_scene(t,dt,flying,menu):
 	cam.position = focus+radius*Vector3(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
 	cam.look_at(focus)
 	sky.set_shader_parameter("horizon",.5-tan(tilt)/.65)
+
 
 
 

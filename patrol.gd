@@ -47,6 +47,11 @@ func order(k):
 		phase = 2
 		status = "Vessel stopped. Close for inspection."
 	elif phase == 2 and k == KEY_I:
+		if not clear_leg(ship,contacts[1]+Vector2(-45,42)):
+			notice = "Plot a clear approach first"
+			return
+		route.clear()
+		notice = ""
 		task = 3
 		status = "Gravely underway."
 	elif phase == 3 and k == KEY_B:
@@ -74,7 +79,13 @@ func _input(e):
 			started = true
 			menu = false
 		elif not menu or e.keycode in [KEY_SPACE,KEY_F2,KEY_N]:
-			order(e.keycode)
+			match e.keycode:
+				KEY_X:
+					route.clear()
+					notice = ""
+				KEY_UP: throttle = mini(3,throttle+1)
+				KEY_DOWN: throttle = maxi(1,throttle-1)
+				_: order(e.keycode)
 	if e is InputEventMouseMotion and drag and not menu and not chart:
 		ocean.yaw -= e.relative.x*.008
 		ocean.pitch = clampf(ocean.pitch+e.relative.y*.004,.08,.89)
@@ -86,6 +97,8 @@ func _input(e):
 			return
 		if e.button_index in [4,5] and not menu and not chart:
 			ocean.distance = clampf(ocean.distance+(10 if e.button_index==5 else -10),85,310)
+		if e.button_index == 2 and chart and not menu and Rect2(10,100,830,610).has_point(p):
+			navigate(p,e.shift_pressed)
 		if e.button_index != 1:
 			return
 		if menu:
@@ -107,11 +120,45 @@ func _input(e):
 			for i in 3:
 				if p.distance_to(contacts[i])<45:
 					order(KEY_1+i)
+var route = []
+var heading = -0.68
+var throttle = 2
+var notice = ""
+func clear_leg(a,b):
+	for poly in COAST:
+		if Geometry2D.is_point_in_polygon(b,poly):
+			return false
+		for i in poly.size():
+			if Geometry2D.segment_intersects_segment(a,b,poly[i],poly[i-1]) != null:
+				return false
+	return true
+
+func navigate(p,append):
+	if phase >= 3 or task==3:
+		notice = "Station locked for boarding"
+		return
+	var origin = route.back() if append and route else ship
+	if not clear_leg(origin,p):
+		notice = "Land ahead  /  choose another leg"
+		return
+	notice = ""
+	if not append:
+		route.clear()
+	route.append(p)
+
 var inspection = 0.0
 func advance(dt):
 	if paused or phase == 5:
 		return
 	time += dt
+	if route and task != 3:
+		var deck = air==ship and task==-1
+		heading = ship.direction_to(route[0]).angle()
+		ship = ship.move_toward(route[0],dt*throttle*12)
+		if deck:
+			air = ship
+		if ship == route[0]:
+			route.pop_front()
 	if task in [0,1,2]:
 		air = air.move_toward(contacts[task],dt*92)
 		if air == contacts[task]:
@@ -124,6 +171,7 @@ func advance(dt):
 				status = "Traffic cleared. Inspect another track."
 	elif task == 3:
 		var goal = contacts[1]+Vector2(-45,42)
+		heading = ship.direction_to(goal).angle()
 		ship = ship.move_toward(goal,dt*36)
 		if ship == goal:
 			task = -1
@@ -147,6 +195,8 @@ func _process(dt):
 		advance(dt)
 	if not paused:
 		clock += dt
+	ocean.course = heading + .68
+	ocean.sea.set_shader_parameter("underway",1.0 if not started or route or task==3 else 0.0)
 	ocean.update_scene(clock,0 if paused else dt,air!=ship or task in [0,1,2],menu)
 	queue_redraw()
 func txt(x,y,s,size=17,c=W):
@@ -155,6 +205,11 @@ func txt(x,y,s,size=17,c=W):
 func land(points):
 	draw_colored_polygon(PackedVector2Array(points),Color("29526a"))
 
+const COAST = [
+[Vector2(0,90),Vector2(710,90),Vector2(573,159),Vector2(413,142),Vector2(285,174),Vector2(212,131),Vector2(0,107)],
+[Vector2(0,455),Vector2(84,441),Vector2(182,460),Vector2(241,497),Vector2(140,491),Vector2(89,511),Vector2(0,489)],
+[Vector2(850,185),Vector2(739,223),Vector2(803,254),Vector2(836,310),Vector2(716,295),Vector2(709,326),Vector2(850,353)]
+]
 func draw_chart():
 	pass
 	draw_rect(Rect2(0,90,850,630),Color("071331e8"))
@@ -162,9 +217,8 @@ func draw_chart():
 		draw_line(Vector2(i*50,90),Vector2(i*50,720),Color("203156"))
 	for i in 13:
 		draw_line(Vector2(0,100+i*50),Vector2(850,100+i*50),Color("203156"))
-	land([Vector2(0,90),Vector2(710,90),Vector2(573,159),Vector2(413,142),Vector2(285,174),Vector2(212,131),Vector2(0,107)])
-	land([Vector2(0,455),Vector2(84,441),Vector2(182,460),Vector2(241,497),Vector2(140,491),Vector2(89,511),Vector2(0,489)])
-	land([Vector2(850,185),Vector2(739,223),Vector2(803,254),Vector2(836,310),Vector2(716,295),Vector2(709,326),Vector2(850,353)])
+	for poly in COAST:
+		land(poly)
 	txt(356,126,"CUBA")
 	txt(51,478,"JAMAICA")
 	txt(784,321,"HAITI")
@@ -185,7 +239,14 @@ func draw_chart():
 		draw_dashed_line(ship,contacts[1],M)
 	if task == 4:
 		draw_circle(ship.lerp(contacts[1],inspection/4),5,W)
-	draw_colored_polygon(PackedVector2Array([ship+Vector2(-12,9),ship+Vector2(15,-12),ship+Vector2(3,11)]),M)
+	var prev = ship
+	for i in route.size():
+		draw_dashed_line(prev,route[i],M,2)
+		draw_circle(route[i],6,M,false,2)
+		txt(route[i].x+9,route[i].y-6,str(i+1),14,M)
+		prev = route[i]
+	var nose = Vector2.from_angle(heading)*15
+	draw_colored_polygon(PackedVector2Array([ship+nose,ship-nose*.7+nose.orthogonal()*.5,ship-nose*.7-nose.orthogonal()*.5]),M)
 	txt(ship.x-67,ship.y+36,"DDG 107",16,M)
 	if air != ship:
 		draw_line(air-Vector2(9,0),air+Vector2(9,0),W,3)
@@ -238,7 +299,10 @@ func _draw():
 	draw_rect(Rect2(892,612,346,58),M if task==-1 else D)
 	txt(916,648,"Space to resume" if paused else ("In progress…" if task!=-1 else actions[phase]),19,Color("071723"))
 	draw_rect(Rect2(0,732,1280,68),Color("08071bc9"))
-	txt(28,767,"1–3   Track      •      Space   Pause      •      C   Follow helo    •    Drag   Orbit    •    Wheel   Ship zoom    •    F2   Watch      •      N   Restart",16)
+	txt(28,757,"Right-click   Course     Shift + right-click   Append     X   Stop     Up / Down   Speed     1–3   Track     C   Helicopter     Space   Pause",16)
+	txt(28,784,notice if notice else "HDG %03d°     /     %s     /     %d waypoints"%[posmod(roundi(rad_to_deg(heading))+90,360),"Intercept" if task==3 else (["Slow","Cruise","Full"][throttle-1] if route else "Stopped"),route.size()],15,M)
+
+
 
 
 
