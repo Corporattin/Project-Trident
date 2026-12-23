@@ -51,6 +51,10 @@ All 17 Verify.ps1 checks passed on the final build. Reviewed menu, briefing, pri
 
 Drone support is planned under M6A in ROADMAP.md. Start with the command roster and a reusable destroyer scout concurrent with a helicopter rescue. No drone simulation or save format changes in this build.
 
+## Fleet planning pass
+
+Read [DroneOperations](docs/DroneOperations.md) and [Flagships](docs/Flagships.md) before M6A. Original scale silhouettes are in docs/FlagshipProfiles.svg. Planning only. No third-party assets imported into Trident. Start on the existing two hulls before replacing meshes. The first acceptance scenario is a reusable scout and helicopter handling simultaneous investigation and rescue, followed by deck service and a second sortie.
+
 ## Next
 
 Follow ROADMAP.md for the priority visual, depth and shore-system work. Preserve the following gameplay backlog.

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000">
+<rect width="1200" height="1000" fill="#071427"/>
+<g fill="#ecf7ff" font-family="Arial, sans-serif">
+<text x="40" y="58" font-size="34" font-weight="bold">TRIDENT   /   Fleet profiles</text>
+<text x="42" y="92" fill="#60edcf" font-size="17" letter-spacing="3">CONCEPT STUDY     01     /     COMMON LENGTH SCALE</text>
+<g transform="translate(0 258)">
+<path stroke="#224159" d="M40 -136H1160"/>
+<text x="42" y="-86" font-size="16" letter-spacing="2" fill="#ff84b8">DDG-41</text>
+<text x="42" y="-53" font-weight="bold" font-size="24">KESTREL</text>
+<text x="42" y="-23" font-size="17" fill="#b6d1dc">156 × 20 m</text>
+<g transform="translate(240 0) scale(5 3.4)">
+<path d="M27 -6V-13H46V-16H55L58 -10H70V-15H80V-12H89L92 -21H107L114 -9H156L145 -6Z M47 -16L49 -23H54L55 -16 M70 -15L72 -22H77L79 -15 M94 -21L98 -33H100L103 -21 M94 -28H105V-27H94Z M120 -8L123 -12H128L131 -8M127 -11H137V-10H127" fill="#94b4c6"/>
+<path d="M0 -6H110L156 -9L150 0H2Z" fill="#50748c"/>
+<path d="M93 -19H108 M29 -12H42" stroke="#17334d" stroke-width="1.6"/>
+<path d="M0 0H156" stroke="#60edcf" stroke-width=".6"/>
+</g>
+</g>
+<g transform="translate(0 420)">
+<path stroke="#224159" d="M40 -136H1160"/>
+<text x="42" y="-86" font-size="16" letter-spacing="2" fill="#ff84b8">CG-72</text>
+<text x="42" y="-53" font-weight="bold" font-size="24">MERIDIAN</text>
+<text x="42" y="-23" font-size="17" fill="#b6d1dc">176 × 21 m</text>
+<g transform="translate(240 0) scale(5 3.4)">
+<path d="M22 -7V-14H43V-21H61L65 -11H81L84 -17H96L98 -12H102V-24H126L129 -18L132 -7 M42 -21H49L47 -29H44Z M54 -21L56 -34L59 -21 M51 -30H63V-29H51 M85 -16V-24H92L95 -16 M108 -23L114 -37L117 -23 M108 -32H122V-31H108Z M143 -7L146 -12H152L155 -7 M151 -11H162V-10H151" fill="#94b4c6"/>
+<path d="M0 -7H176L171 0H3Z" fill="#50748c"/>
+<path d="M104 -21H125 M45 -18H59" stroke="#17334d" stroke-width="1.6"/>
+<path d="M0 0H176" stroke="#60edcf" stroke-width=".6"/>
+</g>
+</g>
+<g transform="translate(0 582)">
+<path stroke="#224159" d="M40 -136H1160"/>
+<text x="42" y="-86" font-size="16" letter-spacing="2" fill="#ff84b8">C-18</text>
+<text x="42" y="-53" font-weight="bold" font-size="24">KITE</text>
+<text x="42" y="-23" font-size="17" fill="#b6d1dc">82 × 12 m</text>
+<g transform="translate(240 0) scale(5 3.4)">
+<path d="M14 -4L23 -10H32L37 -19H40L44 -13H51L59 -5L68 -5L69 -8H72L76 -5L70 -4Z" fill="#94b4c6"/>
+<path d="M0 -4L82 -6L80 0H2Z" fill="#50748c"/>
+<path d="M41 -11H52" stroke="#17334d" stroke-width="1.6"/>
+<path d="M0 0H82" stroke="#60edcf" stroke-width=".6"/>
+</g>
+</g>
+<g transform="translate(0 744)">
+<path stroke="#224159" d="M40 -136H1160"/>
+<text x="42" y="-86" font-size="16" letter-spacing="2" fill="#ff84b8">W-62</text>
+<text x="42" y="-53" font-weight="bold" font-size="24">SOUNDER</text>
+<text x="42" y="-23" font-size="17" fill="#b6d1dc">126 × 17 m</text>
+<g transform="translate(240 0) scale(5 3.4)">
+<path d="M24 -5V-12H47V-15H56V-20H62L65 -11H73V-18H89L94 -7L95 -5Z M76 -17L79 -30H81L83 -17 M73 -26H86V-25H73 M99 -8L102 -11H105L108 -8" fill="#94b4c6"/>
+<path d="M0 -5H65L126 -10L121 0H3Z" fill="#e4eeef"/>
+<path d="M74 -16H90 M27 -10H43" stroke="#17334d" stroke-width="1.6"/>
+<path d="M89 -7L94 -7L88 0H83Z" fill="#ed7539"/>
+<path d="M0 0H126" stroke="#60edcf" stroke-width=".6"/>
+</g>
+</g>
+<g transform="translate(0 906)">
+<path stroke="#224159" d="M40 -136H1160"/>
+<text x="42" y="-86" font-size="16" letter-spacing="2" fill="#ff84b8">CVU-05</text>
+<text x="42" y="-53" font-weight="bold" font-size="24">SHOAL</text>
+<text x="42" y="-23" font-size="17" fill="#b6d1dc">132 × 25 m</text>
+<g transform="translate(240 0) scale(5 3.4)">
+<path d="M54 -11V-19H60L62 -24H78L82 -21V-11 M65 -23L68 -33H70L73 -23 M63 -30H75V-29H63 M45 -11L46 -15H49L50 -11 M100 -11V-15H104L106 -11" fill="#94b4c6"/>
+<path d="M0 -11H132L128 -4L124 0H4L0 -5Z" fill="#50748c"/>
+<path d="M62 -21H81 M1 -11H131" stroke="#17334d" stroke-width="1.6"/>
+<path d="M0 0H132" stroke="#60edcf" stroke-width=".6"/>
+</g>
+</g>
+<path d="M40 942H1160" stroke="#224159"/>
+<text x="40" y="978" fill="#a6c5d8" font-size="16">Original fictional hulls   /   Bow right   /   Height illustrative   /   Overall length × design beam</text>
+<path stroke="#60edcf" fill="none" stroke-width="2" d="M908 976V966H1158V976M1033 966V976"/>
+<text x="1010" y="960" font-size="14">50 m</text>
+</g>
+</svg>

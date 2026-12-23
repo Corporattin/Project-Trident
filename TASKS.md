@@ -37,6 +37,12 @@
 - [x] Priority chart, paired framing, folded deck plot, timed SOS and boarding progress
 - [ ] Responsive layouts beyond the fixed 1280 by 800 canvas and fleet-wide interface alignment
 
+## M6A planning gates
+- [x] Research vehicle roles, optional automation and turnaround, audit model scale, define five original hulls and shortlist suppliers
+- [ ] Implement the first [operations checkpoint](docs/DroneOperations.md) with isolated version 1 migration tests
+- [ ] Build Kestrel and Sounder overhead clearance studies before approving art purchases
+- [ ] Measure coverage gaps, operator interventions and inventory integrity under manual and delegated patrols
+
 ## Fleet drones · high priority
 - [ ] M6A per-ship roster and modular drone packages for most modern hulls, starting with Gravely and Thetis
 - [ ] Recon UAV and crewed helicopter operating concurrently, including rescue diversion, recovery and save migration

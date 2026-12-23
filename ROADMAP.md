@@ -1,5 +1,11 @@
 # Project Trident roadmap
 
+## M6A development plan
+
+[Drone operations, automation and integration tests](docs/DroneOperations.md) · [Five flagship concepts and model sourcing](docs/Flagships.md) · [Comparative profiles](docs/FlagshipProfiles.svg)
+
+Prioritize roster and save migration, the briefing loadout editor and manual mixed operations. Next add optional patrol rotations, wet vehicles, fictional combat roles and the carrier stress test. Use the ship profiles to test storage, landing, service and concurrency independently. These studies are planning artifacts.
+
 ## High priority · Drones across the fleet
 
 **Core design goal.** Most playable ships, including guided-missile destroyers, should be able to carry drones in modern scenarios. Make the player choose which mix to embark and when to risk losing it. Keep historical scenarios faithful to their period, with an explicit fictional refit option for experimentation. Everything in this section is planned.
