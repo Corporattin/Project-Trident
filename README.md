@@ -10,6 +10,8 @@ Accept the private repository invitation, then clone [Project Trident](https://g
 
 In Blue Current, press **O** to inspect the selected visible vessel through magnified optics. Press **O** again to return to the orbit camera. **F4** toggles an unobstructed deck view. **V** switches back to the chart. Optics do not identify unknown traffic. The seabed is an illustrative estimate from broad geographic depth bands and shore distance. Do not use it for navigation.
 
+Use **D** to isolate open leads, distress calls, the selected contact and current ship and air assignments. **Z** keeps both ends of an approach on screen. Neither shortcut issues movement orders. Pink SOS buttons show remaining simulated minutes and seconds. Clicking a case or SOS on the folded deck opens its full controls.
+
 1. **Find T01.** Click the T01 lead, then press F to follow. Right-clicking the track on the chart does both. Press V for the deck camera. The ship turns and accelerates gradually. Gold marks a lead, a question mark beside a grey track marks an old position, and an aqua ring marks visual range.
 2. **Establish identity.** Approach inside the current ID radius or send your helicopter with L. A visual ID shows a name and flag. Hail with H when the track is live. Clear routine traffic and investigate any discrepancy. A paper mismatch alone does not establish guilt.
 3. **Inspect.** B orders a closer approach if necessary. Press B again inside 1.5 nm with a clear approach. The team takes four simulated minutes. Read the inspection line. Seize undeclared crates with no permit. Release a vessel when the replacement seal matches its permit.
@@ -31,6 +33,10 @@ Ctrl + right-click open water sends your aircraft to circle a point independentl
 | Input | Action |
 |---|---|
 | M / P | Theater index / nearest anchorage and resupply |
+| Z on chart | Keep the selected fix and your ship in view. Press again for the full sector. Manual pan or zoom releases framing. |
+| D on chart | Toggle all traffic or priorities. Hidden tracks still move. Return to all traffic when navigating. |
+| I on deck | Fold the case desk into a north-up contact plot. Click the plot to open the paired chart. |
+| O / F4 | Inspect a visible contact through optics / toggle a clean deck view |
 | Chart wheel / drag / Home | Zoom at cursor / pan / recenter and reset zoom |
 | Ctrl + right-click water | Helicopter area search on coastal charts |
 | Left-click or 1 / 2 / 3 | Select a track or numbered lead |
@@ -46,13 +52,13 @@ Ctrl + right-click open water sends your aircraft to circle a point independentl
 | Esc / F1 / J | Command / orders / radio log |
 | F5 / F9 | Replace one local patrol save / restore paused |
 
-Save before switching exercises, restoring, starting over or closing the game. The single manual save lives in .blue-current.save in the project directory. Camera orientation and temporary notifications reset on load. No data is uploaded.
+Save before switching exercises, restoring, starting over or closing the game. The single manual save lives in .blue-current.save in the project directory. Camera orientation, display filters and temporary notifications reset on load. No data is uploaded.
 
 ## Simulation boundaries
 
 - This is a fictional law enforcement and rescue exercise around Jamaica. Routes, identification ranges, time limits, crew procedures, fuel and scores are game abstractions. See [Training](docs/Training.md) for the historical inspiration.
 - Forty-five contact slots cover ships and aircraft. The chart withholds undetected traffic. New arrivals reuse outbound slots. All three leads, their legitimate or unpermitted cargo, ship names and weather time are seeded. The scenario template always includes two assistance calls and one false lead.
-- Positions and clocks are shared. The deck camera compresses distances and uses simplified hulls and animation. Only nearby identified traffic is rendered. Dusk and squalls change visual conditions. The Caribbean overview is an index. The three local waters are separate sectors. The terrain is decorative and the ocean is animated.
+- Positions and clocks are shared. The coastal deck camera uses nautical spacing with simplified hulls and animation. Only nearby identified traffic is rendered. Dusk and squalls change visual conditions. The Caribbean overview is an index. The three local waters are separate sectors. The terrain is decorative and the ocean is animated.
 - Manual routes avoid the coastline and its safety margin. Old schematic patrol saves still use reef avoidance. The extra crossing-traffic maneuver applies during shadowing. Keep watch on manual routes. U controls one ship's station relative to another, not fleet formations.
 - Interdiction has release, seizure and rescue outcomes. Armed encounters are in Southern Watch and Harbor Shield.
 

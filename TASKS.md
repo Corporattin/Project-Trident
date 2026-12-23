@@ -31,3 +31,14 @@
 - [x] Independent F6 exercise, shore raids, friendly battery and moving relief objective
 - [x] Chart and 3D convoy camera, battery controls, damage and replay
 - [ ] Geographic harbor, terrain-aware escort paths, collision handling and more varied raids
+
+## Blue Current interface
+- [x] Updated command menu, briefing, action buttons, watch and resource indicators
+- [x] Priority chart, paired framing, folded deck plot, timed SOS and boarding progress
+- [ ] Responsive layouts beyond the fixed 1280 by 800 canvas and fleet-wide interface alignment
+
+## Fleet drones · high priority
+- [ ] M6A per-ship roster and modular drone packages for most modern hulls, starting with Gravely and Thetis
+- [ ] Recon UAV and crewed helicopter operating concurrently, including rescue diversion, recovery and save migration
+- [ ] USV harbor search and UUV seabed survey, mine contact and depth handling
+- [ ] One-way attack and loitering roles in fictional combat exercises, defensive layers and replay

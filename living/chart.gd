@@ -15,7 +15,10 @@ var map
 var world
 var mouse = Vector2(-1,-1)
 var reserved = []
+var captions = []
 var drag = false
+var paired = false
+var priority = false
 var port = 0
 var route_key = []
 var route_points = []
@@ -26,13 +29,25 @@ var s:
 func setup(w):
 	world = w
 	map = world.geo
+	priority = false
 	reset()
 	route_key = []
 	if map:
 		texture = ImageTexture.create_from_image(Image.load_from_file(map.ROOT+map.region.key+".png"))
 		port = map.nearest_port(s.own)
 
+func included(c):
+	return c.lock>0 and (not priority or c.id==s.selected or c.id==s.follow or c.id==s.sortie or world.event_active(c) or (c.lead and not c.done))
+
+func fit_pair():
+	var track = s.contacts[s.selected].fix
+	var span = (track-s.own).abs()
+	magnification = clampf(minf(60.0/maxf(span.x,.1),36.0/maxf(span.y,.1)),1.,7.53)
+	focus = (track+s.own)*.5
+	clamp_view()
+
 func reset():
+	paired = false
 	magnification = 1
 	focus = Vector2(36,24)
 	drag = false
@@ -42,12 +57,14 @@ func clamp_view():
 	focus = focus.clamp(half,Vector2(72,48)-half)
 
 func zoom(cursor,steps):
+	paired = false
 	var a = inverse(cursor)
 	magnification = clampf(magnification*pow(1.4,steps),1.0,7.53)
 	focus += a-inverse(cursor)
 	clamp_view()
 
 func pan(amount):
+	paired = false
 	focus -= amount/(NM*magnification)
 	clamp_view()
 
@@ -67,9 +84,7 @@ func tag(p,t,col,mark=false):
 		if not Rect2(Vector2(3,3),BOX-Vector2(6,6)).encloses(r): continue
 		if reserved.any(func(used):return used.intersects(r)): continue
 		reserved.append(r)
-		draw_rect(r,Ink)
-		if mark: draw_rect(Rect2(r.position,Vector2(2,20)),col)
-		text_at(r.position+Vector2(6,15),t,col)
+		captions.append([r,t,col,mark])
 		return
 
 func plot(c):
@@ -80,7 +95,14 @@ func plot(c):
 	if c.done: col = Aqua if c.stage!="Missed" else Grey
 	if world.event_active(c): col = Pink
 	if not c.live: col = Color("99a2b7")
+	if not c.lead and not world.event_active(c) and c.id!=s.selected and p.distance_to(mouse)>14:
+		col.a = .56
 	if c.id==s.selected:
+		for j in 4:
+			var corner = Vector2(19,19).rotated(j*PI/2)
+			var x = Vector2(signf(corner.x)*8,0)
+			var y = Vector2(0,signf(corner.y)*8)
+			draw_polyline(PackedVector2Array([p+corner-x,p+corner,p+corner-y]),col,2,true)
 		draw_circle(p,16,Color(col,.13))
 		draw_arc(p,16,0,TAU,32,White,1.5,true)
 		for i in 4:
@@ -128,12 +150,13 @@ func draw_path():
 
 func _draw():
 	if not map: return
+	captions.clear()
 	reserved = [Rect2(0,0,852,34),Rect2(0,529,852,39)]
 	draw_texture_rect(texture,Rect2(xy(Vector2.ZERO),BOX*magnification),false)
 	var spacing = 6.0 if magnification<2 else (3.0 if magnification<4 else 1.0)
 	for k in range(0,73,int(spacing)):
 		var p = xy(Vector2(k,k))
-		var grid = Color("a5d7f022")
+		var grid = Color("a5d7f016")
 		draw_line(Vector2(p.x,0),Vector2(p.x,568),grid)
 		draw_line(Vector2(0,p.y),Vector2(852,p.y),grid)
 	if world.weather():
@@ -149,6 +172,10 @@ func _draw():
 		tag(f,"SQUALL   /   E",Pink)
 	var ship = xy(s.own)
 	var r = world.visual_range()*NM*magnification
+	reserved.append(Rect2(ship-Vector2(10,10),Vector2(20,20)))
+	for item in s.contacts:
+		if included(item) and (item.id==s.selected or world.event_active(item)):
+			reserved.append(Rect2(xy(item.fix)-Vector2(9,9),Vector2(18,18)))
 	draw_circle(ship,r,Color("42e0db0b"))
 	draw_arc(ship,r,0,TAU,120,Color("52f7dd88"),1.25,true)
 	draw_path()
@@ -165,7 +192,10 @@ func _draw():
 		draw_line(pilot-Vector2(0,4),pilot+Vector2(0,4),col,1.3)
 		tag(p,h.name.to_upper(),col)
 	var c = s.contacts[s.selected]
-	if c.lock>0: plot(c)
+	if c.lock>0:
+		if s.follow!=c.id and c.fix.distance_to(s.own)>.1:
+			draw_dashed_line(ship,xy(c.fix),Color("ffcf7255"),1.2,4)
+		plot(c)
 	if s.sortie!=-1:
 		var a = xy(s.air)
 		if s.sortie==world.ORBIT:
@@ -179,14 +209,18 @@ func _draw():
 		tag(a,world.unit.aircraft,White)
 	tag(ship,world.unit.hull,Aqua,true)
 	for other in s.contacts:
-		if other.lock>0 and other.id!=s.selected:
+		if included(other) and other.id!=s.selected:
 			plot(other)
 	var nose = Vector2.from_angle(s.course)*14
 	draw_colored_polygon(PackedVector2Array([ship+nose,ship-nose*.76+nose.orthogonal()*.52,ship-nose*.5,ship-nose*.76-nose.orthogonal()*.52]),Aqua)
+	for caption in captions:
+		var rect = caption[0]
+		draw_rect(rect,Ink)
+		if caption[3]: draw_rect(Rect2(rect.position,Vector2(2,20)),caption[2])
+		text_at(rect.position+Vector2(6,15),caption[1],caption[2])
 	draw_rect(Rect2(0,0,852,31),Color("050f22ce"))
 	text_at(Vector2(13,21),map.region.name.to_upper(),White,14)
-	text_at(Vector2(267,21),"N ↑     /     %.1f×"%magnification,Aqua,14)
-	text_at(Vector2(435,21),"Scroll zoom     Drag pan     Home reset     M region     P port",Grey,13)
+	text_at(Vector2(250,21),"N UP    /    %.1fx"%magnification,Aqua,13)
 	var inside = Rect2(Vector2.ZERO,BOX).has_point(mouse)
 	var pos = inverse(mouse) if inside else s.own
 	draw_rect(Rect2(0,534,852,34),Color("050f22e8"))

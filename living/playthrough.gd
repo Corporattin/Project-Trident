@@ -50,6 +50,36 @@ func run():
 	await process_frame
 	await process_frame
 	assert(stopped==s.elapsed)
+	mouse(589,114)
+	mouse(469,114)
+	await RenderingServer.frame_post_draw
+	assert(p.paper.priority and p.paper.paired and p.paper.magnification>1)
+	assert(p.SMALL.has_point(p.xy(s.own)) and p.SMALL.has_point(p.xy(s.contacts[0].fix)))
+	for contact in s.contacts:
+		if not contact.lead and contact.id!=s.selected:
+			assert(not p.paper.included(contact))
+	await snap("priority")
+	key(KEY_2)
+	await RenderingServer.frame_post_draw
+	assert(p.SMALL.has_point(p.xy(s.contacts[1].fix)))
+	key(KEY_1)
+	key(KEY_V)
+	key(KEY_I)
+	await RenderingServer.frame_post_draw
+	assert(p.compact and not p.chart)
+	await snap("plot")
+	mouse(1166,362)
+	await RenderingServer.frame_post_draw
+	assert(p.chart and p.paper.paired and s.selected==0)
+	key(KEY_V)
+	await RenderingServer.frame_post_draw
+	mouse(1180,117)
+	assert(not p.compact)
+	key(KEY_V)
+	key(KEY_D)
+	key(KEY_HOME)
+	await RenderingServer.frame_post_draw
+	assert(not p.paper.priority and not p.paper.paired and p.paper.magnification==1)
 	key(KEY_SPACE)
 	for j in 4:
 		key(KEY_UP)
@@ -77,6 +107,8 @@ func run():
 	key(KEY_F4)
 	key(KEY_O)
 	key(KEY_V)
+	key(KEY_D)
+	key(KEY_Z)
 	var seen_rescue = false
 	var checked_save = false
 	var reviewed = false
@@ -91,7 +123,7 @@ func run():
 				key(KEY_SPACE) if not s.paused else null
 				await process_frame
 				mouse(962,210)
-				assert(s.selected==n)
+				assert(s.selected==n and p.paper.priority and p.paper.paired and p.paper.included(call))
 				key(KEY_L)
 				assert(s.sortie==n)
 				if not seen_rescue:
@@ -135,6 +167,10 @@ func run():
 			key(KEY_F9)
 			assert(s.paused and s.elapsed==at and s.own==pos and s.board>=0)
 			checked_save = true
+			key(KEY_D)
+			key(KEY_Z)
+			await RenderingServer.frame_post_draw
+			await snap("boarding")
 			DirAccess.remove_absolute(p.slot)
 		fast()
 		await process_frame

@@ -43,6 +43,7 @@ var scene_sun
 var log_offset = 0
 var rendered_course = -PI/2
 var auto_frame = true
+var compact = false
 var clean = false
 var optics = false
 
@@ -102,6 +103,7 @@ func begin(number):
 		ocean.sea.set_shader_parameter("seabed",terrain.bathymetry)
 		ocean.view.add_child(terrain)
 	started = true
+	compact = false
 	clean = false
 	optics = false
 	for item in hulls:
@@ -161,6 +163,7 @@ func _process(dt):
 	render_ocean(dt)
 	sheet.visible = chart and page=="" and world.geo!=null
 	if sheet.visible:
+		if paper.paired: paper.fit_pair()
 		paper.clock = scenery
 		paper.mouse = pointer-SMALL.position
 		paper.queue_redraw()
@@ -294,6 +297,20 @@ func act(action):
 			if world.geo:
 				say(world.port(world.geo.nearest_port(s.own)))
 		"reset": paper.reset()
+		"pair":
+			if chart and world.geo:
+				if paper.paired: paper.reset()
+				else:
+					paper.paired = true
+					paper.fit_pair()
+		"priority":
+			if chart and world.geo: paper.priority = not paper.priority
+		"plot":
+			act("chart")
+			paper.paired = true
+			paper.fit_pair()
+		"compact":
+			if not chart and not clean: compact = not compact
 		"help": page = "orders"
 		"menu":
 			ocean.equip(s.hull==1)
@@ -349,6 +366,7 @@ func act(action):
 				zone = int(action.substr(4))
 			if action.begins_with("pick"):
 				pick(int(action.substr(4)))
+				if not chart: compact = false
 			if action.begins_with("rate"):
 				s.rate = int(action.substr(4))
 				s.paused = false
@@ -411,7 +429,7 @@ func _input(e):
 				if k==KEY_F2: act("watch")
 				if k==KEY_F6: act("harbor")
 			return
-		var keys = {KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
+		var keys = {KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
 			KEY_1:"pick0",KEY_2:"pick1",KEY_3:"pick2",KEY_J:"log",KEY_F1:"help"}
 		if keys.has(k):
@@ -438,8 +456,9 @@ func _input(e):
 				if b[0].has_point(p) and b[2]==page:
 					act(b[1])
 					return
-		if page!="":
+		if page!="" or clean:
 			return
+		if chart and world.geo and p.y<129 and p.y>=98 and SMALL.has_point(p): return
 		if not chart:
 			if e.button_index in [4,5]:
 				ocean.distance = clampf(ocean.distance+(14 if e.button_index==5 else -14),88,620)
@@ -467,7 +486,7 @@ func _input(e):
 		var closest = -1
 		var dist = 14.0
 		for c in s.contacts:
-			if c.lock>0:
+			if (paper.included(c) if world.geo else c.lock>0):
 				var d = xy(c.fix).distance_to(p)
 				if d<dist:
 					closest = c.id
@@ -486,18 +505,45 @@ func box(x,y,w,h,col):
 func label(x,y,t,size=16,col=WHITE,width=-1):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),str(t),HORIZONTAL_ALIGNMENT_LEFT,width,size,col)
 
+func insignia(x,y,tint):
+	var p = Vector2(x,y)
+	for side in [-1,1]:
+		draw_polyline(PackedVector2Array([p+Vector2(0,9),p+Vector2(side*13,1),p+Vector2(side*13,-12),p+Vector2(side*8,-7)]),tint,3,true)
+	draw_line(p+Vector2(0,-15),p+Vector2(0,17),tint,3,true)
+	draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-9),p+Vector2(0,-19),p+Vector2(5,-9)]),tint)
+
+func meter(x,y,w,value,tint):
+	box(x,y,w,4,Color("29455b"))
+	box(x,y,w*clampf(value,0,1),4,tint)
+
 func panel(x,y,w,h):
-	box(x,y,w,h,Color("090e24ed"))
-	draw_rect(Rect2(x,y,w,h),EDGE,false,1)
-	box(x,y,46,2,AQUA)
+	box(x+4,y+5,w,h,Color("03081a44"))
+	box(x,y,w,h,Color("071328ee"))
+	draw_rect(Rect2(x,y,w,h),Color("436584"),false,1)
+	box(x,y,w,2,Color("337088"))
+	box(x,y,54,2,AQUA)
+	for i in 3:
+		box(x+w-12-i*6,y+6,2,5,Color("5a829d"))
 
 func btn(x,y,w,title,action,mode=0,h=36):
 	var r = Rect2(x,y,w,h)
 	var hot = r.has_point(pointer)
-	var col = [Color("1a2543"),AQUA,Color("563052"),Color("164352")][mode]
-	draw_rect(r,col.lightened(.16) if hot else col)
-	draw_rect(r,AQUA if hot else [EDGE,AQUA,PINK,Color("268a93")][mode],false,1)
-	draw_string(ThemeDB.fallback_font,Vector2(x+2,y+h/2+5),title,HORIZONTAL_ALIGNMENT_CENTER,w-4,15,INK if mode==1 else WHITE)
+	var tint = [Color("3b516d"),AQUA,PINK,Color("45d8cf")][mode]
+	var col = [Color("12243bee"),Color("56f1d1"),Color("562440"),Color("103b49")][mode]
+	var ink = INK if mode==1 else WHITE
+	draw_rect(r,col.lightened(.13) if hot else col)
+	draw_rect(r,WHITE if hot else tint,false,1)
+	if mode==3 or mode==2: box(x,y,3,h,tint)
+	var parts = title.split("   ",false,1)
+	var font = ThemeDB.fallback_font
+	var cap = parts.size()==2 and parts[0].length()<=3 and h>=32 and w>=95
+	if cap and font.get_string_size(parts[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+54<=w:
+		var cw = 24 if parts[0].length()==1 else 34
+		box(x+9,y+h*.5-11,cw,22,Color("03172938") if mode==1 else Color("071528a8"))
+		draw_string(font,Vector2(x+9,y+h*.5+5),parts[0],HORIZONTAL_ALIGNMENT_CENTER,cw,13,INK if mode==1 else AQUA)
+		label(x+cw+18,y+h*.5+5,parts[1],15,ink)
+	else:
+		draw_string(font,Vector2(x+2,y+h*.5+5),title,HORIZONTAL_ALIGNMENT_CENTER,w-4,15,ink)
 	buttons.append([r,action,page])
 
 func xy(p):
@@ -522,22 +568,29 @@ func _draw():
 		else:
 			deck_tags()
 		hud()
-	if fade>0 and page in ["","home"]:
-		box(25,607,540,46,Color("0a102bf8"))
-		box(25,607,4,46,GOLD)
-		label(42,636,note,16,GOLD,505)
+	if fade>0 and page=="":
+		box(0,762,1280,38,Color("0c192f"))
+		box(21,772,4,17,GOLD)
+		label(39,786,"SIGNAL",14,GOLD)
+		label(121,786,note,16,WHITE,1022)
+		label(1162,786,"J   Log",15,AQUA)
+	elif fade>0 and page=="home":
+		box(496,42,540,46,Color("0a102bf8"))
+		box(496,42,4,46,GOLD)
+		label(513,71,note,16,GOLD,505)
 
 func home():
 	box(0,0,1280,800,Color("090a1c20"))
-	box(32,38,438,724,Color("080b24df"))
+	panel(32,38,438,724)
 	draw_rect(Rect2(32,38,438,724),Color("86c4e278"),false,1)
 	box(32,38,86,3,AQUA)
-	label(64,89,"T    /    01        NAVAL COMMAND",16,AQUA)
+	insignia(81,84,AQUA)
+	label(113,90,"N A V A L    C O M M A N D",15,AQUA)
 	label(64,178,"TRIDENT",77,PINK)
 	label(61,174,"TRIDENT",77,WHITE)
 	for i in 5:
 		box(66+i*13,196,332-i*13,3,PINK.lerp(AQUA,i*.25))
-	label(65,274,"LIVING CARIBBEAN",25)
+	label(65,273,"CARIBBEAN PATROL",24)
 	label(66,305,world.unit.name.to_upper()+"    /    "+world.unit.hull+"    +    "+world.unit.aircraft,15,MUTED)
 	btn(65,338,371,"Resume watch     /     Enter" if started else "Operation Blue Current     /     Enter","continue" if started else "start",1,50)
 	if started:
@@ -546,19 +599,20 @@ func home():
 		btn(65,446,371,"New patrol","restart")
 	else:
 		btn(65,400,371,"Restore saved patrol     /     F9","load")
-		label(66,469,"TRAINING EXERCISES",14,PINK)
-	btn(65,498,371,"Island Passage     /     F1","legacy")
-	btn(65,544,371,"Southern Watch     /     F2","watch")
-	btn(65,590,371,"Harbor Shield     /     F6","harbor")
+		label(66,476,"EXERCISES",14,PINK)
+		box(159,470,277,1,EDGE)
+	btn(65,498,371,"F1   Island Passage      /      Interdiction","legacy")
+	btn(65,544,371,"F2   Southern Watch    /      Fleet defense","watch")
+	btn(65,590,371,"F6   Harbor Shield        /      Convoy escort","harbor")
 	if started:
 		label(65,688,world.stamp()+("   PAUSED" if s.paused else "   LIVE   •   Space pauses"),17,AQUA)
 		label(65,721,"Switching exercises discards unsaved orders.",15,MUTED)
 	else:
-		label(65,688,"02    /    COASTAL PATROL",15,PINK)
-		label(65,721,"A six-hour watch in a simulated Caribbean sector.",15,MUTED)
-	box(909,698,371,76,Color("070a20ce"))
+		label(65,688,"BLUE CURRENT    /    14:00 – 20:00",15,PINK)
+		label(65,721,"Investigate three leads and answer two SOS calls.",14,MUTED)
+	panel(909,698,371,76)
 	label(935,731,world.geo.region.name.to_upper() if world.geo else "TRAINING SECTOR",19)
-	label(935,758,"CARIBBEAN SEA     /     EXERCISE AREA",14,AQUA)
+	label(935,758,world.unit.name+"    /    "+world.unit.aircraft,14,AQUA)
 
 func brief():
 	panel(34,38,714,720)
@@ -573,9 +627,12 @@ func brief():
 	label(72,352,"PATROL SECTOR     /     72 × 48 NM",15,AQUA)
 	for i in 3:
 		btn(72+i*211,370,202,["Kingston","North coast","Port Antonio"][i],"zone"+str(i),1 if i==zone else 0,40)
-	label(72,454,"01   Follow the three gold leads and hail after identification.",17)
-	label(72,487,"02   Board inside 1.5 nm. Seize unpermitted cargo only.",17)
-	label(72,520,"03   Answer both SOS calls. Assist within 1.7 nm and recover air.",17)
+	for step in 3:
+		box(72,431+33*step,33,26,Color("16374a"))
+		label(79,450+33*step,"0"+str(step+1),14,AQUA)
+	label(119,451,"Follow the gold leads and hail after identification.",17)
+	label(119,484,"Board inside 1.5 nm. Seize unpermitted cargo only.",17)
+	label(119,517,"Answer both SOS calls. Assist within 1.7 nm and recover air.",17)
 	label(72,560,"Two wrong rulings end command. Read the team’s report before acting.",15,GOLD)
 	label(72,599,"F1   Orders       P   Port service       Space   Pause       F5   Save",15,AQUA)
 	btn(72,631,318,"Begin watch    /    Enter","go",1,54)
@@ -743,10 +800,42 @@ func deck_tags():
 		box(26,100,376,37,Color("08112ade"))
 		label(38,125,"Track outside camera view   /   O   Optics" if obj.visible else "Selected track outside visual contact",16,MUTED)
 
+func deck_plot():
+	var track = selected()
+	var delta_nm = track.fix-s.own
+	var span = maxf(3.,ceilf(delta_nm.length()*1.17))
+	var scale_px = 69./span
+	var center = Vector2(1166,362)
+	var rect = Rect2(1072,248,188,226)
+	panel(1072,248,188,226)
+	label(1086,271,"N UP",13,MUTED)
+	label(1190,271,"%d NM"%int(span),13,MUTED)
+	for k in [35,70]:
+		draw_arc(center,k,0,TAU,72,Color("356573"),1.3,true)
+	for n in 12:
+		var vec = Vector2.from_angle(n*PI/6)
+		draw_line(center+vec*70,center+vec*(63 if n%3==0 else 67),MUTED,1.3)
+	for c in s.contacts:
+		if c.id==s.selected or not c.lock or s.own.distance_to(c.fix)>span: continue
+		draw_circle(center+(c.fix-s.own)*scale_px,2.3,PINK if world.event_active(c) else MUTED)
+	var mark = center+delta_nm*scale_px
+	var tint = PINK if world.event_active(track) else (GOLD if track.live else MUTED)
+	if delta_nm.length()>.01: draw_dashed_line(center,mark,tint,1.2,4)
+	draw_arc(mark,7,0,TAU,4,tint,2,true)
+	var forward = Vector2.from_angle(s.course)*9
+	draw_colored_polygon(PackedVector2Array([center+forward,center-forward*.7+forward.orthogonal()*.59,center-forward*.7-forward.orthogonal()*.59]),AQUA)
+	label(1085,454,"%s   %03d°   %.1f nm"%[world.code(track.id),world.bearing(delta_nm),delta_nm.length()],15,tint)
+	if rect.has_point(pointer): draw_rect(rect,AQUA,false,2)
+	buttons.append([rect,"plot",page])
+
 func hud():
-	box(0,0,1280,85,Color("090e24f4"))
-	label(22,35,"TRIDENT",23,PINK)
-	label(22,62,"BLUE CURRENT",14,AQUA)
+	box(0,0,1280,85,Color("061125f5"))
+	box(0,84,1280,1,Color("38708a"))
+	insignia(38,42,AQUA)
+	box(183,19,1,48,EDGE)
+	meter(203,72,190,s.elapsed/float(Sim.LIMIT),PINK)
+	label(65,39,"TRIDENT",23,PINK)
+	label(66,61,"BLUE CURRENT",14,AQUA)
 	label(202,36,world.stamp()+"  /  20:00",22)
 	label(202,62,("SQUALL" if world.in_squall(s.own) else ("DUSK" if s.sunset else "FAIR"))+"   •   ID %.1f NM"%world.visual_range(),14,MUTED)
 	btn(428,23,117,"V   "+("Deck" if chart else "Chart"),"chart",3)
@@ -755,9 +844,19 @@ func hud():
 	btn(800,23,114,"F1   Orders","help")
 	btn(925,23,140,"Stand down","report")
 	btn(1076,23,180,"Esc   Command","menu")
-	panel(888,98,372,568)
-	label(906,129,"INVESTIGATIONS",15,AQUA)
-	label(1135,129,"%d / 3 closed"%closed(),15,MUTED)
+	if chart and world.geo:
+		btn(404,100,133,"Z   Paired" if paper.paired else "Z   Fit pair","pair",3 if paper.paired else 0,27)
+		btn(542,100,146,"D   Priority" if paper.priority else "D   All traffic","priority",3 if paper.priority else 0,27)
+		btn(693,100,107,"Home   Reset","reset",0,27)
+		btn(805,100,64,"M   Map","map",0,27)
+	var expanded = chart or not compact
+	panel(888,98,372,568 if expanded else 139)
+	label(906,129,"CASE DESK",15,AQUA)
+	label(1006,129,"%d / 3 closed"%closed(),14,MUTED)
+	if not chart:
+		btn(1113,107,128,"I   Fold" if expanded else "I   Expand","compact",3,27)
+	else:
+		for n in 3: box(1146+32*n,120,27,5,AQUA if s.contacts[n].done else EDGE)
 	for n in 3:
 		var lead = s.contacts[n]
 		btn(905+n*114,144,106,world.code(n)+("  ✓" if lead.done else ("  ID" if lead.known else "  ?")),"pick"+str(n),3 if n==s.selected else 0)
@@ -767,12 +866,20 @@ func hud():
 	if active:
 		for j in active.size():
 			var i = active[j]
-			btn(905+170*j,192,165,"SOS  "+world.code(i)+"   "+world.stamp(s.contacts[i].deadline),"pick"+str(i),2,32)
+			var left = maxi(0,s.contacts[i].deadline-s.elapsed)
+			btn(905+170*j,192,165,"SOS  %s   %02d:%02d"%[world.code(i),int(left/60.0),left%60],"pick"+str(i),2,32)
 	else:
 		label(906,214,"Rescues   %d / 2     •     Missed   %d"%[s.saved,s.missed],15,MUTED)
-	box(905,235,337,1,EDGE)
-	contact_panel()
-	box(0,679,1280,121,Color("090e24f7"))
+	if expanded:
+		box(905,235,337,1,EDGE)
+		contact_panel()
+	elif world.geo:
+		deck_plot()
+	box(0,679,1280,121,Color("061125f5"))
+	box(0,679,1280,1,Color("38708a"))
+	for x in [281,439,586,1024]: box(x,694,1,61,EDGE)
+	meter(454,715,113,s.fuel/100.,GOLD if s.fuel<20 else AQUA)
+	meter(454,751,113,s.air_left/float(world.unit.reserve),BLUE)
 	label(21,706,"SHIP   %03d°    %.1f kn"%[world.bearing(Vector2.from_angle(s.course)),s.speed],16,AQUA)
 	btn(21,719,40,"−","slower")
 	label(74,743,"%02d kn"%s.set_speed,17)
@@ -798,7 +905,7 @@ func hud():
 		btn(710+j*62,719,56,str(Sim.RATES[j])+"×","rate"+str(j),1 if s.rate==j else 0)
 	btn(1032,719,211,"On alert   /   "+s.assist,"assist_mode")
 	label(1035,706,"F5  Save    •    F9  Load",15,MUTED)
-	label(22,784,("Right-click   Course / follow      Shift   Append      1–3   Select lead      Tab   Time scale      Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
+	label(22,784,("Right-click   Course / follow      Shift   Append      1–3   Select lead      Tab   Time scale      Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     I   Fold panel     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
 
 func closed():
 	return s.leads.filter(func(i): return s.contacts[i].done).size()
@@ -825,15 +932,23 @@ func contact_panel():
 	if s.board>=0: text = "Boarding "+world.code(s.board)+" • %d s remaining"%(s.finish-s.elapsed)
 	if c.kind==7: text = "Civil aviation • monitor only"
 	if c.done and c.stage=="Missed": text = "Assistance window closed"
-	label(906,386,text,16,GOLD,333)
+	box(905,362,337,34,Color("362e30"))
+	box(905,362,3,34,GOLD)
+	label(916,385,text,15,GOLD,322)
+	if s.board>=0: meter(905,395,337,1.0-(s.finish-s.elapsed)/240.,GOLD)
 	if s.follow==i and s.offset>1.5:
 		btn(905,406,163,"U   "+["Nearest","Astern","Port","Starboard"][s.station],"station",3)
 	else:
-		btn(905,406,163,"F   Shadow","shadow")
+		if not c.known and not c.done and not world.event_active(c) and c.kind!=7:
+			btn(905,406,163,"Z   Full sector" if chart and paper.paired else ("Z   Fit pair" if chart and world.geo else "V   Switch view"),"pair" if chart and world.geo else "chart")
+		else:
+			btn(905,406,163,"F   Shadow","shadow")
 	btn(1078,406,163,"Close to 0.9 nm","close")
 	btn(905,452,163,"L   Retask" if s.sortie>=0 or s.sortie==Sim.ORBIT else "L   Send helo","air")
 	btn(1078,452,163,"R   Recall","recall")
-	if world.event_active(c):
+	if s.board==i:
+		label(906,526,"Inspection in progress",17,AQUA)
+	elif world.event_active(c):
 		btn(905,498,336,"A   Assist","assist",1,42)
 	elif c.stage=="Evidence":
 		btn(905,498,163,"Seize cargo","seize",2,42)
@@ -844,12 +959,13 @@ func contact_panel():
 		btn(905,498,336,"H   Hail" if c.known else "F   Follow for ID","hail" if c.known else "shadow",1,42)
 	else:
 		label(906,526,c.stage if c.done else "No action required",17,AQUA)
-	label(906,575,world.unit.call.to_upper()+"    /    "+world.flight_status(),15,BLUE)
+	box(905,554,337,1,EDGE)
+	label(906,580,world.unit.call.to_upper()+"    /    "+world.flight_status(),15,BLUE)
 	if c.live:
 		label(906,607,"TRACK   %03d°   /   %.1f kn"%[world.bearing(c.vel),0.0 if c.held else c.vel.length()],14,PINK)
 	else:
 		label(906,607,"LAST REPORT",13,PINK)
-	label(906,638,s.log[0],14,WHITE,333)
+	draw_multiline_string(ThemeDB.fallback_font,Vector2(906,632),s.log[0],HORIZONTAL_ALIGNMENT_LEFT,333,14,2,WHITE)
 	if s.service>0:
 		box(903,403,341,141,Color("09112afa"))
 		label(922,442,"PORT SERVICE",19,AQUA)
@@ -876,6 +992,7 @@ func overlay():
 		btn(302,642,144,"Older","down")
 	else:
 		label(142,132,"Standing orders",36)
+		label(143,608,"Z   Fit ship and track     D   Priority traffic     I   Fold deck panel     O   Optics",16,AQUA)
 		var rows = [
 			"Select a gold lead with 1, 2 or 3. F follows it. X orders an emergency stop.",
 			"Right-click open water to move. Shift adds legs. U cycles shadow position.",

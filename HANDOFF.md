@@ -43,6 +43,14 @@ F6 or Harbor Shield from the menu instantiates Harbor.tscn. The coastal flag sel
 
 All 17 checks passed, including simulated matrix and viewport play. Reviewed home, tactical, Mercy, pier, replay and limited-stores captures. With unchanged stations the standard preset won 16/16 kit combinations with battery support and 4/16 without. Limited won none at initial stations. Moving Brilliant to chart point (560,280) with limited default kits saved Mercy without a hit. The input test also played through loss with the battery held. These are deterministic fixtures. The GPU reported the existing shader cache warning.
 
+## Blue Current UI and drone planning | 2026-12-23
+
+D filters chart traffic, Z fits own ship and selected fix, I folds the deck panel. Click the north-up plot to reopen the paired chart. Zoom or pan releases pairing. Home resets the chart. Priority filtering hides routine contacts without changing simulation or orders. Save restore resets these view settings. The UI still uses fixed logical coordinates. The fleet scenes retain separate controls.
+
+All 17 Verify.ps1 checks passed on the final build. Reviewed menu, briefing, priority, compact plot, evidence, boarding, SOS and report captures. Kingston 62123 scored 100 with two seizures, a release and two rescues. The expanded replay waits for deck controls to draw before clicking. One earlier Island Passage play_test.gd run failed at line 34. It passed unchanged in both subsequent full runs. Cause unconfirmed. Existing shader cache warning remains.
+
+Drone support is planned under M6A in ROADMAP.md. Start with the command roster and a reusable destroyer scout concurrent with a helicopter rescue. No drone simulation or save format changes in this build.
+
 ## Next
 
 Follow ROADMAP.md for the priority visual, depth and shore-system work. Preserve the following gameplay backlog.

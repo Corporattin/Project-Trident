@@ -1,5 +1,32 @@
 # Project Trident roadmap
 
+## High priority · Drones across the fleet
+
+**Core design goal.** Most playable ships, including guided-missile destroyers, should be able to carry drones in modern scenarios. Make the player choose which mix to embark and when to risk losing it. Keep historical scenarios faithful to their period, with an explicit fictional refit option for experimentation. Everything in this section is planned.
+
+**First playable mission.** Give Gravely a small reusable reconnaissance aircraft alongside its helicopter in Blue Current. Launch the drone to identify a lead. When an SOS interrupts, send the helicopter to assist while the drone keeps the vessel in sight. Resume the investigation, recover both aircraft and see which platform contributed each identification in the report. Repeat on Thetis with a smaller allowance and test an interrupted recovery.
+
+| Vehicle family | Player choice | First acceptance check |
+|---|---|---|
+| Reconnaissance UAV | Carry small deck scouts or a larger rotary-wing aircraft. Search, observe, retask and recover. | A scout maintains a contact through a helicopter diversion. Last fixes age when observation ends. |
+| One-way attack drone | Allocate limited expendable stores in combat scenarios. Require a deliberate player commitment. | Confirmation, cancellation before commitment, expenditure and outcome appear in replay. |
+| Loitering munition | Hold a limited-duration patrol in reserve, authorize a fictional engagement or let the opportunity pass. | Expiry, abort and expenditure are distinct outcomes. No autonomous release against unknown tracks. |
+| Uncrewed surface vessel (USV) | Send a recoverable scout boat to monitor harbor traffic, investigate a call or help search for survivors. | The boat respects land and shoals, reports observations and returns to a moving parent. |
+| Uncrewed underwater vehicle (UUV) | Survey the bottom, inspect submerged contacts and mark possible mines for later review. | Depth and seabed clearance constrain travel. Survey discoveries persist through save and restore. |
+
+**Shared command UI.** Add a Drones tab alongside the case desk. Group vehicles by parent ship and domain. Show role, ready count, assignment, endurance, control status and recovery queue. A single selection links the roster, chart, camera and log. Keep the primary track selected while assigning another asset. Highlight expiring endurance and blocked recoveries, and keep drone contacts visible in priority mode. Support mouse and keyboard, group orders and read-only replay.
+
+**Modular packages.** Give hulls configurable deck, hangar, boat-bay and operator capacity. Show compatibility and tradeoffs before sailing. Compact kits should fit most ships. Larger types may require giving up a boat or helicopter slot. Let tenders and carriers support larger mixed complements. Track reusable vehicles, losses, service delays, replacements and consumable stores separately. Keep civilian patrols unarmed. Include friendly and opposing drones in combat exercises so the existing defense layers face varied threats.
+
+**Development order**
+
+1. Generalize the single-aircraft state into a per-ship roster, with migration for existing saves. Deliver the destroyer reconnaissance and rescue mission and its complete input replay first.
+2. Add surface scouts and the harbor search mission. Introduce underwater surveys alongside better bathymetry, visibility and mine contacts.
+3. Add expendable and loitering roles to a fictional Harbor Shield variant, with clear player authorization, defensive interactions and after-action accounting.
+4. Expand hull compatibility across the catalogue, then connect replenishment, losses and readiness to campaign logistics.
+
+**References for original models.** Start with [NAVAIR's MQ-8C Fire Scout](https://www.navair.navy.mil/news/MQ-8C-Fire-Scout-achieves-initial-operational-capability/Mon-07082019-1039) for rotary-wing reconnaissance, [Saildrone survey craft](https://www.saildrone.com/capabilities/ocean-mapping) for surface survey roles and [WHOI REMUS](https://www.whoi.edu/what-we-do/explore/underwater-vehicles/auvs/remus/) for underwater vehicles. Record dated public references for each family before modeling it. Use original geometry, fictional game statistics and explicit scenario compatibility. These examples do not establish equipment carried by a particular ship.
+
 ## High priority · Coastal realism and shore defence
 
 Planning review · 23 December 2026 · Baseline `a83a130` · The table tracks full acceptance goals. Initial coastal rendering and Harbor Shield are playable.
@@ -19,6 +46,10 @@ Planning review · 23 December 2026 · Baseline `a83a130` · The table tracks fu
 
 Start scale, UI layouts, model review and the shore encounter design together. Prove the water and vessel motion on one coast before extending them across the three sectors. Treat depth support as current work. Playable submarines, mine warfare, a larger fleet and campaign persistence follow the first coastal exercise.
 
+## Blue Current interface
+
+The first command interface pass adds priority traffic, paired framing, a folded deck plot, persistent SOS access, inspection feedback and a notification strip. Next, address variable screen widths and carry shared controls into fleet exercises and the drone roster.
+
 ## Harbor Shield prototype
 
 F6 launches an independent fictional exercise with coastal launch sites, a friendly battery, a moving relief vessel and two escorts. The exercise records ship and battery outcomes in replay. Next, integrate a geographic harbor with real navigation constraints, improve shore silhouettes and align escort movement with the patrol simulation. The current schematic exercise uses a fixed route and separate scale.
@@ -34,6 +65,7 @@ F6 launches an independent fictional exercise with coastal launch sites, a frien
 | M4 | Geographic coastline, bathymetry, ports and weather | Playable in three Jamaican sectors |
 | M5 | Dated, sourced vessel and equipment catalogue | Two sourced ship and aircraft packages. Broader equipment data pending |
 | M6 | Expanded aviation and maintenance | Area search, retasking, deck checks and replenishment playable. No hangar roster |
+| M6A | Fleet drone roster, air, surface and underwater operations | High priority. Start with shipboard recon and a concurrent helicopter rescue. |
 | M7 | Fleet defence, damage and combat replay | Southern Watch has auxiliary kits, damage feedback and timeline replay |
 | M8 | Multi-ship command, formations | Two-escort linked destinations in Southern Watch. Campaign group control pending |
 | M9 | Persistent theater campaign and logistics | Future |
