@@ -1,4 +1,26 @@
 # Project Trident roadmap
+
+## High priority · Coastal realism and shore defence
+
+Planning review · 23 December 2026 · Baseline `a83a130` · All items below are proposed.
+
+**Art direction.** A believable Caribbean at sea, with a restrained 1980s command display. Keep the animated background, translucent dark glass, legible track symbols and neon accents. Let sunlight, water clarity, weather and materials determine the color of the world.
+
+**First playable target.** Follow Thetis from deep water to a simulated anchorage near Ocho Rios. Watch the bottom emerge over sand, reduce speed, launch the Dolphin and inspect a fishing boat. Compare the same approach in a squall and at dusk. Repeat with Gravely. In a separate fictional exercise, protect a relief ship entering the same harbor with a ship escort and a friendly shore battery. Keep the unarmed patrol playable independently.
+
+| High priority | Scope | First acceptance check |
+|---|---|---|
+| [ ] World scale and seabed · M1/M4 | One camera transform, terrain and water depth in meters | A known object keeps its chart bearing and clearance when cameras switch |
+| [ ] Water and lighting · M4/M11 | Shallows, reflections, waves, sky, shadows and weather | The same seabed changes appearance with view angle, daylight and water clarity |
+| [ ] UI and cameras · M1/M11 | Responsive command panels, contact priorities and unobstructed ship views | Complete a boarding and divert air to an SOS without losing the selected track |
+| [ ] Models and materials · M5/M11 | Upgrade the cutter, destroyer, aircraft, traffic and shore landmarks | Hulls, decks and silhouettes hold up in close view and at distance |
+| [ ] Motion and handling · M2/M6 | Vessel inertia, sea response, rotorcraft and wakes | A turning wake follows the actual course and speed. A stopped ship settles |
+| [ ] Shore combat · M7/M8 | Land-based anti-ship cruise missiles and friendly missile defence | An escort and a shore battery can defend the same relief ship, with results in replay |
+
+Start scale, UI layouts, model review and the shore encounter design together. Prove the water and vessel motion on one coast before extending them across the three sectors. Treat depth support as current work. Playable submarines, mine warfare, a larger fleet and campaign persistence follow the first coastal exercise.
+
+## Existing milestones
+
 | Phase | Goal | State |
 |---|---|---|
 | M0 | Repository, workflow, tests, playable Godot entry | Active |
@@ -13,3 +35,85 @@
 | M9 | Persistent theater campaign and logistics | Future |
 | M10 | Scenario editor and mod support | Future |
 | M11 | Audio, art, performance and distribution | Ongoing |
+
+## Assessment and implementation plan
+
+### 1. Put the coast, ships and seabed in the same world
+
+The current 2.2 nm approach in the deck view explains why ships look miniature. `living/bridge.gd` places the contact about 163 scene units away, roughly one 155-unit Gravely hull length. The actual separation is about 4,075 m. Terrain uses 64 units per nautical mile, the helicopter has its own distance curve, and the camera clips at 4,000 units. Changing the shader alone would leave water, hulls and terrain out of alignment.
+
+- Keep nautical miles, knots and fixed simulation ticks in the patrol. Convert positions once to local meters relative to a camera origin. Give vessels, aircraft, land sites, sea floor and effects the same transform. Shift origin without moving the chart or changing wave phase. Use a distant terrain pass, horizon haze and optical zoom to retain scale. Provide a clearly marked tactical inset for distant identified targets.
+- Today `living/geography.gd` stores four depth bands. Its second byte plane measures proximity to blocked cells. Neither gives depth in meters. Retain the existing shore mask and route guard for compatibility. Bake separate signed elevation, validity and source-type tiles offline, with matching chart projection and edge samples. Land height is positive, submerged ground is negative, and gameplay depth is positive down from mean sea level. Preserve unknown values and flag disputed coastline cells.
+- Start with [GEBCO 2026 and its Type Identifier grid](https://www.gebco.net/data-products-gridded-bathymetry-data/gebco2026-grid). The 15 arc-second spacing is roughly 440–460 m near Jamaica. Use it for regional seabed shape. Check the [NOAA survey viewer](https://www.ncei.noaa.gov/maps/bathymetry/?layers=nos_hydro) for local coverage. Where detailed surveys are unavailable, identify hand-shaped harbor and shoal patches as simulated. Keep the survey source, datum, date, resolution and [GEBCO credit and disclaimer](https://www.gebco.net/data-products/gridded-bathymetry/terms-of-use) with each build. Game use only.
+- Replace noise-based coastal elevations with a trial [Copernicus GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) crop after datum and attribution review. Match the shoreline explicitly and retain the existing silhouette as a fallback.
+- Derive the chart contours, near-field seabed and simulation queries from the same versioned surface. Test a virtual submerged hull, a bottom object and a tethered object over a slope. Check draft, bottom clearance and depth bounds through save/load and replay. Keep moving wave height separate from chart depth. Prevent camera, reflections, labels and shadows from revealing undiscovered objects.
+
+### 2. Make the water and light explain the time and place
+
+The current sea uses an opaque, unlit plane with two sine waves. Its pink highlight is tied to screen position. The sky sits outside the 3D viewport and the sun light has a fixed direction. Water stays dark even at the beach.
+
+- Render a shallow bottom with sand, rock and sparse vegetation. Use the depth map for bottom elevation and the actual distance light travels through water for attenuation. Fade from visible sand through turquoise shelf water into deep blue. Allow silt and storm conditions to reduce clarity without changing bed depth. Stronger grazing reflections, subtle refraction and foam should soften the shore and waterline.
+- Prove the effect in the current Godot Compatibility renderer. Render the opaque bottom and authorized objects first, reconstruct linear scene depth in the same 3D viewport, then shade the surface. Test off-screen edges, transparent spray, wet hulls and half-submerged shapes. Use an environment reflection fallback and compare Forward+ only after profiling. See [Godot screen reads](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html) and the [renderer feature table](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html).
+- Drive sky, reflections, highlights, shadows and haze from one sun direction and weather state. Aim for neutral daylight, softer diffuse squalls, warm dusk and restrained deck and navigation lights at night. Keep the retro sunset available in the menu. Replace the uniformly subdivided water plane with finer geometry nearby and progressively coarser rings offshore.
+
+### 3. Reduce clutter without losing command information
+
+The fixed 1280 × 800 interface uses a fallback font and separate layouts for patrol and fleet duty. The patrol's full-height contact panel takes roughly 29% of the width in deck view. At anchor, the service status repeats across the contact panel, log, toast and controls.
+
+- Use one responsive layout across the briefing, chart, 3D, loadout and replay screens. Keep the chart's full inspector. Collapse it in 3D to a contact strip with identity, range, confidence and next action. Expand for evidence, orders and confirmations. Let the player hide the HUD for a clear view and return to the same selection.
+- Keep cyan for selection and friendly state, amber for decisions, and reserve urgent contrast for distress or threats. Pair every color with a shape, icon or label. Use tabular numerals, scalable type and adjustable background opacity. Add visible keyboard focus, tooltips and reasons for disabled controls. Show whether time is running in every overlay.
+- Give SOS, the selected unit and the next waypoint label priority over ports and secondary traffic. Offer toggleable depth, weather, air and shore layers. Separate estimated coverage from confirmed tracks. Combine repeated progress notices into one countdown. Highlight the important evidence and explain the consequences of a ruling.
+- Keep the ship and the selected contact in the usable part of the frame. Add a stabilized horizon, optional reduced motion, bridge-height view and smooth chart/ship/air transitions. Test ultrawide, 16:9 and 16:10 with keyboard and mouse at two UI scales.
+
+### 4. Improve the models that players see most
+
+A read-only inspection of the four local GLBs found no image textures or embedded animation clips. The main rotors already turn in code. Civilian ships and the two Southern Watch escorts use simple procedural geometry.
+
+| Current file | Triangles | Mesh primitives | Recommended first pass |
+|---|---:|---:|---|
+| `thetis.glb` | 5,278 | 7 | First reference ship. Shape the submerged hull, refine the bow, bridge glass, hangar, boarding craft and deck fittings |
+| `gravely.glb` | 4,143 | 274 | Consolidate static pieces by material, preserve movable parts, complete the underwater hull and improve the mast, panel detail and flight deck |
+| `dolphin.glb` | 12,804 | 7 | Refine glazing, paint, gear, tail fan and deck contact |
+| `seahawk.glb` | 11,552 | 9 | Improve the sensor housing, doors, rotor motion and landing stance |
+
+Use Blender source files or generators, consistent meter scale and a waterline origin. Keep attachment points for aircraft, radars and swappable equipment. Bake material detail into base color, roughness, normals and occlusion. Use edge highlights, varied deck wear and restrained salt staining. Make three levels of detail and simple collision shapes. Measure draw calls before and after merging parts. Primitive counts alone cannot predict frame time.
+
+Give the first inspection target a convincing waterline and visible wheelhouse. Then replace the cargo ship, rescue yacht, tanker and escort placeholders. Add ports with recognizable breakwaters, cranes, navigational lights and buildings. Compare against [Gravely flight operations](https://www.dvidshub.net/image/8954036/uss-gravely-maritime-operations) and [Thetis with an MH-65](https://www.dvidshub.net/image/8024866/us-coast-guard-cutter-thetis-conducts-counterdrug-patrol) for proportions.
+
+### 5. Give ships and aircraft weight
+
+The patrol already limits acceleration and turn rate. Visual roll and heave come from independent sine waves, while the helicopter moves straight toward its next point at a fixed speed. Southern Watch uses a separate movement model.
+
+- Retain deterministic simulation and interpolate the visuals. Tune acceleration, coasting, stopping distance, rudder response, turn radius and drift per hull. Predict turns before reaching a waypoint. Recheck safety over the whole swept hull on sharp turns and at accelerated time.
+- Sample the same wave field at bow, stern, port and starboard. Filter pitch, roll and heave according to hull size. Anchor foam, bow spray, prop wash and persistent curved wakes to each moving vessel. Test reduced motion with the horizon stabilized.
+- Add spool-up, lift, acceleration, banking, approach and recovery relative to a moving deck. Keep landing gear on the deck while attached. Use separate simulation and visual detail budgets so a slower frame cannot change a rescue or impact.
+
+### 6. Make the shoreline part of fleet defence
+
+**First scenario · Harbor Shield.** A relief vessel approaches a fictional port. A hostile shore battery introduces an anti-ship cruise missile threat. A friendly land-based missile defence unit can cover part of the approach. The player must escort the relief vessel through the exposed stretch and manage finite defensive stores. Keep all sites, ranges and performance fictional.
+
+- Represent a shore sensor, cruise missile battery, defensive battery and protected port as separate scenario entities. Give each a side, location on land, condition, inventory where applicable, and a visible, suspected or unknown contact state. Show the player's shore units in the same inspector as escorts.
+- Adapt Southern Watch's engagement and recording logic to geographic coordinates and consistent time units before combining scenes. Share track identity and engagement assignments across friendly ships and shore units. Account for interrupted coverage, damaged sensors, ammunition depletion and manual hold orders. Keep the existing two-escort exercise as a regression case.
+- In the chart and 3D camera, show only information the player has earned. On replay, identify the defending unit, layer, result, stores spent and interruptions in coverage. Compare identical runs with shore support active, unavailable and depleted. Verify a protected arrival, a failed escort, no duplicate scoring and no information leak through reload.
+
+## Model and material shortlist
+
+Listing review only. No external files have been obtained, imported or tested. The first six listings display Creative Commons Attribution. External triangle counts come from the listings. Confirm the exact license version, authorship, bundled textures and permitted redistribution before use. Keep the creator, source, license, credit and change record with each adopted asset. See [CC BY guidance](https://creativecommons.org/licenses/by/4.0/).
+
+| Role | Candidate | Assessment |
+|---|---|---|
+| Patrol target | [Old Rusty Fishing Boat · Ottto3d](https://sketchfab.com/3d-models/low-poly-old-rusty-fishing-boat-3713c37983ea4c04b87fe173e2631b76) | First trial. 10.5k triangles, PBR materials and Blender origin. Check scale, deck and underwater geometry |
+| Merchant traffic | [Container Ship · RM02](https://sketchfab.com/3d-models/container-ship-aaa41cca946b4a08bc08cf692b7757be) | 188.7k triangles. Reduce repeat geometry and instance containers before fleet use |
+| Air defence | [Hawk · Dominik Biały](https://sketchfab.com/3d-models/mim-23-hawk-sam-air-defence-system-game-ready-8728909b6ce24ef8baeffabbf5bae8f4) | 53k triangles. Listing includes Blender, rigged and static FBX, and PBR textures. Visual candidate for a period scenario |
+| Coastal vehicle | [Army truck · Virenimation](https://sketchfab.com/3d-models/low-poly-truck-95222c502299426099efba60e8f30bed) | 68.6k triangles. Evaluate as a common carrier with original, fictional radar and launcher modules |
+| Submerged test hull | [Submarine · Shivansh Singh](https://sketchfab.com/3d-models/submarine-8239a2b80ffc4cef84362bed12dc5cd9) | 3k triangles. Test silhouette, submersion and occlusion before investing in a detailed boat |
+| Underwater visibility test | [Sea mine · AbsoluteMadLadd](https://sketchfab.com/3d-models/sea-mine-5df948888c3748479a8b83ac1c5e0066) | 23.9k triangles. Inspect provenance and simplify for repeated objects. An original proxy is also practical |
+| Coastal light and surfaces | [Qwantani Noon](https://polyhaven.com/a/qwantani_noon_puresky), [Overcast Soil](https://polyhaven.com/a/overcast_soil_puresky), [Seaside Rock](https://polyhaven.com/a/seaside_rock) | [Poly Haven CC0](https://polyhaven.com/). Compare daylight and cloud lighting on the same boat and test shoreline texture scale |
+
+**Hold for review.** The [WMEC 270 listing](https://www.turbosquid.com/3d-models/3d-coast-guard-wmec-protection/324291) is editorial-only. The [Flight IIA pack](https://www.cgtrader.com/3d-model-packs/arleigh-burke-class-flight-i-flight-iia-flight-iii) depicts Winston S. Churchill and carries a no-AI restriction. Retain the original player ships. A [dedicated anti-ship truck](https://www.cgtrader.com/3d-models/vehicle/truck/tactical-anti-ship-missile-truck-camouflage) is a marketplace alternative pending rights, formats and geometry checks. Review [packaging terms](https://help.cgtrader.com/hc/en-us/articles/360015124437-Royalty-Free-License) before considering any commercial model in a project that loads loose GLB files.
+
+## Verification for the next build
+
+1. Capture matching baseline and candidate views of open water, a shoal, a close pass, flight recovery, the squall, dusk and shore defence. Include both a clean camera and the regular interface. Inspect for scale jumps, shimmer, clipping, hidden contacts and readable alert states.
+2. Replay real inputs for anchoring, interdiction, rescue and escort success and failure. Check 1×, 5× and 60× patrols, pause, restore, air retasking and combat scrubbing. Preserve coverage of all 15 existing checks and extend `Verify.ps1` for the new cases. Use isolated saves.
+3. Establish frame time, draw calls and memory before replacing assets. Proposed target on the current RTX 3070 Ti is 60 fps at a true 1920 × 1080 render resolution, including the busy harbor. Record slow frames and compare identical cameras. This is a proposed target, with no new benchmark in this review.
