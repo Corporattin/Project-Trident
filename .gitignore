@@ -4,3 +4,4 @@
 .verify-slot*
 *.gd.uid
 *.gdshader.uid
+__pycache__/

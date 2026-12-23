@@ -1,5 +1,6 @@
 shader_type canvas_item;
 uniform float clock;
+uniform float rain = 0.0;
 uniform float horizon;
 uniform float watch = -1.0;
 uniform float sunlight = 1.0;
@@ -15,5 +16,8 @@ void fragment(){
  col+=.018*sin(uv.y*245.+sin(uv.x*13.+clock*.03)*2.);
  vec2 grid=floor(uv*vec2(560.,340.));
  float stars=step(.9975,fract(sin(dot(grid,vec2(12.9898,78.233)))*43758.54));
+ vec2 front=uv*vec2(5.,9.)+vec2(clock*.06,0.);
+ float cloud=sin(front.x*5.+cos(front.y*3.))*.11+sin(front.x+sin(front.y*3.))*.25+sin(front.y*16.+sin(front.x*5.))*.03;
+ col=mix(col,vec3(.29,.39,.55)*(.9+.38*cloud)+.26*exp(-h*8.),rain);
  COLOR=vec4(mix(vec3(.035,.05,.16)+stars*.72*step(.03,h)*step(sunlight,.32),col,sunlight),1.);
 }

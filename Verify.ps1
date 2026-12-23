@@ -24,4 +24,8 @@ Invoke-TridentCheck living/sim_test 'Simulation passed' -Headless
 Invoke-TridentCheck living/watch_test 'Seed sweep passed' -Headless
 Invoke-TridentCheck living/playthrough 'Living patrol passed' 1850 4
 Invoke-TridentCheck living/failure_test 'Failure and scenario transitions passed' 690 4
+Invoke-TridentCheck living/coast_test 'Coast checks passed' -Headless
+Invoke-TridentCheck living/region_test 'Geographic sweep passed' -Headless
+Invoke-TridentCheck living/chart_test 'Coastal input passed' 850 4
+Invoke-TridentCheck living/weather_test 'Weather input passed' 760 4
 Write-Output "All Trident checks passed."

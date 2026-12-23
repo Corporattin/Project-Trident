@@ -26,10 +26,15 @@ func _init(id):
 		var site = project(Vector2(port[1],port[2]))
 		var anchorage = site
 		# Exercise rendezvous in open water near the real point, not a surveyed berth.
+		var found = false
 		for j in range(2,32):
-			anchorage = site.move_toward(DIM*.5,j*.35)
-			if water(anchorage) and ras[CELLS+index(anchorage)]>=6 and clear(anchorage,DIM*.5):
-				break
+			for k in 24:
+				anchorage = site+site.direction_to(DIM*.5).rotated(k*TAU/24)*j*.35
+				if water(anchorage) and ras[CELLS+index(anchorage)]>=6 and clear(anchorage,DIM*.5):
+					found = true
+					break
+			if found: break
+		assert(found)
 		ports.append({"name":port[0],"site":site,"mooring":anchorage})
 
 func project(ll):
@@ -125,4 +130,3 @@ func nearest_port(p):
 		if ports[i].mooring.distance_to(p)<ports[closest].mooring.distance_to(p):
 			closest = i
 	return closest
-

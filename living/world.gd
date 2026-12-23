@@ -1,6 +1,8 @@
 extends RefCounted
 # Simulation units: nautical miles east/south, knots, seconds since 14:00.
 const SIZE = Vector2(72,48)
+const ORBIT = -3
+const SEARCH_RADIUS = 1.5
 const HOME = Vector2(36,24)
 const REEFS = [Vector2(18,12),Vector2(54,36)]
 const SHOAL = 2.2
@@ -32,6 +34,7 @@ func _init(number=1,zone=-1,hull=0):
 		"weather_y":rng.randi_range(12,36) if geo else 24, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":int(unit.cruise),
 		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "station":0, "turn":0, "fuel":100.0,
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
+		"search":HOME, "leg":0, "air_heading":0.0, "ready_at":0,
 		"air":HOME, "sortie":-1, "air_left":int(unit.reserve), "board":-1, "finish":0,
 		"inspections":0, "errors":0, "collisions":0, "saved":0, "missed":0, "seized":0,
 		"correct":0, "clear":0, "exits":0, "last_hit":-300, "guard":-1, "guard_side":1.0, "avoiding":false,
@@ -172,7 +175,7 @@ func port(idx):
 	var where = geo.ports[idx]
 	if s.own.distance_to(where.mooring)>.95:
 		var message = route(where.mooring)
-		if not s.path: return message
+		if message!="Course plotted": return message
 		s.inlet = idx
 		note("En route to "+where.name+" anchorage.")
 		return "Press P again on arrival to replenish"
@@ -184,14 +187,15 @@ func port(idx):
 	return "Replenishing stores"
 
 func route(p,append=false):
-	if s.board>=0 or s.service>0 or s.result!="":
+	if s.service>0: return "Replenishing stores at anchor"
+	if s.board>=0 or s.result!="":
 		return "Finish boarding before moving"
 	if not water(p):
 		return "Unsafe point • choose open water"
 	if geo and geo.path(s.path.back() if append and s.path else s.own,p).is_empty():
 		return "No safe passage • choose open water"
+	s.inlet = -1
 	if not append:
-		s.inlet = -1
 		s.path.clear()
 	s.follow = -1
 	s.path.append(p)
@@ -208,7 +212,8 @@ func stop():
 
 func follow(i,close_in=false):
 	var c = s.contacts[i]
-	if s.board>=0 or s.service>0 or s.result!="":
+	if s.service>0: return "Replenishing stores at anchor"
+	if s.board>=0 or s.result!="":
 		return "Boarding in progress"
 	if c.kind==7 or c.lock==0:
 		return "Select a surface track"
@@ -276,7 +281,7 @@ func helm(seconds):
 			s.path.pop_front()
 			if not s.path:
 				if s.inlet>=0:
-					note("At anchorage. P to replenish.",true)
+					note("At anchorage." if s.refilled else "At anchorage. P to replenish.",true)
 				else:
 					note("Waypoint reached. Holding position.")
 		if s.follow>=0 and not s.contacts[s.follow].live:
@@ -371,6 +376,7 @@ func traffic(seconds):
 	s.random_state = rng.state
 
 func sense():
+	var air_id = 1.2 if geo and in_squall(s.air) else 2.0
 	for c in s.contacts:
 		var d = s.own.distance_to(c.pos)
 		var da = s.air.distance_to(c.pos) if s.sortie!=-1 else INF
@@ -393,7 +399,7 @@ func sense():
 				c.lock = 1
 			elif not c.lead and s.elapsed-c.seen>=480:
 				c.lock = 0
-		if not c.known and c.kind!=7 and ((d<=visual_range() and clear(s.own,c.pos)) or da<2.0):
+		if not c.known and c.kind!=7 and ((d<=visual_range() and clear(s.own,c.pos)) or da<air_id):
 			c.known = true
 			if c.lead:
 				note(code(c.id)+" • "+c.name+" identified. Hail for papers.",true)
@@ -402,19 +408,63 @@ func sense():
 		if c.kind==7:
 			c.known = true
 
+func flight_status():
+	if s.sortie==-1:
+		if s.service>0: return "SECURED"
+		if s.air_left<1200: return "NEEDS FUEL"
+		if s.ready_at>s.elapsed: return "DECK CHECK   %ds"%(s.ready_at-s.elapsed)
+		return "ON DECK"
+	if s.sortie==-2: return "RETURNING"
+	if s.sortie==ORBIT: return "AREA SEARCH"
+	return "TRACK "+code(s.sortie)
+
+func air_target():
+	if s.sortie==ORBIT:
+		return s.search+Vector2.from_angle(s.leg*TAU/12)*SEARCH_RADIUS
+	if s.sortie<0: return s.own
+	return s.contacts[s.sortie].fix
+
+func flight_block():
+	if s.result!="" or s.service>0: return "Flight deck secured"
+	if s.sortie==-2: return "Recovering aircraft"
+	if s.air_left<1200: return "Low fuel • replenish at a port"
+	if s.ready_at>s.elapsed: return "Postflight inspection • %d s remaining"%(s.ready_at-s.elapsed)
+	return ""
+
+func search_area(p):
+	var blocked = flight_block()
+	if blocked!="": return blocked
+	if not water(p) or not Rect2(1.5,1.5,69,45).has_point(p):
+		return "Select water at least 1.5 nm inside the sector"
+	if s.air_left<600+(s.air.distance_to(p)+p.distance_to(s.own)+3)*42:
+		return "Search beyond remaining flight time"
+	s.sortie = ORBIT
+	s.search = p
+	s.leg = posmod(roundi((s.air-p).angle()*12/TAU),12)
+	note(unit.call+" searching a 1.5 nm orbit.")
+	return "Area search • R to recover"
+
 func aircraft(seconds):
 	if s.sortie==-1:
 		s.air = s.own
 		return
 	s.air_left = maxi(0,s.air_left-seconds)
-	if s.sortie>=0 and s.air_left < 600+s.air.distance_to(s.own)*42:
+	if s.sortie!=-2 and s.air_left < 600+s.air.distance_to(s.own)*42:
 		s.sortie = -2
 		note(unit.call+" returning on fuel reserve.",true)
-	var dest = s.own if s.sortie==-2 else s.contacts[s.sortie].pos
+	var dest = air_target()
+	if s.air.distance_to(dest)>.001:
+		s.air_heading = (dest-s.air).angle()
 	s.air = s.air.move_toward(dest,112.0*seconds/3600)
+	if s.sortie==ORBIT and s.air==dest:
+		s.leg = (s.leg+1)%12
 	if s.sortie==-2 and s.air==s.own:
 		s.sortie = -1
-		note("Aircraft recovered.")
+		if geo:
+			s.ready_at = s.elapsed+240
+			note("Aircraft recovered. 4 min deck check.")
+		else:
+			note("Aircraft recovered.")
 	if s.air_left<=0 and s.sortie!=-1:
 		s.sortie = -1
 		s.air = s.own
@@ -422,9 +472,8 @@ func aircraft(seconds):
 		note("Aircraft diverted. No further sorties.",true)
 
 func launch(i):
-	if s.service>0: return "Flight deck secured"
-	if s.sortie==-2 or s.air_left<1200:
-		return "Aircraft returning or low on fuel"
+	var blocked = flight_block()
+	if blocked!="": return blocked
 	var c = s.contacts[i]
 	if c.lock==0 or c.kind==7:
 		return "Select a surface contact"
@@ -499,7 +548,7 @@ func assist(i):
 	var c = s.contacts[i]
 	if not event_active(c):
 		return "No active distress call here"
-	if c.pos.distance_to(s.own)>1.7 and (s.sortie==-1 or s.air.distance_to(c.pos)>1.7):
+	if (c.pos.distance_to(s.own)>1.7 or not clear(s.own,c.pos)) and (s.sortie==-1 or s.air.distance_to(c.pos)>1.7):
 		follow(i,true)
 		return "Close to 1.7 nm, then press A"
 	c.done = true
@@ -585,10 +634,12 @@ func load_slot(path):
 		return false
 	if not data.has("zone"):
 		data.merge({"zone":-1,"hull":0,"service":0,"inlet":-1,"refilled":false,"weather_y":24})
+	data.merge({"search":HOME, "leg":0, "ready_at":0, "air_heading":0.0})
 	if data.get("zone") not in [-1,0,1,2] or data.get("hull") not in [0,1]: return false
 	for k in s:
 		if not data.has(k) or (typeof(data[k])!=typeof(s[k]) and not (typeof(data[k]) in [TYPE_FLOAT,TYPE_INT] and typeof(s[k]) in [TYPE_FLOAT,TYPE_INT])):
 			return false
+	if data.sortie<ORBIT or data.sortie>=45: return false
 	if data.selected<0 or data.selected>=45 or data.rate<0 or data.rate>=RATES.size() or data.station<0 or data.station>3:
 		return false
 	for i in data.contacts.size():

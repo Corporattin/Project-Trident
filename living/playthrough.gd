@@ -135,6 +135,18 @@ func run():
 	print("Result ",s.result," cases ",s.correct," rescues ",s.saved," errors ",s.errors)
 	await snap("report")
 	assert(s.correct==3 and s.saved==2 and s.errors==0 and checked_save and p.page=="report")
+	mouse(210,680)
+	await process_frame
+	key(KEY_M)
+	await process_frame
+	assert(p.page=="atlas")
+	key(KEY_ESCAPE)
+	assert(p.page=="brief")
+	key(KEY_ESCAPE)
+	key(KEY_ENTER)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	assert(p.page=="report")
 	mouse(486,680)
 	await RenderingServer.frame_post_draw
 	await process_frame
@@ -148,4 +160,3 @@ func run():
 	assert(s.result=="Stood down" and p.page=="report")
 	print("Living patrol passed")
 	quit()
-

@@ -12,6 +12,31 @@ var follow = false
 var heli = Node3D.new()
 var rotor = Node3D.new()
 var lift = 0.0
+var cutter = false
+var rain = 0.0
+var ddg
+var wmec
+var seahawk
+var dolphin
+func equip(is_cutter):
+	if is_cutter==cutter: return
+	cutter = is_cutter
+	if not wmec:
+		var doc = GLTFDocument.new()
+		var data = GLTFState.new()
+		if doc.append_from_file("res://thetis.glb",data)!=OK: return
+		wmec = doc.generate_scene(data)
+		view.add_child(wmec)
+	ddg.visible = not cutter
+	wmec.visible = cutter
+	model = wmec if cutter else ddg
+	heli.reparent(model,false)
+	heli.scale = Vector3.ONE*(.92 if cutter else 1.0)
+	seahawk.visible = not cutter
+	dolphin.visible = cutter
+	rotor.scale = Vector3.ONE*(.81 if cutter else 1.0)
+	sea.set_shader_parameter("size_ratio",.54 if cutter else 1.0)
+
 
 func part(parent,pos,size,col):
 	var piece = MeshInstance3D.new()
@@ -40,6 +65,7 @@ func _ready():
 	if doc.append_from_file("res://gravely.glb",data) == OK:
 		model = doc.generate_scene(data)
 		view.add_child(model)
+		ddg = model
 	var water = MeshInstance3D.new()
 	water.mesh = PlaneMesh.new()
 	water.mesh.size = Vector2(3600,3600)
@@ -65,31 +91,39 @@ func _ready():
 	panel.texture = view.get_texture()
 	add_child(panel)
 	model.add_child(heli)
-	part(heli,Vector3.ZERO,Vector3(7,2.3,2.5),"91a1af")
-	part(heli,Vector3(-2.4,-1.2,0),Vector3(.55,.65,.45),"111222")
-	part(heli,Vector3(0,1.23,0),Vector3(4,.56,2.1),"667588")
-	part(heli,Vector3(-9,1,.25),Vector3(.16,2.8,.12),"101827").rotation.z = .55
-	part(heli,Vector3(3.5,.15,0),Vector3(2,1.7,2.2),"162943")
-	part(heli,Vector3(-6,.3,0),Vector3(7,.7,.7),"919aaa")
-	part(heli,Vector3(-9,1.35,0),Vector3(.9,2.6,.3),"8897ac")
-	part(heli,Vector3(0,1.5,0),Vector3(.4,1,.4),"172030")
-	part(heli,Vector3(-7,1,0),Vector3(1,.16,4),"56617a")
-	for side in [-1,1]:
-		part(heli,Vector3(1,.3,side*1.26),Vector3(2.8,.84,.1),"122139")
-		part(heli,Vector3(2,-1.18,side*1.16),Vector3(.55,.6,.4),"111222")
-		part(heli,Vector3(-9,1.9,side*.16),Vector3(.5,.45,.08),"ff5432")
+	seahawk = load_airframe("seahawk")
+	dolphin = load_airframe("dolphin")
+	dolphin.hide()
 	heli.add_child(rotor)
-	rotor.position.y = 2
-	for i in 2:
-		part(rotor,Vector3.ZERO,Vector3(15,.09,.32),"182039").rotation.y = i*PI/2
+	rotor.position.y = 2.06
+	for i in 4:
+		var blade = Node3D.new()
+		rotor.add_child(blade)
+		blade.rotation.y = i*PI/2
+		part(blade,Vector3(3.87,0,0),Vector3(7.72,.059,.358),"19273a")
+		part(blade,Vector3(7.86,0,0),Vector3(.28,.065,.36),"ffbc4c")
+
+func load_airframe(id):
+	var gltf = GLTFDocument.new()
+	var state = GLTFState.new()
+	var status = gltf.append_from_file("res://"+id+".glb",state)
+	assert(status==OK)
+	var body = gltf.generate_scene(state)
+	heli.add_child(body)
+	return body
 
 func update_scene(t,dt,flying,menu):
 	sea.set_shader_parameter("clock",t)
 	sky.set_shader_parameter("clock",t)
-	model.rotation.x = sin(t*.94)*.018
+	sea.set_shader_parameter("rain",rain)
+	sky.set_shader_parameter("rain",rain)
+	model.rotation.x = sin(t*.94)*(.018+rain*.038)
+	model.rotation.z = sin(t*.57)*(.002+rain*.011)
 	model.position.y = sin(t*1.2)*.18
 	lift = move_toward(lift,1.0 if flying else 0.0,dt*.45)
 	heli.position = Vector3(-60+lift*lift*55,6.65+lift*34,34*lift)
+	if cutter:
+		heli.position = Vector3(-30+lift*lift*30,4.9+lift*22,25*lift)
 	rotor.rotation.y += dt*(28 if lift>0 else 0)
 	var angle = yaw + course + (sin(t*.16)*.19 if menu else 0.0)
 	var focus = Vector3(0,11,0)
@@ -98,14 +132,13 @@ func update_scene(t,dt,flying,menu):
 		angle = -.56 + sin(t*.16)*.19
 	focus += Vector3(cos(angle),0,-sin(angle))*radius*(-.174 if menu else .132)
 	var tilt = .202 if menu else pitch
+	if cutter:
+		radius *= .60
+		focus *= .6
 	if follow and not menu:
 		focus = heli.global_position + Vector3(cos(angle),0,-sin(angle))*8
-		radius = 37
+		radius = 34
 		tilt = maxf(.16,pitch)
 	cam.position = focus+radius*Vector3(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
 	cam.look_at(focus)
 	sky.set_shader_parameter("horizon",.5-tan(tilt)/.65)
-
-
-
-

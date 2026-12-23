@@ -34,5 +34,16 @@ func _initialize():
 		assert(restored.load_slot(path))
 		DirAccess.remove_absolute(path)
 		assert(restored.s==s and restored.geo.region.key==map.region.key)
+	var run = Sim.new(73214,0,0)
+	var cape = Vector2(3,14)
+	print("Cape test ",cape," water ",run.water(cape)," direct ",run.clear(run.s.own,cape)," route ",run.geo.path(run.s.own,cape))
+	assert(run.water(cape) and not run.clear(run.s.own,cape))
+	assert(run.route(cape)=="Course plotted")
+	for j in 5100:
+		run.step()
+		assert(run.water(run.s.own))
+		if run.s.path.is_empty(): break
+	print("Position ",run.s.own,"   order ",run.s.log[0])
+	assert(run.s.own.distance_to(cape)<.06)
 	print("Coast checks passed")
 	quit()

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float clock;
+uniform float rain = 0.0;
+uniform float size_ratio=1.0;
 uniform float sunlight = 1.0;
 uniform float underway = 1.0;
 varying vec3 p;
@@ -10,7 +12,7 @@ float n(vec2 u){
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 void vertex(){
- VERTEX.y+=0.28*sin(VERTEX.x*.23+clock*1.7)+.22*sin(VERTEX.z*.42-clock);
+ VERTEX.y+=(1.+.8*rain)*(.28*sin(VERTEX.x*.23+clock*1.7)+.22*sin(VERTEX.z*.42-clock));
  p=VERTEX;
 }
 void fragment(){
@@ -24,12 +26,12 @@ void fragment(){
  vec3 col=mix(vec3(.014,.046,.17),vec3(.1,.46,.62),smoothstep(.26,.85,w));
  col+=vec3(.94,.25,.39)*glint*smoothstep(.34,.78,w);
  col+=vec3(.35,.5,.6)*smoothstep(.7,.85,w);
- float trail=abs(abs(p.z)-10.-max(0.,-p.x-50.)*.19);
- float foam=(1.-smoothstep(.0,5.,trail))*smoothstep(.32,.8,b)*smoothstep(15.,75.,-p.x);
- foam+=smoothstep(76.,94.,-p.x)*(1.-smoothstep(2.,14.,abs(p.z)))*c;
- col=mix(col,vec3(.53,.92,1.),underway*foam*exp(-abs(p.x+80.)*.008));
- ALBEDO=(.24+.76*sunlight)*mix(col,vec3(1.,.48,.4),smoothstep(180.,1100.,d));
+ vec3 hull=p/size_ratio;
+ float trail=abs(abs(hull.z)-10.-max(0.,-hull.x-50.)*.19);
+ float foam=(1.-smoothstep(.0,5.,trail))*smoothstep(.32,.8,b)*smoothstep(15.,75.,-hull.x);
+ foam+=smoothstep(76.,94.,-hull.x)*(1.-smoothstep(2.,14.,abs(hull.z)))*c;
+ col=mix(col,vec3(.53,.92,1.),underway*foam*exp(-abs(hull.x+80.)*.008));
+ vec3 haze=mix(vec3(1.,.48,.4),vec3(.49,.57,.72),rain);
+ col=mix(col,vec3(.03,.09,.17)+vec3(.23,.35,.51)*w+.57*smoothstep(.59,.83,w),rain*.8);
+ ALBEDO=(.24+.76*sunlight)*mix(col,haze,smoothstep(180.,1100.-rain*600.,d));
 }
-
-
-

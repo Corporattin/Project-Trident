@@ -12,6 +12,17 @@ const INK = Color("09112a")
 const EDGE = Color("364368")
 const SMALL = Rect2(20,98,852,568)
 const SCALE = 852.0/72.0
+const Terrain = preload("res://living/terrain.gd")
+var paper = preload("res://living/chart.gd").new()
+var terrain
+var sheet = Control.new()
+var regions = Sim.Map.regions()
+var units = Sim.ships()
+var zone = 0
+var hull = 0
+var area_texture
+var map_page = "brief"
+var atlas = {}
 var world
 var ocean = Ocean.new()
 var hulls = []
@@ -38,10 +49,21 @@ var s:
 	get: return world.s
 
 func _ready():
-	world = Sim.new(randi_range(10000,99999))
+	world = Sim.new(randi_range(10000,99999),zone,hull)
 	menu_seed = s.number
 	ocean.z_index = -2
 	add_child(ocean)
+	sheet.position = SMALL.position
+	sheet.size = SMALL.size
+	sheet.clip_contents = true
+	sheet.z_index = -1
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sheet)
+	sheet.add_child(paper)
+	sheet.hide()
+	area_texture = ImageTexture.create_from_image(Image.load_from_file(Sim.Map.ROOT+"area.png"))
+	for r in regions:
+		atlas[r.key] = ImageTexture.create_from_image(Image.load_from_file(Sim.Map.ROOT+r.key+".png"))
 	for item in ocean.view.get_children():
 		if item is DirectionalLight3D:
 			scene_sun = item
@@ -69,7 +91,19 @@ func build_models():
 				ocean.part(ship,Vector3(size*(.15*k-.09),4,0),Vector3(size*.14,5,size*.21),["108893","ae6d46","ba4642","285488"][k])
 
 func begin(number):
-	world = Sim.new(number)
+	world = Sim.new(number,zone,hull)
+	ocean.equip(hull==1)
+	ocean.lift = 0.0
+	auto_frame = true
+	paper.setup(world)
+	if terrain:
+		ocean.view.remove_child(terrain)
+		terrain.queue_free()
+		terrain = null
+	if world.geo:
+		terrain = Terrain.new()
+		terrain.generate(world.geo)
+		ocean.view.add_child(terrain)
 	started = true
 	for item in hulls:
 		ocean.view.remove_child(item)
@@ -96,8 +130,12 @@ func load_game():
 	if not restored.load_slot(slot):
 		say("No readable save in this slot")
 		return
+	zone = restored.s.zone
+	hull = restored.s.hull
 	begin(restored.s.number)
 	world = restored
+	ocean.lift = 0.0 if s.sortie==-1 else 1.0
+	paper.setup(world)
 	s.paused = true
 	last_alert = s.last_event
 	say("Watch restored • Space to resume")
@@ -114,14 +152,19 @@ func _process(dt):
 				world.alert = false
 				remainder = 0
 				break
-	if started and s.result and page not in ["home","brief"]:
+	if started and s.result and page not in ["home","brief"] and not (page=="atlas" and map_page=="brief"):
 		page = "report"
 	if s.last_event!="" and s.last_event!=last_alert:
 		last_alert = s.last_event
 		say(last_alert)
-	if not started or not s.paused:
+	if not started or not s.paused or page in ["home","brief"]:
 		scenery += dt
 	render_ocean(dt)
+	sheet.visible = chart and page=="" and world.geo!=null
+	if sheet.visible:
+		paper.clock = scenery
+		paper.mouse = pointer-SMALL.position
+		paper.queue_redraw()
 	queue_redraw()
 
 func relative(v):
@@ -129,29 +172,49 @@ func relative(v):
 
 func render_ocean(dt):
 	var showcase = not started or page in ["home","brief","restart"]
-	var delta = dt if not started or not s.paused else 0.0
-	ocean.sea.set_shader_parameter("underway",.85 if not started else clampf(s.speed/25,0,1))
-	daylight = clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
-	var light = daylight*(.62 if world.weather() else 1.0)
+	var delta = dt if showcase or not s.paused else 0.0
+	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(s.speed/25,0,1))
+	daylight = 1.0 if showcase else clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
+	var observer = s.air if ocean.follow and s.sortie!=-1 else s.own
+	var storm = world.in_squall(observer) and not showcase
+	ocean.rain = move_toward(ocean.rain,1.0 if storm else 0.0,dt*.9)
+	var light = daylight*(1.0-.32*ocean.rain)
+	if terrain:
+		terrain.visible = started and not showcase
+		terrain.locate(s.own,rendered_course,light,ocean.rain)
 	ocean.sky.set_shader_parameter("sunlight",light)
-	ocean.sky.set_shader_parameter("watch",float(s.elapsed)/Sim.LIMIT if started else -1.0)
+	ocean.sky.set_shader_parameter("watch",float(s.elapsed)/Sim.LIMIT if not showcase else -1.0)
 	ocean.sea.set_shader_parameter("sunlight",light)
 	scene_sun.light_energy = 1.3*light
 	ocean.cam.environment.ambient_light_energy = .2+.45*light
 	if auto_frame and not showcase and not ocean.follow:
 		ocean.yaw = -PI/2-relative(selected().fix).angle()+.24
-	ocean.update_scene(scenery,delta,s.sortie!=-1,showcase)
+	ocean.update_scene(scenery,delta,s.sortie!=-1 and not showcase,showcase)
+	if page=="brief":
+		# The preview stays in the opening between the area chart and unit card.
+		var a = -.62 + .15*sin(scenery*.16)
+		var t = .285
+		var radius = 424.0 if not ocean.cutter else 226.0
+		var dir = Vector3(sin(a)*cos(t),sin(t),cos(a)*cos(t))
+		var right = Vector3(cos(a),0,-sin(a))
+		var center = Vector3(0,6,0)-right*.30*radius+dir.cross(right)*.13*radius
+		ocean.cam.position = center+dir*radius
+		ocean.cam.look_at(center)
+		ocean.sky.set_shader_parameter("horizon",.5-tan(t)/.65)
 	var air_delta = relative(s.air)
 	var helo = air_delta.normalized() * minf(air_delta.length()*185,112+23*air_delta.length())
 	if s.sortie!=-1 and not showcase:
+		ocean.heli.rotation.y = lerp_angle(ocean.heli.rotation.y,rendered_course-s.air_heading,1.0-exp(-6.0*dt))
 		ocean.heli.position += Vector3(helo.x,0,helo.y)*ocean.lift
 		if ocean.follow:
 			ocean.cam.position += Vector3(helo.x,0,helo.y)*ocean.lift
+	else:
+		ocean.heli.rotation.y = 0
 	for c in s.contacts:
 		var h = hulls[c.id]
 		var offset = relative(c.pos)
 		var near_air = s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
-		h.visible = started and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
+		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			continue
 		var range3d = 112+offset.length()*23
@@ -165,6 +228,9 @@ func selected():
 
 func pick(i):
 	s.selected = i
+	if world.geo and chart and not SMALL.has_point(xy(selected().fix)):
+		paper.focus = selected().fix
+		paper.clamp_view()
 	if not chart:
 		frame_target()
 
@@ -184,11 +250,26 @@ func act(action):
 		"shuffle": menu_seed = randi_range(10000,99999)
 		"continue": page = ""
 		"restart":
+			zone = maxi(s.zone,0)
+			hull = s.hull
 			menu_seed = randi_range(10000,99999)
 			page = "brief"
-		"retry": begin(s.number)
+		"retry":
+			hull = s.hull
+			zone = s.zone
+			begin(s.number)
+		"map":
+			map_page = page
+			page = "atlas"
+		"backmap": page = map_page
+		"port":
+			if world.geo:
+				say(world.port(world.geo.nearest_port(s.own)))
+		"reset": paper.reset()
 		"help": page = "orders"
-		"menu": page = "home"
+		"menu":
+			ocean.equip(s.hull==1)
+			page = "home"
 		"report": page = "stand"
 		"confirm": world.end_watch()
 		"legacy": get_tree().change_scene_to_file("res://Patrol.tscn")
@@ -210,7 +291,7 @@ func act(action):
 			chart = false
 			ocean.follow = not ocean.follow
 		"pause": s.paused = not s.paused
-		"faster": s.set_speed = mini(30,s.set_speed+2)
+		"faster": s.set_speed = mini(int(world.unit.limit),s.set_speed+2)
 		"slower": s.set_speed = maxi(4,s.set_speed-2)
 		"stop":
 			world.stop()
@@ -232,6 +313,11 @@ func act(action):
 		"release": say(world.resolve(i,false))
 		"assist": say(world.assist(i))
 		_:
+			if action.begins_with("ship"):
+				hull = int(action.substr(4))
+				ocean.equip(hull==1)
+			if action.begins_with("zone"):
+				zone = int(action.substr(4))
 			if action.begins_with("pick"):
 				pick(int(action.substr(4)))
 			if action.begins_with("rate"):
@@ -251,7 +337,16 @@ func _input(e):
 			if k==KEY_SPACE:
 				act("pause")
 				return
+		if k==KEY_M and page in ["","brief","atlas"]:
+			act("backmap" if page=="atlas" else "map")
+			return
 		if k==KEY_ESCAPE:
+			if page=="atlas":
+				page = map_page
+				return
+			if page=="brief":
+				act("menu")
+				return
 			if page=="report":
 				page = "home"
 				return
@@ -264,6 +359,9 @@ func _input(e):
 			return
 		if page!="":
 			if k==KEY_ENTER:
+				if page=="atlas":
+					act("backmap")
+					return
 				if page=="home":
 					act("continue" if started else "start")
 				elif page=="brief":
@@ -272,7 +370,7 @@ func _input(e):
 				if k==KEY_F1: act("legacy")
 				if k==KEY_F2: act("watch")
 			return
-		var keys = {KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
+		var keys = {KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
 			KEY_1:"pick0",KEY_2:"pick1",KEY_3:"pick2",KEY_J:"log",KEY_F1:"help"}
 		if keys.has(k):
@@ -281,6 +379,8 @@ func _input(e):
 			act("rate"+str((s.rate+1)%5))
 	if e is InputEventMouseMotion:
 		pointer = e.position
+		if paper.drag and chart and page=="":
+			paper.pan(e.relative)
 		if dragging and page=="" and not chart:
 			auto_frame = false
 			ocean.yaw -= e.relative.x*.008
@@ -290,6 +390,7 @@ func _input(e):
 		pointer = p
 		if not e.pressed:
 			dragging = false
+			paper.drag = false
 			return
 		if e.button_index==1:
 			for b in buttons:
@@ -305,6 +406,23 @@ func _input(e):
 			return
 		if not SMALL.has_point(p):
 			return
+		if world.geo:
+			var local = p-SMALL.position
+			if e.button_index==2 and e.ctrl_pressed:
+				say(world.search_area(paper.inverse(local)))
+				return
+			if e.button_index in [4,5]:
+				paper.zoom(local,1 if e.button_index==4 else -1)
+				return
+			for idx in world.geo.ports.size():
+				var loc = world.geo.ports[idx]
+				if xy(loc.site).distance_to(p)<12 or xy(loc.mooring).distance_to(p)<12:
+					if e.button_index==2:
+						say(world.port(idx))
+					else:
+						say(loc.name+"  •  Right-click for port services")
+					return
+			if e.button_index==1 or e.button_index==3: paper.drag = true
 		var closest = -1
 		var dist = 14.0
 		for c in s.contacts:
@@ -318,7 +436,7 @@ func _input(e):
 			if e.button_index==2:
 				act("shadow")
 		elif e.button_index==2:
-			say(world.route((p-SMALL.position)/SCALE,e.shift_pressed))
+			say(world.route(paper.inverse(p-SMALL.position) if world.geo else (p-SMALL.position)/SCALE,e.shift_pressed))
 
 
 func box(x,y,w,h,col):
@@ -342,7 +460,7 @@ func btn(x,y,w,title,action,mode=0,h=36):
 	buttons.append([r,action,page])
 
 func xy(p):
-	return SMALL.position+p*SCALE
+	return SMALL.position+(paper.xy(p) if world.geo else p*SCALE)
 
 func _draw():
 	buttons.clear()
@@ -350,13 +468,15 @@ func _draw():
 		home()
 	elif page=="brief":
 		brief()
+	elif page=="atlas":
+		theater()
 	elif page=="report":
 		report()
 	elif page in ["orders","log","stand"]:
 		overlay()
 	else:
 		if chart:
-			draw_chart()
+			if not world.geo: draw_chart()
 		else:
 			deck_tags()
 		hud()
@@ -376,7 +496,7 @@ func home():
 	for i in 5:
 		box(66+i*13,196,332-i*13,3,PINK.lerp(AQUA,i*.25))
 	label(65,274,"LIVING CARIBBEAN",25)
-	label(66,305,"USS GRAVELY     /     DDG 107     +     MH-60R",15,MUTED)
+	label(66,305,world.unit.name.to_upper()+"    /    "+world.unit.hull+"    +    "+world.unit.aircraft,15,MUTED)
 	btn(65,338,371,"Resume watch     /     Enter" if started else "Operation Blue Current     /     Enter","continue" if started else "start",1,50)
 	if started:
 		btn(65,400,178,"Save   F5","save")
@@ -391,30 +511,90 @@ func home():
 		label(65,688,world.stamp()+("   PAUSED" if s.paused else "   LIVE   •   Space pauses"),17,AQUA)
 		label(65,721,"Switching exercises discards unsaved orders.",15,MUTED)
 	else:
-		label(65,688,"01    /    ALPHA",15,PINK)
+		label(65,688,"02    /    COASTAL PATROL",15,PINK)
 		label(65,721,"A six-hour watch in a simulated Caribbean sector.",15,MUTED)
 	box(909,698,371,76,Color("070a20ce"))
-	label(935,731,"SOUTH OF JAMAICA",19)
+	label(935,731,world.geo.region.name.to_upper() if world.geo else "TRAINING SECTOR",19)
 	label(935,758,"CARIBBEAN SEA     /     EXERCISE AREA",14,AQUA)
 
 func brief():
-	panel(64,70,725,662)
-	label(102,118,"OPERATIONS ORDER    /    PATROL %05d"%menu_seed,16,AQUA)
-	label(100,181,"Blue Current",50)
-	label(102,218,"14:00 – 20:00    •    72 × 48 nautical miles    •    USS Gravely",18,MUTED)
-	var lines = [
-		["01    Investigate three registry alerts","Right-click a gold track to follow. Hail after positive ID.","Board stopped vessels inside 1.5 nm. Read the inspection."],
-		["02    Decide on the evidence","Seize undeclared cargo without a permit. Release vessels","with valid papers. Two wrong rulings end your command."],
-		["03    Respond to distress calls","Send the Seahawk or your ship. Assist within 1.7 nm before","the call expires. Recover your aircraft before standing down."]]
+	panel(34,38,714,720)
+	var vessel = units[hull]
+	label(72,87,"OPERATIONS ORDER    /    PATROL %05d"%menu_seed,15,AQUA)
+	label(69,148,"Blue Current",49)
+	label(72,183,"14:00 – 20:00     /     Select a ship and patrol sector",17,MUTED)
+	for i in 2:
+		btn(72+316*i,206,305,units[i].name,"ship"+str(i),1 if hull==i else 0,42)
+	label(72,278,vessel.hull+"    /    "+vessel["class"]+"    /    "+vessel.date,16,WHITE)
+	label(72,305,vessel.aircraft+"  •  "+vessel.flight+"     /     "+vessel.team+"     /     %d kn max"%int(vessel.limit),15,MUTED)
+	label(72,352,"PATROL SECTOR     /     72 × 48 NM",15,AQUA)
 	for i in 3:
-		var y = 277+i*104
-		label(102,y,lines[i][0],19,GOLD)
-		label(102,y+29,lines[i][1],17)
-		label(102,y+52,lines[i][2],17)
-	label(102,598,"Tab   Time scale     Space   Pause     F1   Orders     F5   Save",16,AQUA)
-	btn(102,632,298,"Begin watch    /    Enter","go",1,52)
-	btn(413,632,184,"Change seed","shuffle",0,52)
-	btn(610,632,128,"Back","menu",0,52)
+		btn(72+i*211,370,202,["Kingston","North coast","Port Antonio"][i],"zone"+str(i),1 if i==zone else 0,40)
+	label(72,454,"01   Follow the three gold leads and hail after identification.",17)
+	label(72,487,"02   Board inside 1.5 nm. Seize unpermitted cargo only.",17)
+	label(72,520,"03   Answer both SOS calls. Assist within 1.7 nm and recover air.",17)
+	label(72,560,"Two wrong rulings end command. Read the team’s report before acting.",15,GOLD)
+	label(72,599,"F1   Orders       P   Port service       Space   Pause       F5   Save",15,AQUA)
+	btn(72,631,318,"Begin watch    /    Enter","go",1,54)
+	btn(402,631,169,"New seed","shuffle",0,54)
+	btn(582,631,110,"Back","menu",0,54)
+	label(72,724,"Simulated ship performance   •   One-time resupply available",14,MUTED)
+	if zone>=0:
+		var r = regions[zone]
+		panel(786,40,457,370)
+		label(808,77,r.name.to_upper(),17,AQUA)
+		draw_texture_rect(atlas[r.key],Rect2(808,94,412,274),false)
+		var center = Vector2(1014,231)
+		draw_arc(center,17,0,TAU,32,AQUA,1.8,true)
+		draw_colored_polygon(PackedVector2Array([center+Vector2(-6,7),center-Vector2(0,10),center+Vector2(6,7)]),AQUA)
+		for loc in r.ports:
+			var x = 1014+(loc[1]-r.origin[0])*cos(deg_to_rad(r.origin[1]))*343
+			var y = 231-(loc[2]-r.origin[1])*343
+			draw_circle(Vector2(x,y),4,GOLD)
+			label(x+8,y-4,loc[0],13,WHITE)
+		label(808,395,"N ↑     "+r.water,13,MUTED)
+		btn(1038,375,181,"M   Theater map","map",3,28)
+	# Ship and sky remain live behind the translucent order.
+	box(786,691,457,67,Color("08132cd9"))
+	label(808,720,vessel.service.to_upper()+"    /    "+vessel.hull,15,AQUA)
+	label(808,744,"Exercise configuration   •   "+vessel.date,15,MUTED)
+
+func theater():
+	panel(20,20,1240,760)
+	label(45,63,"CARIBBEAN THEATER",25,WHITE)
+	label(421,60,"CHART INDEX     /     JAMAICA",15,AQUA)
+	btn(1051,36,182,"M   Return","backmap",3)
+	var bounds = Rect2(45,93,896,584)
+	draw_texture_rect(area_texture,bounds,false)
+	for n in range(1,9):
+		box(45+n*97.4,93,1,584,Color("c8eaff19"))
+	for n in range(1,6):
+		box(45,93+n*97.33,896,1,Color("c8eaff19"))
+	for item in [["MEXICO",-100,21],["FLORIDA",-83.9,28.5],["CUBA",-80.9,22.1],["GULF OF MEXICO",-93,25.5],["ATLANTIC OCEAN",-67,27],["CARIBBEAN SEA",-78.5,14.5],["PANAMA",-82.4,8.4],["VENEZUELA",-68,7],["COLOMBIA",-76,6.5],["PUERTO RICO",-67.5,18.9],["HAITI",-73.5,19.5]]:
+		label(45+(item[1]+101)*896/46,93+(34-item[2])*584/30,item[0],13,Color("cfebf3"))
+	var chosen = zone if map_page=="brief" else s.zone
+	for i in 3:
+		var r = regions[i]
+		var center = Vector2(45+(r.origin[0]+101)*896/46,93+(34-r.origin[1])*584/30)
+		var mark = Rect2(center-Vector2(12.3,7.8),Vector2(24.6,15.6))
+		draw_rect(mark,AQUA if chosen==i else Color("85adaeba"),false,2)
+		if chosen==i:
+			draw_circle(center,3,AQUA)
+		if map_page=="brief":
+			buttons.append([mark,"zone"+str(i),page])
+		var top = 126+122*i
+		if map_page=="brief":
+			btn(967,top,265,r.name,"zone"+str(i),1 if chosen==i else 0)
+		else:
+			label(971,top+24,r.name,18,AQUA if chosen==i else MUTED)
+		label(974,top+65,"%.2f° N    %.2f° W"%[r.origin[1],-r.origin[0]],15,WHITE)
+		label(974,top+90,"  •  ".join(r.ports.map(func(loc):return loc[0])),14,MUTED)
+	label(969,537,"DEPTH BANDS",14,AQUA)
+	for i in 4:
+		box(970,557+30*i,35,17,Color(["184d63","123954","0e2b49","0a1e39"][i]))
+		label(1021,572+30*i,Sim.Map.DEPTH[i],15)
+	label(46,716,"Made with Natural Earth    /    Generalized depth bands    /    Gameplay only",16,MUTED)
+	label(46,748,"Choose a region before departure." if map_page=="brief" else "Watch remains live unless paused. Change region on a new assignment.",16,AQUA)
 
 func draw_chart():
 	box(20,98,852,568,Color("0a1b34fa"))
@@ -494,6 +674,15 @@ func symbol(c):
 		label(x,y,title,14,color)
 
 func deck_tags():
+	if ocean.rain>.01:
+		for n in 310:
+			var u = fposmod(n*.56378-scenery*.41,1.0)
+			var v = fposmod(n*.22883+scenery*(1.48+.09*(n%5)),1.0)
+			var a = Vector2(u*1280,v*800)
+			draw_line(a,a+Vector2(-9,25),Color(.7,.86,1,.19*ocean.rain),1.0,true)
+	if ocean.follow:
+		box(26,100,415,37,Color("08112ade"))
+		label(38,125,world.unit.aircraft+"   /   "+world.flight_status()+"   /   %d min"%int(s.air_left/60.0),16,AQUA)
 	var obj = hulls[s.selected]
 	if obj.visible and ocean.cam.is_position_in_frustum(obj.global_position):
 		var spot = ocean.cam.unproject_position(obj.global_position)
@@ -512,7 +701,7 @@ func hud():
 	label(22,35,"TRIDENT",23,PINK)
 	label(22,62,"BLUE CURRENT",14,AQUA)
 	label(202,36,world.stamp()+"  /  20:00",22)
-	label(202,62,("SQUALL" if world.weather() else ("DUSK" if s.sunset else "FAIR"))+"   •   ID %.1f NM"%world.visual_range(),14,MUTED)
+	label(202,62,("SQUALL" if world.in_squall(s.own) else ("DUSK" if s.sunset else "FAIR"))+"   •   ID %.1f NM"%world.visual_range(),14,MUTED)
 	btn(428,23,117,"V   "+("Deck" if chart else "Chart"),"chart",3)
 	btn(556,23,112,"C   Helo","cam")
 	btn(680,23,109,"J   Log","log")
@@ -547,7 +736,9 @@ func hud():
 		mode = "Follow "+world.code(s.follow)
 	elif s.path:
 		mode = "Route  %d"%s.path.size()
-	if s.avoiding: mode = "Avoiding reef"
+	if s.avoiding: mode = "Diverting"
+	if s.inlet>=0: mode = "Port approach" if s.path else ("At anchor" if s.refilled else "P   Replenish")
+	if s.service>0: mode = "Service %d s"%(s.service-s.elapsed)
 	if s.guard>=0: mode = "Giving way"
 	var eta = s.own.distance_to(world.target())*60.0/s.set_speed
 	label(295,706,mode,16)
@@ -583,6 +774,7 @@ func contact_panel():
 	if text=="":
 		text = "Hail for manifest" if c.known else "Shadow to establish identity"
 	if world.event_active(c): text = c.signal+"   /   Aid at 1.7 nm"
+	if s.service>0: text = "At anchor • refilling stores"
 	if s.board>=0: text = "Boarding "+world.code(s.board)+" • %d s remaining"%(s.finish-s.elapsed)
 	if c.kind==7: text = "Civil aviation • monitor only"
 	if c.done and c.stage=="Missed": text = "Assistance window closed"
@@ -592,7 +784,7 @@ func contact_panel():
 	else:
 		btn(905,406,163,"F   Shadow","shadow")
 	btn(1078,406,163,"Close to 0.9 nm","close")
-	btn(905,452,163,"L   Send helo","air")
+	btn(905,452,163,"L   Retask" if s.sortie>=0 or s.sortie==Sim.ORBIT else "L   Send helo","air")
 	btn(1078,452,163,"R   Recall","recall")
 	if world.event_active(c):
 		btn(905,498,336,"A   Assist","assist",1,42)
@@ -605,12 +797,21 @@ func contact_panel():
 		btn(905,498,336,"H   Hail" if c.known else "F   Follow for ID","hail" if c.known else "shadow",1,42)
 	else:
 		label(906,526,c.stage if c.done else "No action required",17,AQUA)
-	label(906,575,"SEAHAWK    /    "+("ON DECK" if s.sortie==-1 else ("RETURNING" if s.sortie==-2 else "TRACK "+world.code(s.sortie))),15,BLUE)
+	label(906,575,world.unit.call.to_upper()+"    /    "+world.flight_status(),15,BLUE)
 	if c.live:
 		label(906,607,"TRACK   %03d°   /   %.1f kn"%[world.bearing(c.vel),0.0 if c.held else c.vel.length()],14,PINK)
 	else:
 		label(906,607,"LAST REPORT",13,PINK)
 	label(906,638,s.log[0],14,WHITE,333)
+	if s.service>0:
+		box(903,403,341,141,Color("09112afa"))
+		label(922,442,"PORT SERVICE",19,AQUA)
+		label(922,473,"Fuel and aircraft stores",16,WHITE)
+		var progress = 1.0-(s.service-s.elapsed)/720.0
+		box(923,489,296,6,EDGE)
+		box(923,489,296*progress,6,AQUA)
+		label(922,526,"Ready at "+world.stamp(s.service)+"   /   Advance the clock",15,GOLD)
+		buttons = buttons.filter(func(b):return b[0].position.y<403 or b[0].position.y>544)
 
 
 func overlay():
@@ -632,12 +833,12 @@ func overlay():
 			"Select a gold lead with 1, 2 or 3. F follows it. X orders an emergency stop.",
 			"Right-click open water to move. Shift adds legs. U cycles shadow position.",
 			"Grey ? marks a last fix. Blue is identified. The green ring shows visual range.",
-			"L sends the Seahawk to identify or help. R recalls it. Monitor flight time.",
+			"L sends air to a track. Ctrl + right-click water to search. R recalls for deck checks.",
 			"H requests papers after ID. B closes to board. Press B again inside 1.5 nm.",
 			"Seize unpermitted cargo only. Release a valid permit. Check the log with J.",
 			"Click a pink SOS. Bring ship or aircraft inside 1.7 nm. Press A to assist.",
 			"Close three cases, resolve two calls and recover your aircraft before 20:00.",
-			"Two wrong rulings, three collisions or empty tanks end the watch.",
+			"P plots to port. Press P on arrival with air aboard for one 12-minute resupply.",
 			"Space pauses. F5 saves one slot. F9 restores paused. Esc opens Command."]
 		for i in rows.size():
 			label(143,192+i*41,rows[i],17,WHITE if i%2==0 else MUTED)
