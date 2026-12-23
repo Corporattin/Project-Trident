@@ -28,4 +28,6 @@ Invoke-TridentCheck living/coast_test 'Coast checks passed' -Headless
 Invoke-TridentCheck living/region_test 'Geographic sweep passed' -Headless
 Invoke-TridentCheck living/chart_test 'Coastal input passed' 850 4
 Invoke-TridentCheck living/weather_test 'Weather input passed' 760 4
+Invoke-TridentCheck loadout_test 'Loadout matrix passed' -Headless
+Invoke-TridentCheck fleet_play 'Equipment and replay passed' 640 6
 Write-Output "All Trident checks passed."

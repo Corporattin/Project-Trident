@@ -1,6 +1,11 @@
 extends Node2D
 const Fleet = preload("res://fleet.gd")
-var f = Fleet.new()
+var live = Fleet.new()
+var review = -1
+var fitting = false
+var restore_view = false
+var f:
+	get: return live.history[review] if review>=0 else live
 var active = 0
 var speed = 0
 var credit = 0.0
@@ -14,7 +19,9 @@ var sea = preload("res://ocean.gd").new()
 var cinema = false
 var ships = []
 var markers = []
-var heading = [-PI/2,-PI/2]
+var smoke = []
+var flashes = []
+var kit_parts = []
 
 func _ready():
 	sea.z_index = -2
@@ -45,8 +52,49 @@ func _ready():
 			sea.part(unit,Vector3(48,7,0),Vector3(10,.6,.6),"667580")
 		else:
 			sea.part(unit,Vector3(-26,14,0),Vector3(5,4,7),"546075")
+		# Detachable fittings at the aft station
+		var gear = []
+		for k in 3:
+			var fitting_mesh = Node3D.new()
+			unit.add_child(fitting_mesh)
+			fitting_mesh.position = Vector3(-44,5,0)
+			gear.append(fitting_mesh)
+		for z in [-2,2]:
+			sea.part(gear[0],Vector3(0,1,z),Vector3(8,3,3),"445970")
+			sea.part(gear[2],Vector3(0,1,z),Vector3(2,4,1.4),"a8ac9e").rotation.x = z*.27
+		sea.part(gear[1],Vector3(0,2,0),Vector3(3.5,5,3.5),"d3e3ec")
+		sea.part(gear[1],Vector3(-3,3,0),Vector3(5,.63,.65),"2a3a4b")
+		kit_parts.append(gear)
+		var cloud = []
+		for q in 9: cloud.append(ball("364053",false))
+		smoke.append(cloud)
 	for i in 18:
-		markers.append(sea.part(sea.view,Vector3.ZERO,Vector3.ONE,"ff6952" if i<9 else "ffe891"))
+		var m = Node3D.new()
+		sea.view.add_child(m)
+		markers.append(m)
+		var color = "ff6049" if i<9 else "ffd990"
+		var main = sea.part(m,Vector3.ZERO,Vector3(7,1.4,1.4),color)
+		main.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sea.part(m,Vector3(-2,0,0),Vector3(1,1,4),color)
+		for j in 4:
+			var trail = sea.part(m,Vector3(-6-j*6,0,0),Vector3(6.2,.95,.95),color)
+			trail.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			trail.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			trail.material_override.albedo_color = Color(Color(color),.84-j*.19)
+	for i in 12: flashes.append(ball("ffcd62",true))
+
+func ball(color,unlit):
+	var sphere = MeshInstance3D.new()
+	sphere.mesh = SphereMesh.new()
+	sphere.mesh.radial_segments = 10
+	sphere.mesh.rings = 5
+	var mat = StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color)
+	if unlit: mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sphere.material_override = mat
+	sea.view.add_child(sphere)
+	return sphere
 
 func offset(p):
 	var delta = (p-f.pos[active])*1.55
@@ -54,55 +102,134 @@ func offset(p):
 
 func sync_scene():
 	for i in 2:
-		if f.pos[i] != f.dest[i]:
-			heading[i] = f.pos[i].direction_to(f.dest[i]).angle()
+		for k in 3: kit_parts[i][k].visible = (f.modules[i]==k+1)
 		ships[i].position = offset(f.pos[i])
-		ships[i].rotation.y = -heading[i]
+		ships[i].rotation.y = -f.heading[i]
+		ships[i].rotation.x = (3-f.hp[i])*.055+sin(f.tick*.035)*.025
+		for j in 9:
+			var puff = smoke[i][j]
+			puff.visible = f.hp[i]<3
+			var age = fposmod(f.tick*.015+j/9.0,1)
+			puff.position = ships[i].position+Vector3(-18-age*46,12+age*72,5*sin(j+age*6))
+			puff.scale = Vector3.ONE*(8+age*22)
+			puff.material_override.albedo_color = Color(.1,.12,.19,(1-age)*(3-f.hp[i])*.36)
+	for ball_id in flashes.size():
+		var flash = flashes[ball_id]
+		flash.visible = ball_id<f.pulses.size()
+		if not flash.visible: continue
+		var fx = f.pulses[ball_id]
+		var age = (f.tick-fx.t)/12.0
+		flash.position = offset(fx.b)+Vector3.UP*22
+		flash.scale = Vector3.ONE*(9+age*29)
+		flash.material_override.albedo_color = Color(Color(fx.color),.91*(1-age))
 	for m in markers:
 		m.hide()
 	for i in f.tracks.size():
 		var m = markers[i]
 		m.show()
 		m.position = offset(f.tracks[i].p)+Vector3.UP*32
-		m.scale = Vector3(8,3,5)
+		m.rotation.y = -f.tracks[i].p.direction_to(f.pos[f.tracks[i].target]).angle()
 	for i in f.shots.size():
 		var s = f.shots[i]
 		var m = markers[9+i]
 		m.show()
 		m.position = offset(s.p)+Vector3.UP*22
-		m.scale = Vector3(4,2,2)
+		m.rotation.y = -s.p.direction_to(s.aim).angle()
 	sea.update_scene(f.tick*.05,0,false,false)
+
+func view_mode(state):
+	cinema = state
+	sea.visible = state
+	sea.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if state else SubViewport.UPDATE_DISABLED
+
+func reset_run(limited,keep=false):
+	var old = live
+	live = Fleet.new(77 if limited else 1982)
+	if limited: live.base_ammo = [7,7]
+	for i in 2: live.fit(i,old.modules[i] if keep else 0)
+	speed = 0
+	credit = 0
+	review = -1
+
+func refit():
+	if fitting:
+		fitting = false
+		view_mode(restore_view)
+	elif review<0 and (live.tick==0 or live.result!=""):
+		if live.result!="": reset_run(live.rng.seed==77,true)
+		restore_view = cinema
+		view_mode(true)
+		fitting = true
+		speed = 0
+
+func replay():
+	if review>=0:
+		review = -1
+		speed = 0
+	elif live.result!="":
+		review = 0
+		speed = 1
+	credit = 0.0
 
 func _process(dt):
 	credit += dt*speed*20
 	while credit >= 1:
-		f.step()
+		if review>=0:
+			review = mini(review+1,live.history.size()-1)
+			if review==live.history.size()-1: speed = 0
+		elif not fitting:
+			live.step()
+			if live.result!="": speed = 0
 		credit -= 1
-	if cinema:
-		sync_scene()
+		if not speed:
+			credit = 0
+			break
+	if cinema: sync_scene()
 	queue_redraw()
 
+func fitting_input(e):
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode in [KEY_L,KEY_ENTER,KEY_ESCAPE]:
+			refit()
+			get_viewport().set_input_as_handled()
+		if e.keycode in [KEY_1,KEY_2]:
+			var idx = e.keycode-KEY_1
+			live.fit(idx,(live.modules[idx]+1)%4)
+	if e is InputEventMouseButton and e.pressed and e.button_index==1:
+		if Rect2(663,582,213,42).has_point(e.position): refit()
+		for row in 2:
+			for j in 4:
+				if Rect2(60+j*207,259+row*168,197,95).has_point(e.position):
+					live.fit(row,j)
+
 func _input(e):
+	if e is InputEventKey and e.pressed and e.keycode==KEY_F3:
+		get_tree().change_scene_to_file("res://living/Blue.tscn")
+		return
+	if fitting:
+		fitting_input(e)
+		return
+	var playing = review<0 and live.result==""
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_F3: get_tree().change_scene_to_file("res://living/Blue.tscn")
-			KEY_V:
-				cinema = not cinema
-				sea.visible = cinema
-				sea.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if cinema else SubViewport.UPDATE_DISABLED
-			KEY_SPACE: speed = 1 if speed == 0 else 0
+			KEY_V: view_mode(not cinema)
+			KEY_SPACE:
+				if review==live.history.size()-1 and review>=0: review = 0
+				speed = 1 if speed == 0 else 0
 			KEY_1: active = 0
 			KEY_2: active = 1
-			KEY_F: f.enabled[active] = not f.enabled[active]
-			KEY_H:
-				f = Fleet.new(77)
-				f.ammo = [7,7]
-				speed = 0
-				credit = 0
-			KEY_R:
-				f = Fleet.new()
-				speed = 0
-				credit = 0
+			KEY_F:
+				if playing: live.enabled[active] = not live.enabled[active]
+			KEY_H: reset_run(live.rng.seed!=77)
+			KEY_R: reset_run(live.rng.seed==77,true)
+			KEY_L: refit()
+			KEY_B:
+				if playing: live.set_link(not live.formation)
+			KEY_J: replay()
+			KEY_LEFT, KEY_RIGHT:
+				if review>=0:
+					review = clampi(review+(-20 if e.keycode==KEY_LEFT else 20),0,live.history.size()-1)
+					speed = 0
 			KEY_TAB: speed = 2 if speed == 1 else 1
 	if cinema and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		sea.yaw -= e.relative.x*.008
@@ -111,21 +238,32 @@ func _input(e):
 		if cinema and e.button_index in [4,5]:
 			sea.distance = clampf(sea.distance+(20 if e.button_index==5 else -20),120,800)
 			return
-		if cinema and e.position.x<935 and e.position.y>78:
-			return
+		if e.button_index not in [1,2]: return
 		var p = e.position
+		if review>=0 and Rect2(37,658,860,52).has_point(p):
+			review = roundi(clampf((p.x-50)/834.0,0,1)*(live.history.size()-1))
+			speed = 0
+			return
+		if Rect2(739,90,173,42).has_point(p) and (live.result!="" or live.tick==0):
+			if live.result!="": replay()
+			else: refit()
+			return
+		if Rect2(538,90,191,42).has_point(p) and review<0:
+			if live.result!="": refit()
+			else: live.set_link(not live.formation)
+			return
+		if cinema and p.x<935 and p.y>78: return
 		if p.y < 78 and p.x > 945:
 			speed = [0,1,2][clampi(int((p.x-945)/110),0,2)]
 		elif p.x > 935 and p.y > 155 and p.y < 465:
 			active = int((p.y-155)/155)
-			if p.x > 1160:
-				f.enabled[active] = not f.enabled[active]
+			if p.x > 1160 and playing:
+				live.enabled[active] = not live.enabled[active]
 		elif p.x < 935 and p.y > 80 and p.y < 732:
-			if e.button_index == MOUSE_BUTTON_RIGHT:
-				f.dest[active] = p.clamp(Vector2(100,155),Vector2(820,665))
+			if e.button_index == MOUSE_BUTTON_RIGHT and playing:
+				live.move(active,p)
 			elif e.button_index == MOUSE_BUTTON_LEFT:
 				active = 0 if p.distance_to(f.pos[0]) < p.distance_to(f.pos[1]) else 1
-
 func label(x,y,s,size=16,col=WHITE):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,col)
 
@@ -137,7 +275,7 @@ func _draw():
 		box(0,0,1280,80,Color("090922df"))
 		box(935,80,345,720,Color("090922da"))
 		box(0,732,935,68,Color("090922df"))
-		label(30,121,"FOLLOW   /   HMS "+Fleet.SHIPS[active]+"      •      Drag to orbit    /    Scroll to zoom",17)
+		label(30,118,"FOLLOW   /   HMS "+Fleet.SHIPS[active]+"    •    Drag to orbit",16)
 	else:
 		box(0,0,1280,800,Color("090922"))
 		box(0,80,935,652,Color("101332"))
@@ -151,8 +289,19 @@ func _draw():
 	for i in 3:
 		box(948+110*i,18,100,44,C[0] if speed==i else Color("162e3d"))
 		label(968+110*i,46,["PAUSE","   1×","   2×"][i],16,Color("071925") if speed==i else WHITE)
-	if not cinema: label(26,114,("LIMITED STORES" if f.rng.seed == 77 else "EXERCISE  01") + "     /     Protect both ships",16,DIM)
-	label(966,126,"TASK GROUP",21)
+	if not cinema: label(26,114,("LIMITED STORES" if live.rng.seed == 77 else "EXERCISE  01") + "     /     Protect both ships",16,DIM)
+	label(966,126,"TASK GROUP" if review<0 else "REPLAY   /   READ ONLY",20)
+	if review<0 and not fitting:
+		action_button(538,90,191,"L   Refit" if live.result else ("B   Linked" if f.formation else "B   Link orders"),f.formation)
+	if not fitting and (live.result or live.tick==0):
+		action_button(739,90,173,("J   Exit replay" if review>=0 else "J   Replay") if live.result else "L   Loadouts",true)
+	if f.formation and not cinema: draw_dashed_line(f.pos[0],f.pos[1],Color("6fbaf799"),1.4,5)
+	for fx in f.pulses:
+		if cinema: break
+		var a = (f.tick-fx.t)/12.0
+		var col = Color(Color(fx.color),1.0-a)
+		draw_line(fx.a,fx.b,col,2.25)
+		draw_arc(fx.b,6+32*a,0,TAU,40,col,2,true)
 	for i in 2:
 		var p = f.pos[i]
 		var c = C[i]
@@ -160,10 +309,14 @@ func _draw():
 			if f.enabled[i] and f.ammo[i]:
 				draw_circle(p,Fleet.RANGE[i],Color(c,0.045))
 				draw_arc(p,Fleet.RANGE[i],0,TAU,160,Color(c,0.55),1.4,true)
+			if f.enabled[i] and f.aux[i]:
+				draw_arc(p,Fleet.AUX_RANGE[f.modules[i]],0,TAU,96,Color("ffc663"),1.35,true)
 			if p != f.dest[i]:
 				draw_dashed_line(p,f.dest[i],c,2)
 				draw_circle(f.dest[i],5,c)
-			draw_colored_polygon(PackedVector2Array([p+Vector2(0,-15),p+Vector2(7,-3),p+Vector2(6,12),p+Vector2(-6,12),p+Vector2(-7,-3)]),c)
+			var nose = Vector2.from_angle(f.heading[i])*15
+			var side = nose.orthogonal()*.42
+			draw_colored_polygon(PackedVector2Array([p+nose,p+nose*.2+side,p-nose*.8+side,p-nose*.8-side,p+nose*.2-side]),c)
 			if i==active:
 				draw_arc(p,21,0,TAU,48,WHITE,1.5,true)
 			label(p.x+25,p.y+5,Fleet.SHIPS[i],16,c)
@@ -172,7 +325,9 @@ func _draw():
 		box(952,y,3,141,c)
 		label(970,y+32,"%d   HMS %s"%[i+1,Fleet.SHIPS[i]],19,c)
 		label(1174,y+32,"AUTO" if f.enabled[i] else "HOLD",15,C[0] if f.enabled[i] else GOLD)
-		label(970,y+62,["Type 42    /    Area defence","Type 22    /    Local defence"][i],15,DIM)
+		var layer = ["Area","Local"][i]+"   /   "+Fleet.FITS[f.modules[i]]
+		if f.modules[i]>=2: layer+=" × %d"%f.aux[i]
+		label(970,y+62,layer,15,DIM)
 		label(970,y+92,"%s    × %d     •     %d stopped"%[Fleet.SYSTEMS[i],f.ammo[i],f.kills[i]])
 		for h in 3:
 			box(970+h*92,y+112,86,6,c if f.hp[i]>h else RED)
@@ -184,20 +339,61 @@ func _draw():
 		draw_line(f.pos[s.ship],s.p,Color(GOLD,0.45),2)
 		draw_circle(s.p,4,GOLD)
 	label(967,506,"WATCH LOG",17,DIM)
+	label(1104,506,"%d / 15 stopped"%(f.kills[0]+f.kills[1]),15)
 	for i in mini(6,f.logbook.size()):
 		label(967,542+i*30,f.logbook[i],15,GOLD if i==0 else WHITE)
-	label(26,774,"V   Chart / 3D      1 / 2   Ship      Right-click   Chart move      F   Auto      Space   Pause      Tab   Speed      R   Reset      H   Limited      F3   Main",16)
-	if f.result != "" or speed==0:
-		box(225,610,485,86,Color("07131f"))
-		label(250,645,f.result if f.result!="" else "Paused   /   Space to begin or resume",21,C[0])
-		label(250,676,("%d of 15 stopped   •   R to retry"% (f.kills[0]+f.kills[1])) if f.result!="" else "Position escorts and set fire permissions.",16)
+	if review>=0:
+		box(26,608,884,110,Color("090e24f4"))
+		label(50,645,"REPLAY     /     %04.1f s"%[review/20.0],18,C[0])
+		label(341,645,"Click to seek     •     Left / Right   1 second     •     J   Exit",16)
+		box(50,681,834,4,Color("283959"))
+		var length = 834.0*review/(live.history.size()-1)
+		box(50,681,length,4,C[0])
+		draw_circle(Vector2(50+length,683),7,C[0])
+	elif f.result!="":
+		box(143,506,637,207,Color("070f24f9"))
+		box(143,506,637,3,C[0] if f.result=="Watch complete" else RED)
+		label(171,552,f.result,29,C[0] if f.result=="Watch complete" else RED)
+		for i in 2:
+			label(171,591+30*i,"%s    /    Missiles  %d    •    Auxiliary  %d    •    Hits taken  %d"%[Fleet.SHIPS[i],f.kills[i]-f.aux_kills[i],f.aux_kills[i],3-f.hp[i]],16)
+		label(171,678,"J   Review engagement      L   Refit      R   Repeat with same kits",16,GOLD)
+	elif speed==0 and not fitting:
+		box(157,610,622,86,Color("07131fec"))
+		label(181,645,"Paused   /   Space to begin or resume",21,C[0])
+		label(181,676,"L   Fit equipment before departure     •     B   Link escort orders" if not f.tick else "Right-click to move    •    F toggles defence on the selected ship",16)
+	label(26,774,"V   Chart / 3D      1 / 2   Select      F   Auto      B   Link      Space   Pause      Tab   Speed      R   Retry      H   Stores      F3   Main",16)
+	if fitting: equipment()
 
+func action_button(x,y,w,title,bright):
+	var tint = Color("1e4756") if bright else Color("18203a")
+	if Rect2(x,y,w,42).has_point(get_local_mouse_position()): tint=tint.lightened(.16)
+	box(x,y,w,42,tint)
+	draw_rect(Rect2(x,y,w,42),C[0] if bright else DIM,false,1)
+	label(x+16,y+26,title,16)
 
+func equipment():
+	box(0,0,1280,800,Color("03081658"))
+	box(32,106,881,568,Color("090e24f3"))
+	box(32,106,96,3,C[0])
+	label(60,155,"Escort loadouts",31)
+	label(60,192,"Choose a package for each escort. Both defend automatically while set to AUTO.",16,DIM)
+	for row in 2:
+		var y = 259+row*168
+		label(60,y-17,"%d    HMS %s     /     %s  ×  %d"%[row+1,Fleet.SHIPS[row],Fleet.SYSTEMS[row],live.ammo[row]],17,C[row])
+		for j in 4:
+			var x = 60+j*207
+			var selected = live.modules[row]==j
+			var hot = Rect2(x,y,197,95).has_point(get_local_mouse_position())
+			var fill = Color("184658") if selected else Color("131e38")
+			box(x,y,197,95,fill.lightened(.09) if hot else fill)
+			draw_rect(Rect2(x,y,197,95),C[row] if selected else Color("334260"),false,1.6)
+			label(x+13,y+30,Fleet.FITS[j],18,C[row] if selected else WHITE)
+			label(x+13,y+56,["Original magazine","+3 missiles","4 gun bursts","3 decoys"][j],15)
+			label(x+13,y+78,["Normal reload","Slower reload","Costs 2 missiles","Costs 1 missile"][j],14,DIM)
+	label(60,556,"The point gun covers nearby ships. Decoys protect their own ship at the last moment.",16,WHITE)
+	label(60,598,"Fictional exercise packages    /    Locked at departure",15,GOLD)
+	label(60,631,"1 / 2   Cycle kits     •     Enter   Confirm",15,DIM)
+	action_button(663,582,213,"Confirm loadouts",true)
 func _unhandled_key_input(e):
 	if e.is_action_pressed("ui_cancel"):
 		get_tree().change_scene_to_file("res://Patrol.tscn")
-
-
-
-
-

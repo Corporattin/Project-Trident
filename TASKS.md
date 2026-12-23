@@ -8,3 +8,15 @@
 - [x] Live 3D, chart, radio, overlays and access to both legacy missions
 - [x] Play through normal and failure cases. Inspect screenshots and verify old missions.
 - [x] Document the tested build, gaps and next steps
+
+## Coastal Watch
+
+- [x] M4 geographic sectors, generalized bathymetry, guarded navigation, sector index and replenishment
+- [x] M4 weather crosses the local chart and affects sensors and the 3D view
+- [x] M5 two dated unit records with ships and embarked aircraft
+- [x] M6 independent search, retasking, return, fuel and turnaround
+- [x] M7 Southern Watch optional packages, damage feedback and replay
+- [x] M8 first group order with linked destinations
+- [ ] Broader vessel catalogue, equipment provenance and flight-deck management
+- [ ] Multi-ship patrol command, escort station keeping and persistent logistics
+- [ ] More raid patterns and difficulty tuning

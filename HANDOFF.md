@@ -1,4 +1,4 @@
-# Living Caribbean | alpha handoff
+# Coastal Watch | alpha handoff
 
 Open Play.cmd or import project.godot in the standard Godot 4.8 executable. Git baseline 694071d contains the training scenarios. See git log for the successive workflow, simulation, integration and final validation commits. Work is local.
 
@@ -15,9 +15,25 @@ All nine checks passed. The original combat modes, navigation and camera, interd
 
 The rendered input replay clicked through the brief, followed an approaching contact, changed camera, hailed, boarded, saved/restored during inspection, responded to both SOS calls, recalled the helicopter, ruled on the evidence, retried and stood down. At 16:33 it scored 100 with two seizures and a release. The negative replay returned from both old scenes, checked automatic pause, radio log and orders, released illicit cargo and seized permitted cargo. It ended at 15:06 with relief of command and 40 points. This caught a bug where the failure was delayed while paused. Screenshots reviewed from the parent directory. These were accelerated playbacks, not a real-time endurance test.
 
+## Coastal build | 2026-12-23
+
+- Geography is local and offline. The source inventory and revision IDs live under living/maps. tools/charts.py builds chart images and 8-cell-per-nautical-mile masks from the included geometry. living/geography.gd handles projection, ports, clearance and A* detours. Each chart is a separate sector. The 3D terrain uses the land mask with decorative elevations. The wider region is an index.
+- Saved worlds keep region, ship, port service, weather, air search and deck-check state. Earlier saves without a zone load on the original schematic test chart. Save tests use isolated files. Never use the player's .blue-current.save as a test fixture.
+- living/catalogue.json records two historical pairings and their exercise settings. Godot reads the ships and helicopters from local GLBs. Regeneration commands and references are in README.md.
+- Southern Watch uses fleet.gd for combat, modules, linked orders and in-memory 20 Hz history. watch.gd switches between the current fleet and a read-only replay view. See docs/Training.md for controls. Standard stores and default kits retain the original defence result. Fitting and retry start a fresh engagement.
+- Gameplay still compresses camera distances. Civilian vessels and the two Southern Watch escorts have simplified models. Ports are offshore exercise points. Depths are broad bands. Weather is procedural. The aircraft uses a shared fuel allowance and a fixed postflight delay. The campaign, a full equipment database, group patrols and realistic damage systems are outstanding.
+
+## Validation | 2026-12-23
+
+All 15 Verify.ps1 checks passed using standard Godot 4.8. Keyboard and mouse replays ran through the viewport with accelerated time. Reviewed the resulting menu, briefing, chart, camera, inspection, storm, service, helicopter, success, failure, refit, damage and replay screenshots. The renderer reported an unavailable shader cache in this environment. No script errors occurred in the final run.
+
+- Kingston seed 62123 scored 100 with two seizures, one release, two rescues and no collisions. The deliberately adverse input run ended at 40 after two wrong rulings. The complete replay also checked the post-result theater screen.
+- All twelve simulated geographic watches closed three cases and answered both calls without collisions. Shore checks rejected land, routed around a blocked headland and verified resupply and reload. The north coast input test used Thetis, zoomed and panned, resupplied, launched a Dolphin area search, restored it, retasked and recalled it and verified the deck lockout. In Port Antonio the squall reduced 6 nm identification to 3.3 nm before the range recovered.
+- The fleet simulation covered all 16 equipment pairings under two store settings. Both ships survived 16 standard and 12 limited runs at the starting stations. Limited stores with a point gun and decoys in the rendered input replay stopped 12 threats, three through auxiliaries. Both ships survived. The replay scrubbed, switched cameras, rejected live orders, retried and verified loss with all defences held. Results come from fixed exercise seeds and do not measure general win chances.
+
 ## Next
 
-1. M4 geography. Introduce a local projection, versioned source registry and shoreline navigation. Retain this fictional sector as a deterministic test map. Add chart pan, zoom and label decluttering.
-2. Replace approximate traffic hulls and relative camera spacing with class-specific models, scale transitions and continuous ocean-space tracks. Profile frame time with crowded camera views.
-3. Deepen the case generator, civilian radio replies, delayed verification and rescue objectives. Add optional campaign persistence beyond the current manual save. Keep historical equipment separate from fictional game parameters.
-4. M8 will handle formation control across multiple player vessels. Current station commands position one destroyer relative to a tracked vessel.
+1. Introduce a second ship to the geographic patrol. Build persistent relative stations and independent assignments for search and rescue.
+2. Add variation to Southern Watch. The default seed is forgiving with every package. Check that improvements have tradeoffs across raid patterns.
+3. Expand sensor and aviation records with dated references. Improve vessel geometry and ocean-space tracking near land.
+4. Deepen civilian radio replies, verification and case generation. Link patrol outcomes to a longer campaign and resupply decisions.

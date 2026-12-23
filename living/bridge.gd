@@ -507,6 +507,7 @@ func home():
 		label(66,469,"TRAINING EXERCISES",14,PINK)
 	btn(65,498,371,"Island Passage     /     F1","legacy")
 	btn(65,544,371,"Southern Watch     /     F2","watch")
+	label(66,610,"Fleet defence    •    L for loadouts before sailing",14,AQUA)
 	if started:
 		label(65,688,world.stamp()+("   PAUSED" if s.paused else "   LIVE   •   Space pauses"),17,AQUA)
 		label(65,721,"Switching exercises discards unsaved orders.",15,MUTED)

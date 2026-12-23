@@ -50,6 +50,10 @@ Save before switching exercises, restoring, starting over or closing the game. T
 - Manual routes avoid the coastline and its safety margin. Old schematic patrol saves still use reef avoidance. The extra crossing-traffic maneuver applies during shadowing. Keep watch on manual routes. U controls one ship's station relative to another, not fleet formations.
 - Interdiction has release, seizure and rescue outcomes. Armed encounters remain in the separate Southern Watch exercise.
 
+## Southern Watch
+
+For layered fleet defence, press F2 at the main menu, H for limited stores and L for loadouts. Choose a package per escort and confirm with Enter. B links destination orders. Right-click to move the group. Space begins the raids. V switches to 3D. After the battle, press J to review it or L to refit. [Exercise guide](docs/Training.md) covers the equipment tradeoffs and replay controls.
+
 ## Sources and assets
 
 Made with [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/). See [inputs and revisions](living/maps/sources.json). Run Python with NumPy on tools/charts.py from the repository root to rebuild the charts from the included geometry. Depth contours are generalized, and moorings and elevations are simulated. These charts are for gameplay only.
