@@ -30,7 +30,7 @@ var menu_seed = 1
 var daylight = 1.0
 var scene_sun
 var log_offset = 0
-var screen_time = 0.0
+var rendered_course = -PI/2
 var auto_frame = true
 
 var last_alert = ""
@@ -99,10 +99,11 @@ func load_game():
 	begin(restored.s.number)
 	world = restored
 	s.paused = true
+	last_alert = s.last_event
 	say("Watch restored • Space to resume")
 
 func _process(dt):
-	screen_time += dt
+	rendered_course = lerp_angle(rendered_course,s.course,1.0-exp(-11.0*dt)) if not s.paused else s.course
 	fade = maxf(0,fade-dt)
 	if started and not s.paused and not s.result:
 		remainder += minf(dt,.25)*Sim.RATES[s.rate]
@@ -124,7 +125,7 @@ func _process(dt):
 	queue_redraw()
 
 func relative(v):
-	return (v-s.own).rotated(-s.course)
+	return (v-s.own).rotated(-rendered_course)
 
 func render_ocean(dt):
 	var showcase = not started or page in ["home","brief","restart"]
@@ -133,6 +134,7 @@ func render_ocean(dt):
 	daylight = clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
 	var light = daylight*(.62 if world.weather() else 1.0)
 	ocean.sky.set_shader_parameter("sunlight",light)
+	ocean.sky.set_shader_parameter("watch",float(s.elapsed)/Sim.LIMIT if started else -1.0)
 	ocean.sea.set_shader_parameter("sunlight",light)
 	scene_sun.light_energy = 1.3*light
 	ocean.cam.environment.ambient_light_energy = .2+.45*light
@@ -148,13 +150,14 @@ func render_ocean(dt):
 	for c in s.contacts:
 		var h = hulls[c.id]
 		var offset = relative(c.pos)
-		h.visible = started and c.live and offset.length()<world.visual_range()+3 and c.known
+		var near_air = s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
+		h.visible = started and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			continue
 		var range3d = 112+offset.length()*23
 		var pos = offset.normalized()*range3d
 		h.position = Vector3(pos.x,72 if c.kind==7 else .4*sin(scenery+c.id),pos.y)
-		h.rotation.y = s.course-c.vel.angle()
+		h.rotation.y = rendered_course-c.vel.angle()
 		h.rotation.x = .03*sin(scenery+c.id)
 
 func selected():
@@ -212,6 +215,9 @@ func act(action):
 		"stop":
 			world.stop()
 			say("All stop")
+		"station":
+			s.station = (s.station+1)%4
+			say("Shadow station • "+["Nearest","Astern","Port","Starboard"][s.station])
 		"shadow":
 			say(world.follow(i))
 			frame_target()
@@ -266,7 +272,7 @@ func _input(e):
 				if k==KEY_F1: act("legacy")
 				if k==KEY_F2: act("watch")
 			return
-		var keys = {KEY_V:"chart",KEY_F:"shadow",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
+		var keys = {KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
 			KEY_1:"pick0",KEY_2:"pick1",KEY_3:"pick2",KEY_J:"log",KEY_F1:"help"}
 		if keys.has(k):
@@ -354,7 +360,7 @@ func _draw():
 		else:
 			deck_tags()
 		hud()
-	if fade>0 and page!="report":
+	if fade>0 and page in ["","home"]:
 		box(25,607,540,46,Color("0a102bf8"))
 		box(25,607,4,46,GOLD)
 		label(42,636,note,16,GOLD,505)
@@ -581,7 +587,10 @@ func contact_panel():
 	if c.kind==7: text = "Civil aviation • monitor only"
 	if c.done and c.stage=="Missed": text = "Assistance window closed"
 	label(906,386,text,16,GOLD,333)
-	btn(905,406,163,"F   Shadow","shadow",3 if s.follow==i else 0)
+	if s.follow==i and s.offset>1.5:
+		btn(905,406,163,"U   "+["Nearest","Astern","Port","Starboard"][s.station],"station",3)
+	else:
+		btn(905,406,163,"F   Shadow","shadow")
 	btn(1078,406,163,"Close to 0.9 nm","close")
 	btn(905,452,163,"L   Send helo","air")
 	btn(1078,452,163,"R   Recall","recall")
@@ -597,7 +606,10 @@ func contact_panel():
 	else:
 		label(906,526,c.stage if c.done else "No action required",17,AQUA)
 	label(906,575,"SEAHAWK    /    "+("ON DECK" if s.sortie==-1 else ("RETURNING" if s.sortie==-2 else "TRACK "+world.code(s.sortie))),15,BLUE)
-	label(906,610,"LATEST SIGNAL",13,PINK)
+	if c.live:
+		label(906,607,"TRACK   %03d°   /   %.1f kn"%[world.bearing(c.vel),0.0 if c.held else c.vel.length()],14,PINK)
+	else:
+		label(906,607,"LAST REPORT",13,PINK)
 	label(906,638,s.log[0],14,WHITE,333)
 
 
@@ -618,7 +630,7 @@ func overlay():
 		label(142,132,"Standing orders",36)
 		var rows = [
 			"Select a gold lead with 1, 2 or 3. F follows it. X orders an emergency stop.",
-			"Right-click open water to move. Shift adds legs. The helm avoids reefs.",
+			"Right-click open water to move. Shift adds legs. U cycles shadow position.",
 			"Grey ? marks a last fix. Blue is identified. The green ring shows visual range.",
 			"L sends the Seahawk to identify or help. R recalls it. Monitor flight time.",
 			"H requests papers after ID. B closes to board. Press B again inside 1.5 nm.",
@@ -664,7 +676,3 @@ func report():
 	btn(410,652,225,"Replay this seed","retry",0,50)
 	btn(653,652,205,"Restore F9","load",0,50)
 	btn(875,652,180,"Command","menu",0,50)
-
-
-
-

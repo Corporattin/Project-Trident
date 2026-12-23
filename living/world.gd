@@ -21,7 +21,7 @@ func _init(number=1):
 	rng.seed = number
 	s = {
 		"version":1, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":22,
-		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "turn":0, "fuel":100.0,
+		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "station":0, "turn":0, "fuel":100.0,
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
 		"air":HOME, "sortie":-1, "air_left":8100, "board":-1, "finish":0,
 		"inspections":0, "errors":0, "collisions":0, "saved":0, "missed":0, "seized":0,
@@ -177,6 +177,10 @@ func target():
 	if s.follow>=0:
 		var c = s.contacts[s.follow]
 		var goal = c.fix.move_toward(s.own,s.offset)
+		if c.live and not c.held and s.station!=0 and s.offset>1.5:
+			var angle = [0.0,PI,-PI/2,PI/2][s.station]
+			var place = c.fix+c.vel.normalized().rotated(angle)*s.offset
+			if water(place): goal = place
 		return goal if water(goal) else c.fix
 	return s.path[0] if s.path else s.own
 
@@ -231,6 +235,10 @@ func helm(seconds):
 		change = wrapf((point-s.own).angle()-s.course,-PI,PI)
 		s.course += clampf(change,-.024*seconds,.024*seconds)
 	s.turn = signf(change) if absf(change)>.03 else 0
+	if s.follow>=0 and gap>.055 and s.guard<0 and not s.avoiding:
+		var leader = s.contacts[s.follow]
+		var steady = 0.0 if leader.held or not leader.live else leader.vel.length()
+		desired = minf(desired,steady+maxf(3.0,gap*22.0))
 	if s.guard>=0:
 		desired = minf(desired,14)
 	if absf(change)>.42:
@@ -422,6 +430,7 @@ func resolve(i,seize):
 		s.errors += 1
 		c.report = "Review failed • "+c.stage
 	note(code(i)+" • "+c.report,true)
+	evaluate_watch()
 	return c.report
 
 func assist(i):
@@ -439,6 +448,7 @@ func assist(i):
 	if s.follow==i:
 		stop()
 	note(c.name+" assisted.",true)
+	evaluate_watch()
 	return "Rescue complete"
 
 func score():
@@ -473,6 +483,9 @@ func step(seconds=2):
 		c.report = "Undeclared crates • no permit" if c.illicit else "Permit matches • seal replaced"
 		s.board = -1
 		note(code(c.id)+" • "+c.report,true)
+	evaluate_watch()
+
+func evaluate_watch():
 	if s.fuel<=0:
 		end_watch("Fuel exhausted")
 	elif s.collisions>=3 or s.errors>=2:
@@ -500,17 +513,20 @@ func load_slot(path):
 		return false
 	var data = file.get_var(false)
 	file.close()
-	if not data is Dictionary or data.get("version",0)!=1 or data.get("contacts",[]).size()!=45:
+	if not data is Dictionary or data.get("version",0)!=1 or not data.get("contacts") is Array or data.contacts.size()!=45:
 		return false
 	for k in s:
-		if not data.has(k):
+		if not data.has(k) or (typeof(data[k])!=typeof(s[k]) and not (typeof(data[k]) in [TYPE_FLOAT,TYPE_INT] and typeof(s[k]) in [TYPE_FLOAT,TYPE_INT])):
 			return false
+	if data.selected<0 or data.selected>=45 or data.rate<0 or data.rate>=RATES.size() or data.station<0 or data.station>3:
+		return false
+	for i in data.contacts.size():
+		if not data.contacts[i] is Dictionary or data.contacts[i].get("id")!=i:
+			return false
+		for key in s.contacts[i]:
+			if not data.contacts[i].has(key):
+				return false
 	s = data
 	rng.state = s.random_state
 	alert = false
 	return true
-
-
-
-
-

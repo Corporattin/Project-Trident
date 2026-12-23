@@ -3,8 +3,8 @@
 |---|---|---|
 | M0 | Repository, workflow, tests, playable Godot entry | Active |
 | M1 | Tactical and cinematic views | Prototype |
-| M2 | Moving traffic, helm, contact states, accelerated clock | Current |
-| M3 | Operation Blue Current, inspections, rescues, report, save | Current |
+| M2 | Moving traffic, helm, contact states, accelerated clock | Playable alpha |
+| M3 | Operation Blue Current, inspections, rescues, report, save | Playable alpha |
 | M4 | Geographic coastline, bathymetry, ports and weather | Future |
 | M5 | Dated, sourced vessel and equipment catalogue | Future |
 | M6 | Expanded aviation and maintenance | Future |

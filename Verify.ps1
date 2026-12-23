@@ -23,4 +23,5 @@ Invoke-TridentCheck play_test 'Ship only patrol passed' 550
 Invoke-TridentCheck living/sim_test 'Simulation passed' -Headless
 Invoke-TridentCheck living/watch_test 'Seed sweep passed' -Headless
 Invoke-TridentCheck living/playthrough 'Living patrol passed' 1850 4
+Invoke-TridentCheck living/failure_test 'Failure and scenario transitions passed' 690 4
 Write-Output "All Trident checks passed."
