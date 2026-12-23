@@ -1,0 +1,14 @@
+[
+  {
+    "name":"USS Gravely", "hull":"DDG 107", "class":"Arleigh Burke • Flight IIA",
+    "aircraft":"MH-60R", "call":"Seahawk", "service":"U.S. Navy", "date":"May 2025",
+    "team":"USCG LEDET 401", "flight":"HSM-74", "limit":30, "turn":0.024, "cruise":22, "reserve":8100,
+    "mesh":"gravely.glb", "source":"https://www.navy.mil/DesktopModules/ArticleCS/Print.aspx?Article=4201268&ModuleId=685&PortalId=1"
+  },
+  {
+    "name":"USCGC Thetis", "hull":"WMEC 910", "class":"Famous • 270 ft",
+    "aircraft":"MH-65", "call":"Dolphin", "service":"U.S. Coast Guard", "date":"January 2024",
+    "team":"Cutter boarding team", "flight":"HITRON", "limit":18, "turn":0.038, "cruise":16, "reserve":7200,
+    "mesh":"thetis.glb", "source":"https://www.dvidshub.net/news/464529/us-coast-guard-cutter-thetis-disrupts-illegal-narcotics-trafficking-during-caribbean-deployment"
+  }
+]

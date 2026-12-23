@@ -1,0 +1,32 @@
+{
+  "attribution": "Made with Natural Earth",
+  "license": "https://www.naturalearthdata.com/about/terms-of-use/",
+  "retrieved": "2026-12-23",
+  "processing": "Country extract, geographic clipping, Douglas-Peucker simplification (0.028 degrees regional, 0.0002 degrees local bathymetry). Local coast rounded to six decimals. Port point subset. Source geometry longitude, latitude. See tools/charts.py.",
+  "inputs": [
+    {
+      "url": "https://github.com/AshKyd/geojson-regions/blob/main/static/countries/10m/JAM.geojson.br",
+      "blob": "d18d42a2a89da08829cae7e0cd001f933f8a7bfb"
+    },
+    {
+      "url": "https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_land.geojson",
+      "blob": "c412c52b5286ba727dcb7047ecd6080bcbeb8298"
+    },
+    {
+      "url": "https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_ports.geojson",
+      "blob": "d9c230fad00dc29582cddfddb1a06f45c1416c6a"
+    },
+    {
+      "url": "https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_bathymetry_K_200.geojson",
+      "blob": "52b2085636b1104d2c4bc1ac5e416965bc5c89ac"
+    },
+    {
+      "url": "https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_bathymetry_J_1000.geojson",
+      "blob": "72c01420ce8a2dbff7898300ef6bfb7065e7f210"
+    },
+    {
+      "url": "https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_bathymetry_I_2000.geojson",
+      "blob": "5e67422c79949abd6a91adabbea203d293c48d70"
+    }
+  ]
+}

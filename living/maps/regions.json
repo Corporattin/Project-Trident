@@ -1,0 +1,5 @@
+[
+ {"key":"kingston","name":"Kingston approaches","origin":[-76.79,17.64],"ports":[["Kingston", -76.824794,17.981667]],"water":"CARIBBEAN SEA"},
+ {"key":"north","name":"North coast","origin":[-77.51,18.735],"ports":[["Montego Bay",-77.935453,18.4675],["Ocho Rios",-77.106714,18.410278]],"water":"CAYMAN TROUGH"},
+ {"key":"antonio","name":"Port Antonio","origin":[-76.31,18.49],"ports":[["Port Antonio",-76.451767,18.181111]],"water":"JAMAICA CHANNEL"}
+]

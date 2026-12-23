@@ -13,17 +13,26 @@ const LOADS = ["Containers","Fuel oil","Catch","Passengers","Dry goods","Relief 
 const PREFIX = ["Coral","Silver","North","Morning","Royal","Blue","Sea","Cape","Isla","Jade","Amber","Port"]
 const SUFFIX = ["Bay","Star","Skye","Runner","Lark","Wave","Dawn","Crown","Fortune","Tide","Rose","Key","Light"]
 const HEADINGS = ["E","SE","S","SW","W","NW","N","NE"]
+const Map = preload("res://living/geography.gd")
+var geo
+var unit
 var s: Dictionary
+static func ships():
+	return JSON.parse_string(FileAccess.get_file_as_string("res://living/catalogue.json"))
+
 var rng = RandomNumberGenerator.new()
 var alert = false
 
-func _init(number=1):
+func _init(number=1,zone=-1,hull=0):
+	geo = Map.new(zone) if zone>=0 else null
+	unit = ships()[hull]
 	rng.seed = number
 	s = {
-		"version":1, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":22,
+		"version":1, "zone":zone, "hull":hull, "service":0, "refilled":false, "inlet":-1,
+		"weather_y":rng.randi_range(12,36) if geo else 24, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":int(unit.cruise),
 		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "station":0, "turn":0, "fuel":100.0,
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
-		"air":HOME, "sortie":-1, "air_left":8100, "board":-1, "finish":0,
+		"air":HOME, "sortie":-1, "air_left":int(unit.reserve), "board":-1, "finish":0,
 		"inspections":0, "errors":0, "collisions":0, "saved":0, "missed":0, "seized":0,
 		"correct":0, "clear":0, "exits":0, "last_hit":-300, "guard":-1, "guard_side":1.0, "avoiding":false,
 		"weather_at":rng.randi_range(4200,6600), "forecast":false, "sunset":false,
@@ -36,6 +45,10 @@ func _init(number=1):
 		var p = HOME+dir*[6.8,12.0,18.0][i]
 		if not clear(HOME,p):
 			p = HOME+dir*14.0
+		if geo:
+			while not clear(HOME,p):
+				dir = dir.rotated(.37)
+				p = HOME+dir*12.0
 		var c = create(i,[4,2,0][(i+number)%3],p,dir.orthogonal()*rng.randf_range(4,8))
 		c.lead = true
 		c.illicit = i!=legal
@@ -92,6 +105,7 @@ func note(msg,important=false):
 				s.paused = true
 
 func water(p):
+	if geo: return geo.water(p)
 	if p.x<0 or p.x>SIZE.x or p.y<0 or p.y>SIZE.y:
 		return false
 	for r in REEFS:
@@ -100,6 +114,7 @@ func water(p):
 	return true
 
 func clear(a,b):
+	if geo: return geo.clear(a,b)
 	if not water(b):
 		return false
 	for r in REEFS:
@@ -108,6 +123,7 @@ func clear(a,b):
 	return true
 
 func detour(a,b):
+	if geo: return geo.steer(a,b)
 	if clear(a,b):
 		return b
 	var best = a
@@ -128,14 +144,21 @@ func detour(a,b):
 						best = p
 	return best
 
+func front():
+	var t = (s.elapsed-s.weather_at)/2400.0
+	return Vector2(100.0*t-14,s.weather_y+sin(t*TAU)*5)
+
+func in_squall(p):
+	return weather() and (geo==null or front().distance_to(p)<17.0)
+
 func weather():
 	return s.elapsed>=s.weather_at and s.elapsed<s.weather_at+2400
 
 func visual_range():
-	return (3.3 if weather() else 6.0) * (.72 if s.elapsed>=14400 else 1.0)
+	return (3.3 if in_squall(s.own) else 6.0) * (.72 if s.elapsed>=14400 else 1.0)
 
 func radar():
-	return 14.0 if weather() else 22.0
+	return 14.0 if in_squall(s.own) else 22.0
 
 func bearing(v):
 	return posmod(roundi(rad_to_deg(v.angle()))+90,360)
@@ -143,18 +166,39 @@ func bearing(v):
 func event_active(c):
 	return c.deadline>0 and not c.done
 
+func port(idx):
+	if not geo or s.result!="" or s.board>=0 or s.service>0:
+		return "Port order unavailable"
+	var where = geo.ports[idx]
+	if s.own.distance_to(where.mooring)>.95:
+		var message = route(where.mooring)
+		if not s.path: return message
+		s.inlet = idx
+		note("En route to "+where.name+" anchorage.")
+		return "Press P again on arrival to replenish"
+	if s.refilled: return "Resupply already used"
+	if s.sortie!=-1: return "Recover aircraft before resupply"
+	stop()
+	s.service = s.elapsed+720
+	note(where.name+" • 12 min alongside.")
+	return "Replenishing stores"
+
 func route(p,append=false):
-	if s.board>=0 or s.result!="":
+	if s.board>=0 or s.service>0 or s.result!="":
 		return "Finish boarding before moving"
 	if not water(p):
 		return "Unsafe point • choose open water"
+	if geo and geo.path(s.path.back() if append and s.path else s.own,p).is_empty():
+		return "No safe passage • choose open water"
 	if not append:
+		s.inlet = -1
 		s.path.clear()
 	s.follow = -1
 	s.path.append(p)
 	return "Course plotted"
 
 func stop():
+	s.inlet = -1
 	s.follow = -1
 	s.path.clear()
 	s.speed = 0.0
@@ -164,11 +208,12 @@ func stop():
 
 func follow(i,close_in=false):
 	var c = s.contacts[i]
-	if s.board>=0 or s.result!="":
+	if s.board>=0 or s.service>0 or s.result!="":
 		return "Boarding in progress"
 	if c.kind==7 or c.lock==0:
 		return "Select a surface track"
 	s.path.clear()
+	s.inlet = -1
 	s.follow = i
 	s.offset = .88 if close_in else 1.65
 	return ("Closing on " if close_in else "Shadowing ")+code(i)
@@ -213,7 +258,7 @@ func traffic_guard(point):
 	return point
 
 func helm(seconds):
-	if s.board>=0:
+	if s.board>=0 or s.service>0:
 		return
 	var dest = target()
 	var point = detour(s.own,dest)
@@ -221,19 +266,26 @@ func helm(seconds):
 	point = traffic_guard(point)
 	var gap = s.own.distance_to(point)
 	var desired = s.set_speed
-	if gap<.055:
+	if gap<.055 and s.avoiding and geo and gap<.001:
+		stop()
+		note("No clear route. Replot in open water.",true)
+		return
+	if gap<(.014 if s.avoiding else .055):
 		desired = 0.0
 		if s.path and not s.avoiding:
 			s.path.pop_front()
 			if not s.path:
-				note("Waypoint reached. Holding position.")
+				if s.inlet>=0:
+					note("At anchorage. P to replenish.",true)
+				else:
+					note("Waypoint reached. Holding position.")
 		if s.follow>=0 and not s.contacts[s.follow].live:
 			stop()
 			note("Last known position reached. Track lost.",true)
 	var change = 0.0
 	if gap>.001:
 		change = wrapf((point-s.own).angle()-s.course,-PI,PI)
-		s.course += clampf(change,-.024*seconds,.024*seconds)
+		s.course += clampf(change,-unit.turn*seconds,unit.turn*seconds)
 	s.turn = signf(change) if absf(change)>.03 else 0
 	if s.follow>=0 and gap>.055 and s.guard<0 and not s.avoiding:
 		var leader = s.contacts[s.follow]
@@ -245,8 +297,12 @@ func helm(seconds):
 		desired = minf(desired,5)
 	s.speed = move_toward(s.speed,desired,seconds*.14)
 	var next = s.own+Vector2.from_angle(s.course)*minf(gap,s.speed*seconds/3600.0)
-	if gap>.055 and absf(change)<1.35 and clear(s.own,next):
-		s.own = next
+	if gap>(.014 if s.avoiding else .055) and absf(change)<1.35:
+		if clear(s.own,next):
+			s.own = next
+		elif geo:
+			s.speed = 0.0
+			s.course = (point-s.own).angle()
 	s.fuel = maxf(0,s.fuel-(1.25+pow(s.speed/30.0,2)*17.5)*seconds/3600.0)
 
 func traffic(seconds):
@@ -279,6 +335,10 @@ func traffic(seconds):
 				if next.y<5 or next.y>43:
 					c.vel.y *= -1
 				next = c.pos+c.vel*seconds/3600.0
+			if geo and c.kind!=7 and not water(next) and not Rect2(Vector2.ZERO,SIZE).has_point(next):
+				if not water(Vector2(fposmod(next.x,72),fposmod(next.y,48))):
+					c.vel = -c.vel
+					next = c.pos
 			if next.x<0 or next.x>72 or next.y<0 or next.y>48:
 				# Hand off through traffic to a fresh inbound contact.
 				s.exits += 1
@@ -349,7 +409,7 @@ func aircraft(seconds):
 	s.air_left = maxi(0,s.air_left-seconds)
 	if s.sortie>=0 and s.air_left < 600+s.air.distance_to(s.own)*42:
 		s.sortie = -2
-		note("Seahawk returning on fuel reserve.",true)
+		note(unit.call+" returning on fuel reserve.",true)
 	var dest = s.own if s.sortie==-2 else s.contacts[s.sortie].pos
 	s.air = s.air.move_toward(dest,112.0*seconds/3600)
 	if s.sortie==-2 and s.air==s.own:
@@ -362,13 +422,14 @@ func aircraft(seconds):
 		note("Aircraft diverted. No further sorties.",true)
 
 func launch(i):
+	if s.service>0: return "Flight deck secured"
 	if s.sortie==-2 or s.air_left<1200:
 		return "Aircraft returning or low on fuel"
 	var c = s.contacts[i]
 	if c.lock==0 or c.kind==7:
 		return "Select a surface contact"
 	s.sortie = i
-	note("Seahawk assigned to "+code(i)+".")
+	note(unit.call+" assigned to "+code(i)+".")
 	return "Aircraft tracking "+code(i)
 
 func recall():
@@ -399,6 +460,7 @@ func hail(i):
 	return c.report
 
 func board(i):
+	if s.service>0: return "Undergoing replenishment"
 	var c = s.contacts[i]
 	if s.board>=0:
 		return "Team already deployed"
@@ -467,13 +529,19 @@ func step(seconds=2):
 	if s.paused or s.result!="":
 		return
 	s.elapsed += seconds
+	if s.service>0 and s.elapsed>=s.service:
+		s.refilled = true
+		s.service = 0
+		s.fuel = 100.0
+		s.air_left = int(unit.reserve)
+		note("Resupply complete. Ready to depart.",true)
 	traffic(seconds)
 	helm(seconds)
 	aircraft(seconds)
 	sense()
 	if weather() and not s.forecast:
 		s.forecast = true
-		note("Squall • visibility reduced for 40 min.",true)
+		note("Squall crossing • monitor visibility.",true)
 	if s.elapsed>=14400 and not s.sunset:
 		s.sunset = true
 		note("Dusk • shorter visual range.",true)
@@ -515,6 +583,9 @@ func load_slot(path):
 	file.close()
 	if not data is Dictionary or data.get("version",0)!=1 or not data.get("contacts") is Array or data.contacts.size()!=45:
 		return false
+	if not data.has("zone"):
+		data.merge({"zone":-1,"hull":0,"service":0,"inlet":-1,"refilled":false,"weather_y":24})
+	if data.get("zone") not in [-1,0,1,2] or data.get("hull") not in [0,1]: return false
 	for k in s:
 		if not data.has(k) or (typeof(data[k])!=typeof(s[k]) and not (typeof(data[k]) in [TYPE_FLOAT,TYPE_INT] and typeof(s[k]) in [TYPE_FLOAT,TYPE_INT])):
 			return false
@@ -527,6 +598,8 @@ func load_slot(path):
 			if not data.contacts[i].has(key):
 				return false
 	s = data
+	geo = Map.new(s.zone) if s.zone>=0 else null
+	unit = ships()[s.hull]
 	rng.state = s.random_state
 	alert = false
 	return true
