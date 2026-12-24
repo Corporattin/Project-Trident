@@ -71,3 +71,9 @@
 - [x] Blue Current player wake follows turns and fades after stopping. Fade the outer sea mesh.
 - [ ] Profile frame times, investigate remaining horizon artifacts, add ship reflections, bow spray and wakes for other traffic.
 - [ ] Finish atmospheric perspective, night lights and restrained interface glow.
+
+## Audio foundation
+
+- [x] Define the first ten cues, event rules and listening checks in docs/Audio.md.
+- [ ] Produce and review five loops and five one-shots with source records.
+- [ ] Implement the mixer, event handling and volume controls in Blue Current. Verify at 1x and 60x.

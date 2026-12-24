@@ -181,3 +181,7 @@ Then undertake the graphics overhaul. Begin with measured lighting, exposure and
 Use Quick Drive as a reference for the sense of motion. Give Trident its own more melodic, layered yacht rock groove, with warm electric piano, clean guitar, rounded bass and interlocking percussion under the 1980s synths.
 
 For patrols, let the melody breathe over a relaxed but steady beat. As contacts develop, bring in more rhythmic layers. In combat, keep the groove recognizable and leave room for radio calls and alerts.
+
+## Foundational sound effects
+
+Prioritize the [Blue Current sound plan](docs/Audio.md) before music. Start with ship movement, console feedback, identification and distress alerts. Test the mix at 1x and 60x.
