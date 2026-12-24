@@ -20,6 +20,56 @@ var regions = Sim.Map.regions()
 var units = Sim.ships()
 var zone = 0
 var kit = 0
+var kite_cam = false
+var kite_body
+var props = []
+var az = .83
+var tilt = .28
+var zoom_k = 1.99
+var last_kite = Vector2.ZERO
+
+func create_kite():
+	kite_body = ocean.load_airframe("kite")
+	kite_body.reparent(ocean.view,false)
+	for x in [-1,1]:
+		for z in [-1,1]:
+			var prop = Node3D.new()
+			kite_body.add_child(prop)
+			prop.position = Vector3(.347*x,(.279 if x>0 else .226)+.068,.28255*z)
+			props.append(prop)
+			ocean.part(prop,Vector3.ZERO,Vector3(.49,.005,.032),"18222e")
+			for side in [-1,1]:
+				ocean.part(prop,Vector3(.253*side,0,0),Vector3(.016,.005,.032),"ffbb46")
+
+func show_kite(dt,showcase):
+	var u = s.scout
+	kite_body.visible = u.target!=-1 and not showcase
+	ocean.cam.near = .5
+	if not kite_body.visible:
+		if kite_cam: clean = false
+		kite_cam = false
+		last_kite = s.own
+		return
+	var pos = relative(u.pos)*Sim.Map.METERS
+	var heading = u.pos-last_kite
+	if heading.length()>.00001:
+		kite_body.rotation.y = lerp_angle(kite_body.rotation.y,rendered_course-heading.angle(),1.-exp(-dt*8.))
+	last_kite = u.pos
+	kite_body.rotation.z = -.07+.02*sin(scenery*3)
+	kite_body.rotation.x = .045*sin(scenery*2)
+	kite_body.position = Vector3(pos.x,48+.22*sin(scenery*2),pos.y)
+	for i in 4: props[i].rotation.y = scenery*55*[1,-1,-1,1][i]
+	if not kite_cam: return
+	ocean.cam.near = .04
+	var angle = az+kite_body.rotation.y
+	var dir = Vector3(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
+	var center = kite_body.position+Vector3.UP*.22+Vector3(cos(angle),0,-sin(angle))*zoom_k*(0.0 if clean or compact else .157)
+	ocean.cam.position = center+dir*zoom_k
+	ocean.cam.look_at(center)
+	ocean.water.position = Vector3(pos.x,0,pos.y)
+	ocean.sky.set_shader_parameter("horizon",.5-tan(tilt)/.65)
+	ocean.sky.set_shader_parameter("sun_pixel",Vector2(-4,-4))
+
 var hull = 0
 var area_texture
 var map_page = "brief"
@@ -57,6 +107,7 @@ func _ready():
 	menu_seed = s.number
 	ocean.z_index = -2
 	add_child(ocean)
+	create_kite()
 	sheet.position = SMALL.position
 	sheet.size = SMALL.size
 	sheet.clip_contents = true
@@ -181,6 +232,7 @@ func render_ocean(dt):
 	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(s.speed/25,0,1))
 	daylight = 1.0 if showcase else clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
 	var observer = s.air if ocean.follow and s.sortie!=-1 else s.own
+	if kite_cam: observer = s.scout.pos
 	var storm = world.in_squall(observer) and not showcase
 	ocean.rain = move_toward(ocean.rain,1.0 if storm else 0.0,dt*.9)
 	var light = daylight*(1.0-.32*ocean.rain)
@@ -234,7 +286,7 @@ func render_ocean(dt):
 	for c in s.contacts:
 		var h = hulls[c.id]
 		var offset = relative(c.pos)
-		var near_air = s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
+		var near_air = (kite_cam and s.scout.pos.distance_to(c.pos)<3) or s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
 		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			continue
@@ -243,6 +295,7 @@ func render_ocean(dt):
 		h.rotation.y = rendered_course-c.vel.angle()
 		h.rotation.x = .03*sin(scenery+c.id)
 
+	show_kite(delta,showcase)
 	if optics and not chart and not showcase and not ocean.follow and hulls[s.selected].visible:
 		var length_m = Traffic.LENGTH[selected().kind]
 		var aim = hulls[s.selected].position+Vector3.UP*length_m*.08
@@ -275,12 +328,22 @@ func frame_target():
 
 func act(action):
 	if action in ["chart","cam","menu"]:
+		kite_cam = false
 		clean = false
 		optics = false
 	var i = s.selected
 	match action:
 		"start": page = "brief"
 		"go": begin(menu_seed)
+		"kite_view":
+			if s.scout.target==-1:
+				say("Launch Kite with Q first")
+				return
+			kite_cam = not kite_cam
+			chart = false
+			optics = false
+			ocean.follow = false
+			clean = false
 		"scout": say(world.scout_order(i))
 		"recover": say(world.scout_order(-2))
 		"shuffle": menu_seed = randi_range(10000,99999)
@@ -389,6 +452,7 @@ func _input(e):
 			if k==KEY_F4: clean = not clean
 			else:
 				ocean.follow = false
+				kite_cam = false
 				optics = not optics
 				clean = false
 			return
@@ -439,7 +503,7 @@ func _input(e):
 				if k==KEY_F2: act("watch")
 				if k==KEY_F6: act("harbor")
 			return
-		var keys = {KEY_Q:"scout",KEY_G:"recover",KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
+		var keys = {KEY_K:"kite_view",KEY_Q:"scout",KEY_G:"recover",KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
 			KEY_1:"pick0",KEY_2:"pick1",KEY_3:"pick2",KEY_J:"log",KEY_F1:"help"}
 		if keys.has(k):
@@ -451,6 +515,10 @@ func _input(e):
 		if paper.drag and chart and page=="":
 			paper.pan(e.relative)
 		if dragging and page=="" and not chart:
+			if kite_cam:
+				az -= e.relative.x*.008
+				tilt = clampf(tilt+e.relative.y*.005,-.4,1.4)
+				return
 			auto_frame = false
 			ocean.yaw -= e.relative.x*.008
 			ocean.pitch = clampf(ocean.pitch+e.relative.y*.004,.09,1.25)
@@ -466,11 +534,14 @@ func _input(e):
 				if b[0].has_point(p) and b[2]==page:
 					act(b[1])
 					return
-		if page!="" or clean:
+		if page!="" or (clean and chart):
 			return
 		if chart and world.geo and p.y<129 and p.y>=98 and SMALL.has_point(p): return
 		if not chart:
 			if e.button_index in [4,5]:
+				if kite_cam:
+					zoom_k = clampf(zoom_k*(1.16 if e.button_index==5 else .86),.92,10.)
+					return
 				ocean.distance = clampf(ocean.distance+(14 if e.button_index==5 else -14),88,620)
 			dragging = e.button_index==1
 			return
@@ -794,6 +865,10 @@ func deck_tags():
 			var v = fposmod(n*.22883+scenery*(1.48+.09*(n%5)),1.0)
 			var a = Vector2(u*1280,v*800)
 			draw_line(a,a+Vector2(-9,25),Color(.7,.86,1,.19*ocean.rain),1.0,true)
+	if kite_cam:
+		box(26,100,357,37,Color("08112ade"))
+		label(38,125,"KITE    /    "+world.scout_status()+"     K   Ship",16,AQUA)
+		return
 	if optics and not ocean.follow and hulls[s.selected].visible:
 		box(26,100,350,37,Color("08112ade"))
 		label(38,125,"OPTICS    /    "+world.code(s.selected)+"     O   Return",16,AQUA)
@@ -929,7 +1004,8 @@ func hud():
 		label(295,786,"%02d min    %d spare"%[ceili(u.charge/60.),u.packs],14)
 		btn(445,764,120,"Q   Retask" if u.target>=0 else "Q   Scout","scout",3,32)
 		btn(575,764,124,"G   Return","recover",0,32)
-		label(716,786,note if fade>0 else "Select a surface track to observe. Kite returns on reserve.",15,GOLD if fade>0 else MUTED,544)
+		btn(707,764,110,"K   Ship" if kite_cam else "K   View","kite_view",3 if kite_cam else 0,32)
+		label(830,786,note if fade>0 else "Kite returns automatically on reserve.",14,GOLD if fade>0 else MUTED,440)
 
 func closed():
 	return s.leads.filter(func(i): return s.contacts[i].done).size()

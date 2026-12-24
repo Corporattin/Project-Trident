@@ -163,3 +163,13 @@ Listing review only. No external files have been obtained, imported or tested. T
 ## M6A prototype update
 
 The first lightweight Kite is playable in Blue Current. The [controls](README.md#kite-reconnaissance) and [next steps](docs/DroneOperations.md) distinguish the current single-scout implementation from planned fleet operations.
+
+
+## Visual production order
+
+1. [Kite model and follow camera](docs/Kite.md) using real reference dimensions.
+2. Area reconnaissance and optional patrol automation.
+3. Multiple drone management and shared deck scheduling.
+4. Graphical loadout editor with visual stowage and deck conflicts.
+
+Then undertake the graphics overhaul. Begin with measured lighting, exposure and contact shadows. Follow with material detail, water and wake interaction, then atmospheric perspective and restrained neon UI bloom. Aim for intricate 1980s mechanical animation detail in original, sourced machinery. Record references, scale checks, rights and performance before accepting replacements.

@@ -47,6 +47,18 @@ func run():
 		await process_frame
 	assert(s.contacts[0].known and s.sortie==-1 and s.own.distance_to(s.contacts[0].pos)>p.world.visual_range())
 	await snap("kite-id")
+	key(KEY_SPACE) if not s.paused else null
+	key(KEY_K)
+	await snap("kite-view")
+	assert(p.kite_cam and p.kite_body.visible)
+	mouse(480,400,4)
+	assert(p.zoom_k<1.99)
+	key(KEY_F4)
+	await snap("kite-close")
+	key(KEY_F4)
+	key(KEY_V)
+	assert(not p.kite_cam and p.chart)
+	key(KEY_SPACE)
 	key(KEY_G)
 	for j in 120:
 		if s.scout.target==-1: break

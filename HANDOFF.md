@@ -71,3 +71,6 @@ Blue Current supports an optional Kite via the briefing. Q dispatches or retasks
 
 The dedicated living/kite_test.gd replay used isolated slots, checked both hulls, a legacy save without a scout, in-flight restore, ID beyond ship range, a mid-service save, relaunch, concurrent rescue and recovery. Reviewed loadout and rescue captures.
 All 18 checks passed in Verify.ps1.
+
+## Kite visual pass
+K follows the airborne scout. Wheel zoom, drag orbit, F4 clean and V chart. Source notes in docs/Kite.md. Reviewed the cockpit overlay and close captures and widened the default camera. All 18 Verify.ps1 checks passed including the camera transition test. Airborne only, no deck animation yet. Next area patrols, multiple vehicles and the graphical loadout editor precede the major graphics pass.

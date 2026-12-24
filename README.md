@@ -95,3 +95,8 @@ The [unit catalogue](living/catalogue.json) links historical references. Ship ha
 ## Development
 
 See [design](docs/Design.md), [roadmap](ROADMAP.md), [tasks](TASKS.md), [handoff](HANDOFF.md) and [legacy scenarios](docs/Training.md). Run Verify.ps1 with PowerShell and a working graphics device. Set TRIDENT_GODOT to override the default engine path for tests. Automated runs use private test saves and write PNG captures to the parent directory. The project-local trident-dev workflow is under .agents/skills. No downloaded game assets or external services are required.
+
+
+## Kite camera
+
+Choose a Kite loadout in Blue Current, select a surface track, then press **Q** to launch and **K** to follow the scout. Drag to orbit and scroll to zoom. **F4** hides the interface, **K** returns to your ship and **V** opens the chart. See [airframe sources and scale](docs/Kite.md).
