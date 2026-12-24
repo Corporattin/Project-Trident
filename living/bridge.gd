@@ -21,6 +21,8 @@ var units = Sim.ships()
 var zone = 0
 var kit = 0
 var kite_cam = false
+var placing = false
+var other_kite
 var kite_body
 var props = []
 var az = .83
@@ -42,7 +44,14 @@ func create_kite():
 				ocean.part(prop,Vector3(.253*side,0,0),Vector3(.016,.005,.032),"ffbb46")
 
 func show_kite(dt,showcase):
-	var u = s.scout
+	var u = world.selected_uav()
+	var v = s.scout if s.active_b else s.wing
+	other_kite.visible = v.target!=-1 and not showcase
+	if other_kite.visible:
+		var offset = relative(v.pos)*Sim.Map.METERS
+		other_kite.position = Vector3(offset.x,48 if s.active_b else 55,offset.y)
+		for rotor in props:
+			other_kite.get_child(rotor.get_index()).rotate_y(dt*71)
 	kite_body.visible = u.target!=-1 and not showcase
 	ocean.cam.near = .5
 	if not kite_body.visible:
@@ -57,7 +66,7 @@ func show_kite(dt,showcase):
 	last_kite = u.pos
 	kite_body.rotation.z = -.07+.02*sin(scenery*3)
 	kite_body.rotation.x = .045*sin(scenery*2)
-	kite_body.position = Vector3(pos.x,48+.22*sin(scenery*2),pos.y)
+	kite_body.position = Vector3(pos.x,(55 if s.active_b else 48)+.22*sin(scenery*2),pos.y)
 	for i in 4: props[i].rotation.y = scenery*55*[1,-1,-1,1][i]
 	if not kite_cam: return
 	ocean.cam.near = .04
@@ -108,6 +117,8 @@ func _ready():
 	ocean.z_index = -2
 	add_child(ocean)
 	create_kite()
+	other_kite = kite_body.duplicate()
+	ocean.view.add_child(other_kite)
 	sheet.position = SMALL.position
 	sheet.size = SMALL.size
 	sheet.clip_contents = true
@@ -232,7 +243,7 @@ func render_ocean(dt):
 	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(s.speed/25,0,1))
 	daylight = 1.0 if showcase else clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
 	var observer = s.air if ocean.follow and s.sortie!=-1 else s.own
-	if kite_cam: observer = s.scout.pos
+	if kite_cam: observer = world.selected_uav().pos
 	var storm = world.in_squall(observer) and not showcase
 	ocean.rain = move_toward(ocean.rain,1.0 if storm else 0.0,dt*.9)
 	var light = daylight*(1.0-.32*ocean.rain)
@@ -286,7 +297,7 @@ func render_ocean(dt):
 	for c in s.contacts:
 		var h = hulls[c.id]
 		var offset = relative(c.pos)
-		var near_air = (kite_cam and s.scout.pos.distance_to(c.pos)<3) or s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
+		var near_air = (kite_cam and world.selected_uav().pos.distance_to(c.pos)<3) or s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
 		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			continue
@@ -327,6 +338,7 @@ func frame_target():
 	ocean.follow = false
 
 func act(action):
+	if action!="patrol": placing = false
 	if action in ["chart","cam","menu"]:
 		kite_cam = false
 		clean = false
@@ -336,7 +348,7 @@ func act(action):
 		"start": page = "brief"
 		"go": begin(menu_seed)
 		"kite_view":
-			if s.scout.target==-1:
+			if world.selected_uav().target==-1:
 				say("Launch Kite with Q first")
 				return
 			kite_cam = not kite_cam
@@ -344,6 +356,25 @@ func act(action):
 			optics = false
 			ocean.follow = false
 			clean = false
+		"select_a","select_b":
+			s.active_b = action=="select_b"
+			last_kite = world.selected_uav().pos
+		"switch_uav":
+			if s.wing.kit:
+				s.active_b = not s.active_b
+				last_kite = world.selected_uav().pos
+		"patrol":
+			if not world.selected_uav().kit: return
+			placing = not placing
+			chart = true
+			kite_cam = false
+			clean = false
+		"rotate":
+			var u = world.selected_uav()
+			if u.target==Sim.ORBIT or u.pending==Sim.ORBIT or u.repeat_area:
+				u.repeat_area = not u.repeat_area
+				say("Auto relaunch after battery swap" if u.repeat_area else "Single patrol")
+			else: say("Assign a patrol area first")
 		"scout": say(world.scout_order(i))
 		"recover": say(world.scout_order(-2))
 		"shuffle": menu_seed = randi_range(10000,99999)
@@ -470,6 +501,9 @@ func _input(e):
 			act("backmap" if page=="atlas" else "map")
 			return
 		if k==KEY_ESCAPE:
+			if placing:
+				placing = false
+				return
 			if clean:
 				clean = false
 				return
@@ -503,7 +537,7 @@ func _input(e):
 				if k==KEY_F2: act("watch")
 				if k==KEY_F6: act("harbor")
 			return
-		var keys = {KEY_K:"kite_view",KEY_Q:"scout",KEY_G:"recover",KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
+		var keys = {KEY_N:"switch_uav",KEY_T:"patrol",KEY_Y:"rotate",KEY_K:"kite_view",KEY_Q:"scout",KEY_G:"recover",KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
 			KEY_1:"pick0",KEY_2:"pick1",KEY_3:"pick2",KEY_J:"log",KEY_F1:"help"}
 		if keys.has(k):
@@ -546,6 +580,11 @@ func _input(e):
 			dragging = e.button_index==1
 			return
 		if not SMALL.has_point(p):
+			return
+		if placing and e.button_index==1:
+			placing = false
+			var center = paper.inverse(p-SMALL.position) if world.geo else (p-SMALL.position)/SCALE
+			say(world.scout_order(Sim.ORBIT,center))
 			return
 		if world.geo:
 			var local = p-SMALL.position
@@ -710,16 +749,41 @@ func brief():
 		btn(72+i*211,370,202,["Kingston","North coast","Port Antonio"][i],"zone"+str(i),1 if i==zone else 0,40)
 	label(72,445,"AIR DETACHMENT    /    "+vessel.aircraft+" INCLUDED",15,AQUA)
 	var cap = 3 if hull==0 else 2
-	label(553,445,"BAY   %d / %d"%[kit+1 if kit else 0,cap],15,GOLD)
+	label(553,445,"BAY   %d / %d"%[mini(kit+1,3) if kit else 0,cap],15,GOLD)
 	for n in 3:
 		if n==2 and hull==1:
 			box(494,460,202,44,Color("111a2b"))
 			label(513,488,"Extended   /   No room",15,MUTED)
 		else:
 			btn(72+n*211,460,202,["Helicopter only","Kite   +   1 spare","Kite   +   2 spares"][n],"kit"+str(n),1 if kit==n else 0,44)
-	label(72,534,"KITE   /   45 min per pack     Q   Scout track     G   Recover" if kit else "Select Kite to observe a lead while your helicopter handles rescue.",16,GOLD)
-	label(72,572,"Follow three leads. Hail after ID. Board within 1.5 nm and check permits.",16)
-	label(72,600,"Assist both SOS calls within 1.7 nm. Recover all aircraft before 20:00.",16,MUTED)
+	for j in 3:
+		var x = 72+j*148
+		var locked = j>=cap
+		var plane = (j==0 and kit>0) or (j==2 and kit==3)
+		var full = kit>0 and (j<2 or kit>=2)
+		var color = AQUA if full else MUTED
+		box(x,516,139,65,Color("10283a"))
+		draw_rect(Rect2(x,516,139,65),color,false,1)
+		if not locked:
+			buttons.append([Rect2(x,516,139,65),["kit0" if kit else "kit1","kit1","kit2" if kit==3 else "kit3"][j],page])
+		var center = Vector2(x+69,537)
+		if plane:
+			for dx in [-1,1]:
+				for dy in [-1,1]:
+					var tip = center+Vector2(dx*14,dy*8)
+					draw_line(center,tip,color,2)
+					draw_arc(tip,6,0,TAU,16,color,1.5,true)
+		elif full:
+			for bar in 4: box(x+52+bar*9,529,7,16,GOLD)
+		else: draw_line(center-Vector2(12,0),center+Vector2(12,0),color,2)
+		label(x+14,573,["01   Kite A","02   Spare","03   Kite B" if plane else "03   Spare"][j] if full else ("03   Blocked" if locked else "0%d   Empty"%(j+1)),14,color)
+	# One shared pad. Preview the departure order for the fitted complement.
+	var pad = Vector2(545,548)
+	draw_arc(pad,22,0,TAU,42,AQUA,1.5,true)
+	label(538,555,"H",19,WHITE)
+	label(579,540,"1 PAD   /   FIT",14,AQUA)
+	label(579,565,"H  >  A  >  B" if kit==3 else ("H  >  A" if kit else "H only"),14,GOLD)
+	label(72,605,"Click bay 03 to swap Kite B and a spare pack.   /   45 min per pack" if cap==3 else "Cutter limit   /   One Kite and one spare pack. Bay 03 unavailable.",15,GOLD)
 	btn(72,631,318,"Begin watch    /    Enter","go",1,54)
 	btn(402,631,169,"New seed","shuffle",0,54)
 	btn(582,631,110,"Back","menu",0,54)
@@ -997,15 +1061,21 @@ func hud():
 	label(22,784,("Right-click   Course / follow      Shift   Append      1–3   Select lead      Tab   Time scale      Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     I   Fold panel     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
 
 	if s.scout.kit:
-		var u = s.scout
+		var u = world.selected_uav()
 		box(0,760,1280,40,Color("0b2036"))
-		label(21,786,"KITE    /    "+world.scout_status(),15,AQUA)
-		meter(204,778,78,u.charge/2700.0,GOLD if u.charge<600 else AQUA)
-		label(295,786,"%02d min    %d spare"%[ceili(u.charge/60.),u.packs],14)
+		btn(12,764,159,"A   "+world.scout_status(s.scout),"select_a",3 if not s.active_b else 0,32)
+		if s.wing.kit: btn(177,764,159,"N   B  "+world.scout_status(s.wing),"select_b",3 if s.active_b else 0,32)
+		label(344,778,"%d min"%ceili(u.charge/60.),13,AQUA)
+		label(344,794,"%d spare"%s.scout.packs,13,GOLD)
 		btn(445,764,120,"Q   Retask" if u.target>=0 else "Q   Scout","scout",3,32)
 		btn(575,764,124,"G   Return","recover",0,32)
 		btn(707,764,110,"K   Ship" if kite_cam else "K   View","kite_view",3 if kite_cam else 0,32)
-		label(830,786,note if fade>0 else "Kite returns automatically on reserve.",14,GOLD if fade>0 else MUTED,440)
+		btn(827,764,115,"T   Area","patrol",1 if placing else 0,32)
+		btn(952,764,143,"Y   Auto" if u.repeat_area else "Y   Single","rotate",1 if u.repeat_area else 0,32)
+		label(1109,785,"PAD   %ds"%(s.deck_until-s.elapsed) if s.deck_until>s.elapsed else ("PAD   RECOVERY" if s.sortie==-2 else ("PAD   CHECK" if s.ready_at>s.elapsed else "PAD   CLEAR")),14,MUTED)
+		if placing or fade>0:
+			box(22,573,650,31,Color("08192af2"))
+			label(34,595,"Click sea for a 1.25 nm patrol orbit    /    Esc cancels" if placing else note,15,GOLD,620)
 
 func closed():
 	return s.leads.filter(func(i): return s.contacts[i].done).size()
@@ -1103,9 +1173,10 @@ func overlay():
 			"Click a pink SOS. Bring ship or aircraft inside 1.7 nm. Press A to assist.",
 			"Close three cases, resolve two calls and recover your aircraft before 20:00.",
 			"P plots to port. Press P on arrival with air aboard for one 12-minute resupply.",
+			"Kite    Q track    T area + click    Y repeat    N switch    K view    G recall / cancel",
 			"Space pauses. F5 saves one slot. F9 restores paused. Esc opens Command."]
 		for i in rows.size():
-			label(143,192+i*41,rows[i],17,WHITE if i%2==0 else MUTED)
+			label(143,184+i*38,rows[i],17,WHITE if i%2==0 else MUTED)
 	label(488,667,"PAUSED" if s.paused else "LIVE    •    Space pauses",15,GOLD)
 	btn(730,635,213,"Esc   Return","continue",1,50)
 

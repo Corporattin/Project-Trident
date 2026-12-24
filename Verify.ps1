@@ -33,4 +33,5 @@ Invoke-TridentCheck fleet_play 'Equipment and replay passed' 640 6
 Invoke-TridentCheck harbor_test 'Harbor sweep passed' -Headless
 Invoke-TridentCheck harbor_play 'Harbor play passed' 780 6
 Invoke-TridentCheck living/kite_test 'Kite patrol passed' 1250 4
+Invoke-TridentCheck living/patrol_pair 'Pair patrol passed' 900 4
 Write-Output "All Trident checks passed."

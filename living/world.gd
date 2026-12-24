@@ -30,7 +30,7 @@ func _init(number=1,zone=-1,hull=0):
 	unit = ships()[hull]
 	rng.seed = number
 	s = {
-		"scout":new_scout(), "version":1, "zone":zone, "hull":hull, "service":0, "refilled":false, "inlet":-1,
+		"wing":new_scout(),"active_b":false,"deck_until":0,"bench_until":0,"scout":new_scout(), "version":1, "zone":zone, "hull":hull, "service":0, "refilled":false, "inlet":-1,
 		"weather_y":rng.randi_range(12,36) if geo else 24, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":int(unit.cruise),
 		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "station":0, "turn":0, "fuel":100.0,
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
@@ -180,7 +180,7 @@ func port(idx):
 		note("En route to "+where.name+" anchorage.")
 		return "Press P again on arrival to replenish"
 	if s.refilled: return "Resupply already used"
-	if s.scout.target!=-1: return "Recover Kite before resupply"
+	if not recovered(): return "Recover Kite before resupply"
 	if s.sortie!=-1: return "Recover aircraft before resupply"
 	stop()
 	s.service = s.elapsed+720
@@ -361,7 +361,9 @@ func traffic(seconds):
 				if s.follow==c.id:
 					stop()
 					note("Tracked vessel left the sector.",true)
-				if s.scout.target==c.id: s.scout.target = -2
+				for u in [s.scout,s.wing]:
+					if u.target==c.id: u.target = -2
+					if u.pending==c.id: u.pending = -1
 				if s.sortie==c.id:
 					s.sortie = -2
 				next = Vector2(fposmod(next.x,72),fposmod(next.y,48))
@@ -378,19 +380,35 @@ func traffic(seconds):
 	s.random_state = rng.state
 
 static func new_scout():
-	return {"kit":0,"pos":HOME,"target":-1,"charge":0,"packs":0,"ready":0,"lost":false,"flights":0}
+	return {"area":HOME,"repeat_area":false,"pending":-1,"kit":0,"pos":HOME,"target":-1,"charge":0,"packs":0,"ready":0,"lost":false,"flights":0}
+
+func selected_uav():
+	return s.wing if s.active_b else s.scout
+
+func recovered():
+	for u in [s.scout,s.wing]:
+		if u.target!=-1 or u.pending!=-1 or u.repeat_area: return false
+	return true
 
 func fit_scout(kit):
-	if s.elapsed or kit not in [0,1,2] or (kit==2 and s.hull==1): return false
+	if s.elapsed or kit not in [0,1,2,3] or (kit>=2 and s.hull==1): return false
 	s.scout = new_scout()
 	s.scout.kit = kit
 	s.scout.charge = 2700
-	s.scout.packs = kit
+	s.scout.packs = 1 if kit==3 else kit
+	s.wing = new_scout()
+	s.active_b = false
+	if kit==3:
+		s.wing.kit = 1
+		s.wing.pos = s.own
+		s.wing.charge = 2700
 	s.scout.pos = s.own
 	return true
 
-func scout_status():
-	var u = s.scout
+func scout_status(u=null):
+	if u==null: u = selected_uav()
+	if u.pending!=-1: return "QUEUED"
+	if u.target==ORBIT: return "PATROL"
 	if u.lost: return "LOST"
 	if u.target==-2: return "RETURN"
 	if u.target>=0:
@@ -399,24 +417,37 @@ func scout_status():
 	if u.charge<600: return "LOW"
 	return "READY"
 
-func scout_order(i):
-	var u = s.scout
+func scout_order(i,area=HOME,u=null):
+	if u==null: u = selected_uav()
 	if not u.kit or u.lost: return "No scout available"
 	if i==-2:
-		if u.target==-1: return "Kite already aboard"
+		u.repeat_area = false
+		u.pending = -1
+		if u.target==-1: return "Kite standing down"
 		u.target = -2
 		return "Kite returning to ship"
 	if s.service>0 or u.ready>s.elapsed or u.target==-2: return "Kite unavailable during service or return"
-	if u.target==-1 and (s.sortie==-2 or s.ready_at>s.elapsed): return "Deck busy with helicopter"
-	var c = s.contacts[i]
-	if not c.lock or c.kind==7: return "Select a surface track"
-	if u.charge<300+ceil((u.pos.distance_to(c.fix)+c.fix.distance_to(s.own))*40): return "Outside Kite return reserve"
-	if u.target==-1: u.flights+=1
+	var goal = area
+	if i==ORBIT:
+		if not water(area) or not Rect2(2,2,68,44).has_point(area): return "Pick water 2 nm inside chart"
+	else:
+		var c = s.contacts[i]
+		if not c.lock or c.kind==7: return "Select a surface track"
+		goal = c.fix
+	if u.charge<420+ceil((u.pos.distance_to(goal)+goal.distance_to(s.own))*40): return "Outside Kite return reserve"
+	if i!=ORBIT: u.repeat_area = false
+	u.area = area
+	if u.target==-1:
+		if s.deck_until>s.elapsed or s.sortie==-2 or s.ready_at>s.elapsed or [s.scout,s.wing].any(func(v):return v.target==-2 and v.pos.distance_to(s.own)<.6):
+			u.pending = i
+			return "Launch queued • G cancels"
+		u.flights+=1
+		s.deck_until = s.elapsed+12
+	u.pending = -1
 	u.target = i
-	return "Kite assigned to "+code(i)
+	return "Patrol started" if i==ORBIT else "Kite assigned to "+code(i)
 
-func fly_scout(seconds):
-	var u = s.scout
+func fly_scout(seconds,u):
 	if not u.kit or u.lost: return
 	if u.target==-1:
 		u.pos = s.own
@@ -424,23 +455,41 @@ func fly_scout(seconds):
 			u.ready = 0
 			u.charge = 2700
 			note("Kite battery fitted. Ready.")
+			if u.repeat_area: u.pending = ORBIT
+		if u.pending!=-1 and not u.ready:
+			var job = u.pending
+			u.pending = -1
+			var msg = scout_order(job,u.area,u)
+			if u.pending==-1:
+				if u.target==-1: u.repeat_area = false
+				note(msg)
 		return
 	u.charge = maxi(0,u.charge-seconds)
-	if u.target>=0 and (u.charge<=240+u.pos.distance_to(s.own)*40 or not s.contacts[u.target].lock):
+	if u.target!=-2 and (u.charge<=240+u.pos.distance_to(s.own)*55 or (u.target>=0 and not s.contacts[u.target].lock)):
 		u.target = -2
 		note("Kite returning automatically.",true)
-	var aim = s.own if u.target==-2 else s.contacts[u.target].fix+Vector2.from_angle(s.elapsed*.025)*.32
+	var aim = s.own
+	if u.target==ORBIT:
+		aim = u.area+Vector2.from_angle(s.elapsed*.014)*1.25
+	elif u.target>=0:
+		aim = s.contacts[u.target].fix+Vector2.from_angle(s.elapsed*.025)*.32
 	u.pos = u.pos.move_toward(aim,seconds/40.0)
-	if u.target==-2 and u.pos==s.own and not (s.sortie==-2 and s.air.distance_to(s.own)<.5):
+	if u.target==-2 and u.pos==s.own and s.deck_until<=s.elapsed and not (s.sortie==-2 and s.air.distance_to(s.own)<.5):
 		u.target = -1
-		if u.packs>0:
-			u.packs-=1
-			u.ready = s.elapsed+180
-			note("Kite aboard. Three-minute battery change.")
-		else: note("Kite aboard. No spare packs. Remaining charge retained.")
+		s.deck_until = s.elapsed+12
+		var reserved = not u.repeat_area and (s.scout.repeat_area or s.wing.repeat_area)
+		if s.scout.packs>0 and not reserved:
+			s.scout.packs-=1
+			u.ready = maxi(s.elapsed,s.bench_until)+180
+			s.bench_until = u.ready
+			note("Kite aboard. Battery service queued.")
+		else:
+			u.repeat_area = false
+			note("Spare reserved for auto patrol." if reserved and s.scout.packs else "No spare packs. Remaining charge retained.")
 	elif u.charge==0:
 		u.lost = true
 		u.target = -1
+		u.repeat_area = false
 		note("Kite lost. Battery exhausted.",true)
 
 func sense():
@@ -450,8 +499,9 @@ func sense():
 		var da = s.air.distance_to(c.pos) if s.sortie!=-1 else INF
 		# Port reports give coarse leads. Only local sensors give a live track.
 		var du = s.scout.pos.distance_to(c.pos) if s.scout.target!=-1 else INF
-		var scout_id = du < (.8 if geo and in_squall(s.scout.pos) else 1.6)
-		var contact = du<5 or d<=radar() or da<13 or event_active(c) or c.kind==7 or (not c.lead and c.id%3!=0)
+		var db = s.wing.pos.distance_to(c.pos) if s.wing.target!=-1 else INF
+		var scout_id = db < (.8 if geo and in_squall(s.wing.pos) else 1.6) or du < (.8 if geo and in_squall(s.scout.pos) else 1.6)
+		var contact = db<5 or du<5 or d<=radar() or da<13 or event_active(c) or c.kind==7 or (not c.lead and c.id%3!=0)
 		if contact:
 			c.live = true
 			c.seen = s.elapsed
@@ -495,6 +545,7 @@ func air_target():
 	return s.contacts[s.sortie].fix
 
 func flight_block():
+	if s.sortie==-1 and s.deck_until>s.elapsed: return "Deck busy • wait for clearance"
 	if s.result!="" or s.service>0: return "Flight deck secured"
 	if s.sortie==-2: return "Recovering aircraft"
 	if s.air_left<1200: return "Low fuel • replenish at a port"
@@ -508,6 +559,7 @@ func search_area(p):
 		return "Select water at least 1.5 nm inside the sector"
 	if s.air_left<600+(s.air.distance_to(p)+p.distance_to(s.own)+3)*42:
 		return "Search beyond remaining flight time"
+	if s.sortie==-1: s.deck_until = s.elapsed+12
 	s.sortie = ORBIT
 	s.search = p
 	s.leg = posmod(roundi((s.air-p).angle()*12/TAU),12)
@@ -528,11 +580,13 @@ func aircraft(seconds):
 	s.air = s.air.move_toward(dest,112.0*seconds/3600)
 	if s.sortie==ORBIT and s.air==dest:
 		s.leg = (s.leg+1)%12
-	if s.sortie==-2 and s.air==s.own:
+	if s.sortie==-2 and s.air==s.own and s.deck_until<=s.elapsed:
+		s.deck_until = s.elapsed+12
 		s.sortie = -1
 		if geo:
-			s.ready_at = s.elapsed+240
-			note("Aircraft recovered. 4 min deck check.")
+			s.ready_at = maxi(s.bench_until,s.elapsed)+240
+			s.bench_until = s.ready_at
+			note("Aircraft recovered. Four-minute check scheduled.")
 		else:
 			note("Aircraft recovered.")
 	if s.air_left<=0 and s.sortie!=-1:
@@ -547,6 +601,7 @@ func launch(i):
 	var c = s.contacts[i]
 	if c.lock==0 or c.kind==7:
 		return "Select a surface contact"
+	if s.sortie==-1: s.deck_until = s.elapsed+12
 	s.sortie = i
 	note(unit.call+" assigned to "+code(i)+".")
 	return "Aircraft tracking "+code(i)
@@ -653,7 +708,10 @@ func step(seconds=2):
 		if not s.scout.lost:
 			s.scout.charge = 2700
 			s.scout.ready = 0
-			s.scout.packs = s.scout.kit
+		s.scout.packs = 1 if s.scout.kit==3 else s.scout.kit
+		s.wing.charge = 2700
+		s.wing.ready = 0
+		s.bench_until = 0
 		s.service = 0
 		s.fuel = 100.0
 		s.air_left = int(unit.reserve)
@@ -661,7 +719,8 @@ func step(seconds=2):
 	traffic(seconds)
 	helm(seconds)
 	aircraft(seconds)
-	fly_scout(seconds)
+	fly_scout(seconds,s.scout)
+	fly_scout(seconds,s.wing)
 	sense()
 	if weather() and not s.forecast:
 		s.forecast = true
@@ -684,7 +743,7 @@ func evaluate_watch():
 		end_watch("Relieved of command")
 	elif s.elapsed>=LIMIT:
 		end_watch("Watch expired")
-	elif s.correct+s.errors>=3 and s.leads.all(func(id): return s.contacts[id].done) and s.saved+s.missed>=2 and s.sortie==-1 and s.scout.target==-1:
+	elif s.correct+s.errors>=3 and s.leads.all(func(id): return s.contacts[id].done) and s.saved+s.missed>=2 and s.sortie==-1 and recovered():
 		end_watch("All cases closed")
 
 func save_slot(path):
@@ -709,15 +768,18 @@ func load_slot(path):
 		return false
 	if not data.has("zone"):
 		data.merge({"zone":-1,"hull":0,"service":0,"inlet":-1,"refilled":false,"weather_y":24})
-	data.merge({"scout":new_scout()})
-	if not data.scout is Dictionary: return false
-	var defaults = new_scout()
-	for k in defaults:
-		if typeof(data.scout.get(k))!=typeof(defaults[k]): return false
-	var u = data.scout
-	if u.target < -2 or u.target>=45 or u.kit<0 or u.kit>2 or (u.kit==2 and data.hull==1): return false
-	if u.target!=-1 and (not u.kit or u.lost): return false
-	if u.packs<0 or u.packs>u.kit or u.charge<0 or u.charge>2700 or not u.pos.is_finite(): return false
+	data.merge({"scout":new_scout(),"wing":new_scout(),"active_b":false,"deck_until":0,"bench_until":0})
+	for u in [data.scout,data.wing]:
+		if not u is Dictionary: return false
+		u.merge({"area":HOME,"repeat_area":false,"pending":-1})
+		var defaults = new_scout()
+		for k in defaults:
+			if typeof(u.get(k))!=typeof(defaults[k]): return false
+		if u.target<ORBIT or u.target>=45 or u.pending<ORBIT or u.pending>=45 or u.pending==-2: return false
+		if u.kit<0 or u.kit>3 or (u.kit>=2 and data.hull==1): return false
+		if (u.target!=-1 or u.pending!=-1) and (not u.kit or u.lost): return false
+		if u.packs<0 or u.packs>u.kit or u.charge<0 or u.charge>2700 or not u.pos.is_finite() or not u.area.is_finite(): return false
+	if data.wing.kit!=(1 if data.scout.kit==3 else 0) or (data.active_b and not data.wing.kit): return false
 	data.merge({"search":HOME, "leg":0, "ready_at":0, "air_heading":0.0})
 	if data.get("zone") not in [-1,0,1,2] or data.get("hull") not in [0,1]: return false
 	for k in s:

@@ -167,6 +167,8 @@ The first lightweight Kite is playable in Blue Current. The [controls](README.md
 
 ## Visual production order
 
+M6A items 1–4 playable in Blue Current. Deck clearance uses slot limits and a shared pad sequence. Physical geometry checks remain future work.
+
 1. [Kite model and follow camera](docs/Kite.md) using real reference dimensions.
 2. Area reconnaissance and optional patrol automation.
 3. Multiple drone management and shared deck scheduling.

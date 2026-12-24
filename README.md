@@ -8,11 +8,13 @@ Accept the private repository invitation, then clone [Project Trident](https://g
 
 ## Kite reconnaissance
 
-In the Blue Current briefing choose Helicopter only, Kite + 1 spare, or on Gravely only, Kite + 2 spares. The helicopter stays aboard in every preset. The bay counter represents additional scout storage. Thetis has two slots and Gravely has three. The scout occupies one and each spare takes one.
+In the Blue Current briefing choose Helicopter only, Kite + 1 spare, or on Gravely only, Kite + 2 spares. The helicopter stays aboard in every preset. The bay counter represents additional scout storage. Thetis has two slots and Gravely has three. Each scout and each spare takes one slot. Click bay 03 on Gravely to alternate between a second spare and Kite B. The two-Kite fit includes one shared spare. The pad diagram shows how departures must be staggered if requested together. It does not launch aircraft automatically.
+
+Press **T** and left-click water to patrol a 1.25 nm orbit. Esc cancels placement. **Y** toggles automatic relaunch for that area after a battery swap. Default is one sortie. **N** or the A/B buttons select a scout. The selected scout owns the camera, battery readout and commands. A is green, B amber. **G** cancels pending launch or repeat and orders recovery. Retasking to a track also ends repeat.
 
 Select a surface track and press **Q** to launch or retask. Kite flies to the last fix and circles it. The green hexagon on the chart shows the drone. Select a different case or SOS without changing its mission. Use **L** and **R** independently for the helicopter. Kite can identify contacts, but rescue, hailing and boarding still require the appropriate crewed units.
 
-Press **G** to return Kite to the moving ship. It also returns on reserve or loss of the assigned track. A pack provides up to 45 simulated minutes including transit. Landing automatically consumes one available spare for a three-minute swap. With no spares it retains the remaining charge. Recover both aircraft to resupply in port or finish all objectives. G still controls the battery in Harbor Shield.
+Press **G** to return Kite to the moving ship. It also returns on reserve or loss of the assigned track. A pack provides up to 45 simulated minutes including transit. An automatic patrol gets priority for the last spare. Landing otherwise consumes one available spare for a three-minute swap. With no spares it retains the remaining charge. Recover all aircraft to resupply in port or finish all objectives. The pad is reserved for 12 simulated seconds per movement. Kite launches queue during conflicts. Retry a blocked helicopter launch when clear. The helicopter inspection and pack swaps use the same service crew. G still controls the battery in Harbor Shield.
 
 ## First watch
 

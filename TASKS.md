@@ -52,12 +52,12 @@
 ## Kite prototype
 - [x] Hull-limited scout presets, manual track assignment, concurrent helicopter rescue, battery swap and return
 - [x] Older save fallback and in-flight restore
-- [ ] Full vehicle roster, visible 3D drone, shared deck scheduler and optional patrol relief
+- [ ] Expand vehicle roster and support alternating patrol relief between airframes
 
 
 ## M6A model and camera
 - [x] Source-based Kite model, animated propellers, orbit camera and input replay
-- [ ] Recon areas and optional automated patrols
-- [ ] Multi-drone management, shared deck and maintenance queues
-- [ ] Graphical loadout editor with deck clearance previews
+- [x] Recon areas and optional automated patrols
+- [x] Multi-drone management, shared deck and maintenance queues
+- [x] Graphical loadout editor with deck clearance previews
 - [ ] Major graphics pass after the four M6A items. Require a source record for every model.

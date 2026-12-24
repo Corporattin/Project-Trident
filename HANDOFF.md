@@ -74,3 +74,13 @@ All 18 checks passed in Verify.ps1.
 
 ## Kite visual pass
 K follows the airborne scout. Wheel zoom, drag orbit, F4 clean and V chart. Source notes in docs/Kite.md. Reviewed the cockpit overlay and close captures and widened the default camera. All 18 Verify.ps1 checks passed including the camera transition test. Airborne only, no deck animation yet. Next area patrols, multiple vehicles and the graphical loadout editor precede the major graphics pass.
+
+## M6A paired reconnaissance
+
+Blue Current now has two independently tasked airborne models on Gravely when bay 03 is set to Kite B. Thetis keeps the single fit. See README for inputs. The shared spare count lives on scout. Wing is the optional second vehicle. Save version 1 merges absent fields for older patrols. The deck timer serializes launches and arrivals while bench_until schedules the shared crew. These capacities and times are fictional game settings.
+
+The briefing is a schematic slot editor with a sample single-pad sequence. Physical rotor clearances, deck animation, automatic handoffs between aircraft and other drone classes remain open. Repeat reuses the same vehicle as long as packs are available. When both request repeat the first to recover gets the spare. Recall all scouts to finish the watch.
+
+Next is the graphics pass in ROADMAP.md. Preserve real-world source records for original models.
+
+Verification passed all 19 Verify.ps1 checks. The new living/patrol_pair.gd replay fits two Kites, assigns an area and a track, checks helicopter blocking and queue cancellation, restores the active vehicle from an isolated save, waits for automatic relief by the same Kite, recalls and verifies recovery. Reviewed both hull layouts and the two-scout chart. The launch notification can briefly outlast the wait at high time compression. Read each aircraft status for current state.
