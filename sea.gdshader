@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded,cull_disabled;
+render_mode ambient_light_disabled,specular_disabled,cull_disabled;
 uniform sampler2D seabed : filter_linear,repeat_disable;
 uniform bool mapped=false;
 uniform vec2 origin_nm;
@@ -33,32 +33,52 @@ void fragment(){
  if(mapped && all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))) bed=max(.1,texture(seabed,uv).r);
  vec2 u=p.xz+vec2(clock*1.3,0.);
  float a=n(u*vec2(.052,.15)+clock*.12);
- float b=n(u*vec2(.16,.51)-clock*.22);
+ float b=n(mat2(vec2(.8,.6),vec2(-.6,.8))*u*vec2(.16,.51)+a-clock*.22);
  float c=n(u*vec2(.64,1.32)+a*1.7);
- float ripple=(b*.55+c*.45-.5)*(1.-smoothstep(180.,1100.,d));
- vec3 normal=normalize(vec3(.075*cos(p.x*.057+p.z*.044+clock*1.02)+ripple*.27,1.,(a-.5)*.24+ripple*.39));
+ // Cross swell slopes follow the same two wave phases as the moving hull.
+ float chop=1.-smoothstep(105.,640.,d);
+ vec2 slope=-vec2(.057,.044)*.44*cos(p.x*.057+p.z*.044+clock*1.02)
+            -vec2(-.022,.136)*.22*cos(p.z*.136-p.x*.022-clock*1.35);
+ float swell=n(p.xz*.019+clock*.044);
+ vec2 ripples=vec2(a-.5,swell-.5)*.19+vec2(b-.5,c-.5)*(.065+.18*chop);
+ vec3 normal=normalize(vec3(0.,1.,0.)+vec3((slope*(1.+rain*1.4)+ripples).xy,0.).xzy);
  float incidence=clamp(dot(v,normal),0.,1.);
  float fresnel=.035+.89*pow(1.-incidence,4.);
  float path=bed/max(.24,abs(v.y));
  float transmission=exp(-path*(.088+.28*rain));
- vec3 deep=mix(vec3(.025,.17,.265),vec3(.068,.32,.43),a*.55+b*.45);
+ vec3 deep=mix(vec3(.025,.17,.265),vec3(.068,.32,.43),a*.35+swell*.5+b*.15);
  vec3 turquoise=mix(vec3(.06,.62,.56),vec3(.04,.395,.49),smoothstep(1.,45.,bed));
  vec3 col=mix(turquoise,deep,smoothstep(12.,110.,bed));
  col=mix(col,vec3(.12,.22,.29),.69*rain);
  vec3 refl=reflect(-v,normal);
  col=mix(col,mix(mist,vec3(.19,.47,.72),smoothstep(0.,.86,refl.y)),fresnel);
  float s=max(0.,dot(refl,normalize(to_sun)));
- col+=vec3(1.,.89,.68)*(pow(s,180.)*1.6+.11*pow(s,14.))*(1.-rain);
+ col+=vec3(1.,.89,.68)*(pow(s,920.)*1.8+.28*pow(s,115.)+.07*pow(s,12.))*(1.-rain);
  vec2 hull=p.xz/size_ratio;
+ // Approximate ambient occlusion by the near hull even at zero speed.
+ float beam=mix(9.8,0.,pow(smoothstep(30.,78.,hull.x),1.35));
+ float edge=length(max(vec2(abs(hull.y)-beam,abs(hull.x)-77.),vec2(0.)));
+ float contact=exp(-.29*edge);
+ col*=1.-.56*contact;
  float trail=abs(abs(hull.y)-9.-max(0.,-hull.x-38.)*.205);
  float foam=(1.-smoothstep(.0,7.,trail))*smoothstep(.18,.72,b)*smoothstep(10.,65.,-hull.x);
  foam+=smoothstep(61.,85.,-hull.x)*(1.-smoothstep(3.,16.,abs(hull.y)))*c;
  foam+=smoothstep(41.,72.,hull.x)*(1.-smoothstep(0.,5.,abs(abs(hull.y)-max(0.,78.-hull.x)*.38)))*(1.-smoothstep(77.,84.,hull.x));
  foam=underway*foam*exp(-abs(hull.x+36.)*.005);
+ foam+=.28*contact*smoothstep(.52,.82,c+.16*b)*(.35+underway);
  foam+=rain*smoothstep(.68,.89,.45*a+.35*b+.2*c);
  if(mapped) foam+=(1.-smoothstep(.1,1.1,bed))*smoothstep(.24,.74,b)*.66;
  col=mix(col,vec3(.83,.96,.97),clamp(foam,0.,1.));
  float fog=smoothstep(450.,16000.-rain*12200.,d);
  ALBEDO=mix(col,mist,fog)*(.22+.78*sunlight);
  ALPHA=1.-transmission*(1.-fresnel)*(1.-fog)*(1.-clamp(foam,0.,1.));
+}
+
+// Preserve authored sky reflection and depth colour. Only the direct
+// fraction is occluded by the shared directional shadow map.
+void light(){
+ if(LIGHT_IS_DIRECTIONAL){
+  float direct=.48*(1.-.78*rain);
+  DIFFUSE_LIGHT+=vec3(1.-direct*(1.-ATTENUATION));
+ }
 }

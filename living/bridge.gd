@@ -254,18 +254,23 @@ func render_ocean(dt):
 	ocean.sea.set_shader_parameter("mapped",nautical)
 	ocean.sea.set_shader_parameter("origin_nm",s.own)
 	ocean.sea.set_shader_parameter("east",Vector2.from_angle(rendered_course))
-	var sun_alt = .58*daylight
+	var sun_alt = .27 if showcase else .58*daylight
 	var sun_az = -.9-float(s.elapsed)/Sim.LIMIT*1.1-rendered_course
 	var sun_dir = Vector3(cos(sun_az)*cos(sun_alt),sin(sun_alt),sin(sun_az)*cos(sun_alt))
 	scene_sun.look_at(-sun_dir,Vector3.UP)
-	scene_sun.light_color = Color("ffad7c").lerp(Color("fff5e3"),daylight)
+	# Warm grazing light at dusk, diffuse steel-blue fill in squalls.
+	var warm = 1.0 if showcase else 1.0-daylight
+	scene_sun.light_color = Color("fff3dd").lerp(Color("ff995d"),warm).lerp(Color("c1d4ec"),ocean.rain)
 	ocean.sea.set_shader_parameter("to_sun",sun_dir)
 	ocean.sea.set_shader_parameter("mist",Color("ff997d") if showcase else Color("f49b73").lerp(Color("bddbe9"),daylight).lerp(Color("8197ae"),ocean.rain))
+	ocean.sky.set_shader_parameter("bearing",rendered_course-ocean.cam.rotation.y)
 	ocean.sky.set_shader_parameter("sunlight",light)
 	ocean.sky.set_shader_parameter("watch",float(s.elapsed)/Sim.LIMIT if not showcase else -1.0)
 	ocean.sea.set_shader_parameter("sunlight",light)
-	scene_sun.light_energy = 1.3*light
-	ocean.cam.environment.ambient_light_energy = .2+.45*light
+	scene_sun.light_energy = (.81+.18*warm)*sqrt(daylight)*(1.-.81*ocean.rain)
+	var env = ocean.cam.environment
+	env.ambient_light_color = Color("a0c1e3").lerp(Color("8685d2"),warm).lerp(Color("9eb5ce"),ocean.rain)
+	env.ambient_light_energy = .21+.25*daylight+.16*ocean.rain
 	if auto_frame and not showcase and not ocean.follow:
 		ocean.yaw = -PI/2-relative(selected().fix).angle()+.24
 	ocean.update_scene(scenery,delta,s.sortie!=-1 and not showcase,showcase)

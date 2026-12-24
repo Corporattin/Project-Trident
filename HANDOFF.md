@@ -84,3 +84,9 @@ The briefing is a schematic slot editor with a sample single-pad sequence. Physi
 Next is the graphics pass in ROADMAP.md. Preserve real-world source records for original models.
 
 Verification passed all 19 Verify.ps1 checks. The new living/patrol_pair.gd replay fits two Kites, assigns an area and a track, checks helicopter blocking and queue cancellation, restores the active vehicle from an isolated save, waits for automatic relief by the same Kite, recalls and verifies recovery. Reviewed both hull layouts and the two-scout chart. The launch notification can briefly outlast the wait at high time compression. Read each aircraft status for current state.
+
+## M6B lighting foundation
+
+Ocean now receives directional shadows and uses a near-hull occlusion approximation. Water slopes follow the two swell phases with secondary ripples. The sky uses procedural clouds. Blue Current balances key and ambient energy by weather and time with warm menu lighting. No mesh changes or external assets.
+
+All 20 Verify.ps1 checks passed including a new input replay for camera zoom and orbit. Reviewed daylight, close, horizon, menu, storm and cutter views. In the 960 by 600 blue-cutter capture, the rectangle at (75,155) sized 490 by 265 had 6,334 pixels with all RGB channels at least 0.98, down from 11,291 on 92e3908. This is a brightness proxy. Bright bridge faces, a thin distant horizon seam and simplified contact shading remain. Profile GPU cost separately before increasing detail. Controls in README.

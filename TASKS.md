@@ -61,3 +61,10 @@
 - [x] Multi-drone management, shared deck and maintenance queues
 - [x] Graphical loadout editor with deck clearance previews
 - [ ] Major graphics pass after the four M6A items. Require a source record for every model.
+
+## M6B graphics
+
+- [x] Balance sun and ambient light, enable directional shadows on the ocean, vary cloud and reflection detail. Add repeatable camera views.
+- [ ] Source and rebuild the DDG silhouette, bridge, fittings and materials. Validate dimensions against references.
+- [ ] Improve wake persistence, horizon seam and ship reflections. Profile frame times.
+- [ ] Finish atmospheric perspective, night lights and restrained interface glow.

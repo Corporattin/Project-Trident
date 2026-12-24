@@ -102,3 +102,7 @@ See [design](docs/Design.md), [roadmap](ROADMAP.md), [tasks](TASKS.md), [handoff
 ## Kite camera
 
 Choose a Kite loadout in Blue Current, select a surface track, then press **Q** to launch and **K** to follow the scout. Drag to orbit and scroll to zoom. **F4** hides the interface, **K** returns to your ship and **V** opens the chart. See [airframe sources and scale](docs/Kite.md).
+
+## Lighting review
+
+In Blue Current press V for the ship camera and F4 for a clean view. Drag up to lower the camera toward the horizon, then scroll to inspect the deck and shadow line. F4 restores the interface. The lighting replay in Verify.ps1 captures the menu, ship, close view and horizon in the parent folder as blue-lit-*.png. Review the cutter and stormdeck captures alongside them.

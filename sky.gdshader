@@ -5,6 +5,28 @@ uniform float rain = 0.0;
 uniform float horizon;
 uniform float watch = -1.0;
 uniform float sunlight = 1.0;
+uniform float bearing;
+float noise_at(vec2 q){
+ vec3 k=fract(q.xyx*.1031);
+ k+=dot(k,k.yzx+33.33);
+ return fract((k.x+k.y)*k.z);
+}
+float layer(vec2 p){
+ vec2 i=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ return mix(mix(noise_at(i),noise_at(i+vec2(1,0)),f.x),
+            mix(noise_at(i+vec2(0,1)),noise_at(i+1.),f.x),f.y);
+}
+float vapor(vec2 p){
+ mat2 turn=mat2(vec2(.8,.6),vec2(-.6,.8));
+ float value=0.,weight=.52;
+ for(int i=0;i<5;i++){
+  value+=weight*layer(p);
+  p=turn*p*2.08+7.;
+  weight*=.5;
+ }
+ return value;
+}
 void fragment(){
  vec2 uv=UV;
  float h=max(0.,horizon-uv.y);
@@ -26,8 +48,14 @@ void fragment(){
   vec3 clear=mix(horizon_color,vec3(.145,.39,.68),smoothstep(.0,.47,h));
   float sun_d=length((uv-sun_pixel)*vec2(1.6,1.));
   clear+=vec3(1.,.86,.64)*(.38*exp(-sun_d*7.)+1.-smoothstep(.015,.018,sun_d));
-  clear+=.062*cloud*smoothstep(.05,.2,h);
-  col=mix(clear,vec3(.5,.59,.68)+cloud*.09,rain);
+  float angle=bearing+atan((uv.x-.5)*1.04);
+  vec2 plane=vec2(sin(angle),cos(angle))*.9/(h+.047)+vec2(clock*.008,0.);
+  float mass=vapor(plane);
+  float cover=smoothstep(.48-.16*rain,.72,mass)*smoothstep(.0,.09,h);
+  vec3 edge=mix(vec3(.98,.63,.48),vec3(.99,.98,.93),day);
+  vec3 bank=mix(edge,vec3(.48,.59,.73),smoothstep(.54,.86,mass));
+  clear=mix(clear,bank,cover*.87);
+  col=mix(clear,vec3(.43,.53,.64)+(.65-mass)*.46+.14*exp(-h*10.),rain);
  }
  COLOR=vec4(mix(vec3(.035,.05,.16)+stars*.72*step(.03,h)*step(sunlight,.32),col,sunlight),1.);
 }

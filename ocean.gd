@@ -73,6 +73,7 @@ func _ready():
 	water.mesh.subdivide_depth = 500
 	sea.shader = load("res://sea.gdshader")
 	water.custom_aabb = AABB(Vector3(-26100,-3,-26100),Vector3(52200,6,52200))
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.material_override = sea
 	view.add_child(water)
 	view.add_child(cam)
@@ -84,12 +85,18 @@ func _ready():
 	sun.rotation_degrees = Vector3(-32,-50,0)
 	sun.light_color = Color("fff2d9")
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 650
-	sun.light_energy = 1.3
+	sun.directional_shadow_max_distance = 840
+	sun.directional_shadow_split_1 = .075
+	sun.directional_shadow_split_2 = .31
+	sun.directional_shadow_split_3 = .56
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_normal_bias = 1.35
+	sun.shadow_bias = .12
+	sun.light_energy = .81
 	var env = Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("91baff")
-	env.ambient_light_energy = 0.65
+	env.ambient_light_color = Color("a0c1e3")
+	env.ambient_light_energy = 0.46
 	cam.environment = env
 	var panel = TextureRect.new()
 	panel.texture = view.get_texture()
