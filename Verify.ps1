@@ -2,18 +2,38 @@ $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 $engine = "$HOME\Desktop\Godot_v4.8-stable_win64.exe"
 if ($env:TRIDENT_GODOT) { $engine = $env:TRIDENT_GODOT }
+# Discover Godot test entry points before starting the long graphics replays.
+$registered = @(Select-String -LiteralPath $PSCommandPath -Pattern '^Invoke-TridentCheck (\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+$entries = Get-ChildItem -Path .,"./living" -Filter "*.gd" -File | Where-Object {
+    (Get-Content $_.FullName -TotalCount 1) -match '^extends (SceneTree|".*(test|playthrough)\.gd")'
+}
+foreach ($entry in $entries) {
+    $caseName = $entry.BaseName
+    if ($entry.Directory.Name -eq 'living') { $caseName = "living/$caseName" }
+    if ($caseName -ne "living/sea_bench" -and $caseName -notin $registered) { throw "Unregistered test $caseName" }
+}
+foreach ($caseName in $registered) {
+    if (-not (Test-Path -LiteralPath "$caseName.gd")) { throw "Missing test $caseName" }
+}
+$previousData = $env:APPDATA
+$runDir = Join-Path $env:TEMP ("TridentQA-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $runDir | Out-Null
+Write-Output "Running $($registered.Count) checks. Logs in $runDir"
 function Invoke-TridentCheck {
     param([string]$Case,[string]$Expected,[int]$Frames=50,[int]$Fps=30,[switch]$Headless)
-    $flags = @("--fixed-fps",$Fps,"--log-file","$env:TEMP\Trident-$([IO.Path]::GetFileName($Case)).log","--script","$Case.gd","--quit-after",$Frames)
+    $flags = @("--disable-vsync","--fixed-fps",$Fps,"--log-file","$runDir\Trident-$([IO.Path]::GetFileName($Case))-$Fps.log","--script","$Case.gd","--quit-after",$Frames)
     if ($Headless) { $flags += "--headless" }
-    $outputText = & $engine @flags 2>&1 | Out-String
-    $code = $LASTEXITCODE
+    try {
+        $env:APPDATA = $runDir
+        $outputText = & $engine @flags 2>&1 | Out-String
+        $code = $LASTEXITCODE
+    } finally { $env:APPDATA = $previousData }
     $clean = $outputText -replace "(?m)^ERROR: Can't create shader cache folder,.*$",""
-    if ($code -ne 0 -or $clean -match "ERROR:|Assertion failed|Parse Error" -or $clean -notmatch $Expected) {
+    if ($code -ne 0 -or $clean -match "ERROR:|Assertion failed|Parse Error" -or -not $clean.Contains($Expected)) {
         Write-Output $outputText
         throw "$Case failed or timed out"
     }
-    Write-Output "PASS    $Case"
+    Write-Output "PASS    $Case ($Fps fps)"
 }
 Invoke-TridentCheck test '3 Watch complete' -Headless
 Invoke-TridentCheck nav_test 'Navigation and camera passed'
@@ -45,4 +65,5 @@ Invoke-TridentCheck living/wave_parity 'Wave parity passed' 230 6
 Invoke-TridentCheck living/approach_test 'Approach passed' 380 12
 Invoke-TridentCheck living/aviation_test 'Flight and audio passed' 480 30
 Invoke-TridentCheck living/kite_camera_test 'Kite camera passed' 1150 30
+Invoke-TridentCheck living/kite_camera_test 'Kite camera passed' 2300 60
 Write-Output "All Trident checks passed."

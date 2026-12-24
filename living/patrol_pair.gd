@@ -32,7 +32,23 @@ func run():
 	fast()
 	for j in 6: await process_frame
 	assert(s.wing.target==0)
+	assert(p.queue_banner==null and p.note.begins_with("Kite B") and not p.note.contains("queued"))
 	await snap("pair")
+	if not s.paused: key(KEY_SPACE)
+	key(KEY_K)
+	await RenderingServer.frame_post_draw
+	assert(p.kite_cam and p.kite_subject==1 and p.other_kite.visible)
+	var b = p.kite_body.position
+	key(KEY_N)
+	await RenderingServer.frame_post_draw
+	assert(p.kite_subject==0 and p.ocean.cam.position.distance_to(p.kite_body.position)<12.)
+	assert(p.other_kite.position.distance_to(b)<.3)
+	key(KEY_N)
+	await snap("pair-transfer")
+	assert(p.kite_subject==1 and p.kite_body.position.distance_to(b)<.3)
+	key(KEY_V)
+	await RenderingServer.frame_post_draw
+	assert(p.chart and not p.kite_cam)
 	key(KEY_F5)
 	key(KEY_N)
 	assert(not s.active_b)

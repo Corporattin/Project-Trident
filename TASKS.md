@@ -93,6 +93,12 @@
 - [ ] Profile frame times, investigate remaining horizon and shadow artifacts, add ship reflections and improve turn histories for other traffic. See docs/Ocean.md.
 - [ ] Finish atmospheric perspective, night lights and restrained interface glow.
 
+## Verification
+
+- [x] Register 30 scenarios with a second Kite timing profile. Check script discovery and isolate each suite's application data.
+- [x] Verify stale-track camera behavior, dual-scout camera transfers, queue banner updates, silent combat review and muted launch events.
+- [ ] Complete the [manual release checks](docs/Verification.md) for real-time frame pacing, offline installs and listening on different devices.
+
 ## Flight and ship motion
 
 - [x] Stabilize the Kite camera independently of body rotation. Check 5x orbit, 60x framing, pause, drag, zoom, reset and recall.

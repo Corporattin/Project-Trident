@@ -210,6 +210,7 @@ var buttons = []
 var pointer = Vector2(-50,-50)
 var dragging = false
 var note = ""
+var queue_banner = null
 var fade = 0.0
 var slot = ProjectSettings.globalize_path("res://.blue-current.save")
 var menu_seed = 1
@@ -320,6 +321,7 @@ func begin(number):
 	remainder = 0
 	prior_contacts.clear()
 	previous_drones.clear()
+	queue_banner = null
 	kite_subject = -1
 	kite_cam = false
 	chart = true
@@ -332,7 +334,13 @@ func begin(number):
 	page = ""
 	log_offset = 0
 
+func scout_feedback(message):
+	say(message)
+	var u = world.selected_uav()
+	if u.pending!=-1: queue_banner = u
+
 func say(message):
+	queue_banner = null
 	note = message
 	fade = 4.5
 
@@ -368,6 +376,10 @@ func _process(dt):
 			for c in s.contacts: prior_contacts[c.id] = c.pos
 			var calls = s.calls.size()
 			world.step()
+			if queue_banner!=null and queue_banner.pending==-1:
+				var id = "Kite B" if is_same(queue_banner,s.wing) else "Kite A"
+				if fade>0: say(id+"   /   "+world.scout_status(queue_banner))
+				queue_banner = null
 			if s.calls.size()>calls: audio.play("distress")
 			if s.elapsed%6==0: record_stern()
 			remainder -= 2
@@ -703,7 +715,7 @@ func act(action):
 				say("Auto relaunch after battery swap" if u.repeat_area else "Single patrol")
 			else: say("Assign a patrol area first")
 		"scout":
-			say(world.scout_order(i))
+			scout_feedback(world.scout_order(i))
 			audio.play("accept" if world.dispatch_accepted else "reject")
 		"recover": say(world.scout_order(-2))
 		"shuffle": menu_seed = randi_range(10000,99999)
@@ -950,12 +962,13 @@ func _input(e):
 		if placing and e.button_index==1:
 			placing = false
 			var center = paper.inverse(chart_local(p)) if world.geo else (p-SMALL.position)/SCALE
-			say(world.scout_order(Sim.ORBIT,center))
+			scout_feedback(world.scout_order(Sim.ORBIT,center))
 			return
 		if world.geo:
 			var local = chart_local(p)
 			if e.button_index==2 and e.ctrl_pressed:
-				say(world.search_area(paper.inverse(local)) if s.has_helo else world.scout_order(Sim.ORBIT,paper.inverse(local)))
+				if s.has_helo: say(world.search_area(paper.inverse(local)))
+				else: scout_feedback(world.scout_order(Sim.ORBIT,paper.inverse(local)))
 				return
 			if e.button_index in [4,5]:
 				paper.zoom(local,1 if e.button_index==4 else -1)

@@ -12,7 +12,7 @@ Run **Play.cmd** in this folder on Thomas's PC. It opens the Godot 4.8 standard 
 
 ## Check out the game
 
-Accept the private repository invitation, then clone [Project Trident](https://github.com/Corporattin/Project-Trident) with GitHub Desktop. In Godot 4.8 standard, import the cloned project.godot, wait for asset import and press F5. The Windows scripts expect Godot on the desktop or a TRIDENT_GODOT path for verification. To contribute, fetch the latest master, create a branch, test your changes with Verify.ps1 on Windows and open a pull request. Keep saves, captures and generated caches out of commits.
+Clone [Project Trident](https://github.com/Corporattin/Project-Trident) with GitHub Desktop. In Godot 4.8 standard, import the cloned project.godot, wait for asset import and press F5. The Windows scripts expect Godot on the desktop or a TRIDENT_GODOT path for verification. To contribute, fetch the latest master, create a branch, test your changes with Verify.ps1 on Windows and open a pull request. Keep saves, captures and generated caches out of commits.
 
 ## Kite reconnaissance
 
@@ -104,7 +104,7 @@ The [unit catalogue](living/catalogue.json) links historical references. Ship ha
 
 ## Development
 
-See [design](docs/Design.md), [roadmap](ROADMAP.md), [tasks](TASKS.md), [handoff](HANDOFF.md) and [legacy scenarios](docs/Training.md). Run Verify.ps1 with PowerShell and a working graphics device. Set TRIDENT_GODOT to override the default engine path for tests. Automated runs use private test saves and write PNG captures to the parent directory. The project-local trident-dev workflow is under .agents/skills. No downloaded game assets or external services are required.
+See [design](docs/Design.md), [roadmap](ROADMAP.md), [tasks](TASKS.md), [handoff](HANDOFF.md) and [legacy scenarios](docs/Training.md). Run Verify.ps1 with PowerShell and a working graphics device. See the [verification matrix](docs/Verification.md) for coverage, logs and manual checks. Set TRIDENT_GODOT to override the default engine path for tests. Automated runs use private test saves and write PNG captures to the parent directory. The project-local trident-dev workflow is under .agents/skills. No downloaded game assets or external services are required.
 
 
 ## Kite camera

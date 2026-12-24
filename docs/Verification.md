@@ -1,0 +1,32 @@
+# Trident verification
+
+## Run the suite
+
+1. Open PowerShell at the project root. Use the standard Godot 4.8 executable. If it is elsewhere, set `$env:TRIDENT_GODOT` to its full path.
+2. Run `.\Verify.ps1` with an available graphics device. Keep one suite running at a time. Test saves and screenshots use fixed filenames.
+3. Check for the final success line. On failure, read the case name and the matching log in the temporary directory printed at startup. The runner isolates Windows application data, restores APPDATA after each case and checks both exit status and a literal completion marker. A known shader-cache directory warning is tolerated.
+4. Inspect captures in the parent folder. Keep logs, screenshots and test saves out of commits.
+
+## Automated coverage
+
+The suite registers 30 distinct scripts and 31 runs. Godot uses fixed time steps with vertical sync disabled for the tests only. These rates control simulated time and do not measure GPU performance.
+
+| Area | Entries in Verify.ps1 | What to watch |
+|---|---|---|
+| Original exercises | test, nav_test, patrol_test, ui_test, play_test | Ship handling, camera, patrol, menus and completion |
+| Blue Current | sim_test, watch_test, playthrough, failure_test | Seed sweep, successful interdiction and rescue, failure and scenario transitions |
+| Geographic patrol | coast_test, region_test, chart_test, weather_test, depart_test, split_test | Routes, coastal limits, weather, departures and inset map |
+| Fleet and harbor | loadout_test, fleet_play, harbor_test, harbor_play | Refits, defense, escort loss and survival, replay without new launch cues, muted combat |
+| Ocean and ships | lighting_test, wake_test, motion_test, spectrum_test, sea_state_test, wave_parity, approach_test | Lighting, motion, roll, water agreement, sustained following and optics |
+| Aviation | kite_test, patrol_pair, aviation_test, kite_camera_test | Mixed and drone-only flights, capture of audio output, alert deduplication, handover, battery rotation and smooth tracking |
+
+The Kite camera replay runs twice. At 5x, check 240 frames at 30 fps and 480 at 60 fps. The assigned ship center must stay inside the unobstructed area. The test removes the live fix while paused and checks flight-direction fallback. It also checks drag, zoom, reset, 60x framing and recall. Inspect blue-kite-watch-end-30.png and blue-kite-watch-end-60.png. In blue-pair-transfer.png the selected drone should already be airborne with its current assignment.
+
+The runner checks first-line SceneTree and test-base declarations in the root and living folders. Add new entry points there and register each with a completion marker. The timing benchmark living/sea_bench.gd is intentionally manual. Expand discovery when introducing other folders or conventions.
+
+## Manual release checks
+
+- Install from a fresh clone without network access. Check F5, the local launcher, restore of an older save and single- and dual-display behavior.
+- Watch a full airborne orbit in rough weather at normal speed. Retask and switch scouts, lose and reacquire a contact, then recover both. Review clipping and jitter with the HUD off.
+- Compare perceived ship movement with labels hidden. Profile real frame times in the harbor and over open water separately from fixed-step replays.
+- Follow [Audio](Audio.md) for speaker and headphone checks. The mixer test detects output and counts events. It cannot judge timbre, fatigue or audible loop seams. Original ambience and music remain planned.

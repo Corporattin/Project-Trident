@@ -30,6 +30,7 @@ func run():
 	assert(game.live.result!="")
 	assert(game.audio.counts.get("boost",0)+game.audio.counts.get("short",0)>0)
 	print("Launch effects ",game.audio.counts)
+	var cues = game.audio.counts.duplicate()
 	var old = game.live
 	assert(old.history.size()==old.tick+1)
 	assert(old.aux!=[4,3])
@@ -54,6 +55,7 @@ func run():
 	await snap("fleet3d")
 	mouse(883,678)
 	await snap("damage")
+	assert(game.audio.counts==cues)
 	key(KEY_J)
 	assert(game.live==old and game.review==-1)
 	key(KEY_R)

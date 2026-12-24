@@ -6,11 +6,16 @@ func run():
 	p = current_scene
 	p.menu_seed = 62123
 	p.slot = ProjectSettings.globalize_path("res://.verify-slot-aviation")
-	assert(p.audio.streams.size()==10)
+	var required_cues = ["key","toggle","accept","reject","select","distress","wash","rotor","boost","short"]
+	for required in required_cues:
+		assert(p.audio.streams.has(required),required)
+	assert(p.audio.streams.size()==p.audio.CLIPS.size())
 	for cue in p.audio.streams:
 		var clip = p.audio.streams[cue]
 		print(cue," seconds ",clip.get_length())
-		assert(clip.get_length()>0. and clip.loop==(cue=="rotor"))
+		assert(clip.get_length()>0.)
+		if cue in required_cues:
+			assert(clip.loop==(cue=="rotor"))
 	if p.audio.muted: key(KEY_F8)
 	p.audio.water(3.,.8,22.,true,false)
 	assert(p.audio.wash.playing)
@@ -55,6 +60,13 @@ func run():
 	key(KEY_SPACE)
 	await snap("airborne")
 	old = p.ocean.heli.global_position
+	var time = s.elapsed
+	key(KEY_F8)
+	await RenderingServer.frame_post_draw
+	assert(not p.audio.blades.playing and s.sortie==0)
+	key(KEY_F8)
+	await RenderingServer.frame_post_draw
+	assert(s.elapsed==time and p.audio.blades.playing and p.audio.counts.rotor==2)
 	for i in 6: await process_frame
 	assert(old.is_equal_approx(p.ocean.heli.global_position))
 	key(KEY_R)

@@ -36,6 +36,9 @@ func run():
 	key(KEY_G)
 	assert(game.review>0 and game.f.shore_auto)
 	await snap("harbor-review")
+	key(KEY_F8)
+	assert(game.audio.muted)
+	var quiet = game.audio.counts.duplicate()
 	key(KEY_J)
 	key(KEY_R)
 	key(KEY_G)
@@ -45,7 +48,9 @@ func run():
 		if game.live.result: break
 		await process_frame
 	assert(game.live.result=="Relief ship lost")
-	assert(game.live.shore_stock==7)
+	assert(game.live.shore_stock==7 and game.audio.counts==quiet)
+	key(KEY_F8)
+	assert(not game.audio.muted)
 	key(KEY_H)
 	key(KEY_2)
 	mouse(560,280,2)

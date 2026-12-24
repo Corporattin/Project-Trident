@@ -1,5 +1,11 @@
 # Coastal Watch | alpha handoff
 
+## Verification refresh
+
+Fast-forwarded through 189297b, including the published drone camera and original sound backlog. All 31 runs passed on Godot 4.8, covering 30 scripts. The [verification matrix](docs/Verification.md) separates automated results from manual release checks. Confirmed the registration guard rejects an intentionally omitted test in a temporary copy.
+
+Reviewed the orbit and two-scout screenshots. A queued scout previously kept the launch prompt after takeoff. The banner now switches to the actual assignment when the queue clears, unless a newer message supersedes it. The dual-scout replay checks this transition, camera handover and save recovery. Audio coverage includes F8 during paused flight and combat, silent battle replay and required effects by name. No new audio assets in this pass.
+
 ## Kite camera
 
 The live case was a 5x watch on Port Bay. The repeatable input test uses seed 62123 and Port Skye. Select Kite + 1 spare, start, press Q and then K. Advance until the scout circles T01, then set 5x. The earlier camera followed the body yaw from tiny differences between rendered positions. It also faced along the orbit, so the ship could leave the screen.
