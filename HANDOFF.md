@@ -90,3 +90,9 @@ Verification passed all 19 Verify.ps1 checks. The new living/patrol_pair.gd repl
 Ocean now receives directional shadows and uses a near-hull occlusion approximation. Water slopes follow the two swell phases with secondary ripples. The sky uses procedural clouds. Blue Current balances key and ambient energy by weather and time with warm menu lighting. No mesh changes or external assets.
 
 All 20 Verify.ps1 checks passed including a new input replay for camera zoom and orbit. Reviewed daylight, close, horizon, menu, storm and cutter views. In the 960 by 600 blue-cutter capture, the rectangle at (75,155) sized 490 by 265 had 6,334 pixels with all RGB channels at least 0.98, down from 11,291 on 92e3908. This is a brightness proxy. Bright bridge faces, a thin distant horizon seam and simplified contact shading remain. Profile GPU cost separately before increasing detail. Controls in README.
+
+## M6B Gravely and split view
+
+Read docs/Gravely.md for geometry sources and approximations. The geographic chart stays anchored top left. Use minus or Split map, then the diagonal grip. The chart retains its projection and maps input through chart_local. Scale is session-only. An enlarged chart can obscure the ship at some angles. Zoom out or orbit on the exposed sea. Legacy charts are unchanged.
+
+All 21 Verify.ps1 checks passed with APPDATA redirected for the test process to a writable cache after a shader-cache write failure. Reviewed menu, bridge, resized and orbit captures. living/split_test.gd replays selection, waypoint placement, independent zoom, resize, orbit and full chart restore. Thetis is still the prior model.

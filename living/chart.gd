@@ -77,10 +77,13 @@ func inverse(p):
 func text_at(p,t,col=White,font=13):
 	draw_string(ThemeDB.fallback_font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,font,col)
 
+func tag_size():
+	return maxi(13,roundi(12./get_parent().scale.x))
+
 func tag(p,t,col,mark=false):
-	var w = ThemeDB.fallback_font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+12
+	var w = ThemeDB.fallback_font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,tag_size()).x+12
 	for offset in [Vector2(11,-27),Vector2(14,7),Vector2(-w-13,-29),Vector2(-w-12,8),Vector2(-w*.5,-44)]:
-		var r = Rect2(p+offset,Vector2(w,20))
+		var r = Rect2(p+offset,Vector2(w,tag_size()+7))
 		if not Rect2(Vector2(3,3),BOX-Vector2(6,6)).encloses(r): continue
 		if reserved.any(func(used):return used.intersects(r)): continue
 		reserved.append(r)
@@ -229,14 +232,19 @@ func _draw():
 	for caption in captions:
 		var rect = caption[0]
 		draw_rect(rect,Ink)
-		if caption[3]: draw_rect(Rect2(rect.position,Vector2(2,20)),caption[2])
-		text_at(rect.position+Vector2(6,15),caption[1],caption[2])
+		if caption[3]: draw_rect(Rect2(rect.position,Vector2(2,rect.size.y)),caption[2])
+		text_at(rect.position+Vector2(6,tag_size()+2),caption[1],caption[2],tag_size())
 	draw_rect(Rect2(0,0,852,31),Color("050f22ce"))
-	text_at(Vector2(13,21),map.region.name.to_upper(),White,14)
-	text_at(Vector2(250,21),"N UP    /    %.1fx"%magnification,Aqua,13)
+	text_at(Vector2(13,24),map.region.name.to_upper(),White,mini(22,tag_size()+1))
+	text_at(Vector2(250 if tag_size()==13 else 400,23),"N UP    /    %.1fx"%magnification,Aqua,mini(22,tag_size()))
 	var inside = Rect2(Vector2.ZERO,BOX).has_point(mouse)
 	var pos = inverse(mouse) if inside else s.own
 	draw_rect(Rect2(0,534,852,34),Color("050f22e8"))
+	if tag_size()>16:
+		text_at(Vector2(12,558),map.position_text(pos),White,21)
+		text_at(Vector2(390,558),map.DEPTH[map.ras[map.index(pos)]],Aqua,20)
+		text_at(Vector2(660,558),"%.1fx"%magnification,White,20)
+		return
 	text_at(Vector2(12,556),("CURSOR    " if inside else "SHIP    ")+map.position_text(pos),White,14)
 	text_at(Vector2(350,556),map.DEPTH[map.ras[map.index(pos)]],Aqua,14)
 	var scale = spacing*NM*magnification

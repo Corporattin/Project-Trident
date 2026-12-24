@@ -15,6 +15,22 @@ const SCALE = 852.0/72.0
 const Terrain = preload("res://living/terrain.gd")
 var paper = preload("res://living/chart.gd").new()
 var terrain
+var map_scale = 1.0
+var sizing = false
+var grip_offset = Vector2.ZERO
+
+func chart_scale():
+	return map_scale if world.geo else 1.0
+
+func chart_rect():
+	return Rect2(SMALL.position,SMALL.size*chart_scale())
+
+func chart_local(point):
+	return (point-SMALL.position)/chart_scale()
+
+func grip():
+	return Rect2(chart_rect().end-Vector2(24,24),Vector2(24,24))
+
 var sheet = Control.new()
 var regions = Sim.Map.regions()
 var units = Sim.ships()
@@ -226,11 +242,12 @@ func _process(dt):
 	if not started or not s.paused or page in ["home","brief"]:
 		scenery += dt
 	render_ocean(dt)
+	sheet.scale = Vector2.ONE*chart_scale()
 	sheet.visible = chart and page=="" and world.geo!=null
 	if sheet.visible:
 		if paper.paired: paper.fit_pair()
 		paper.clock = scenery
-		paper.mouse = pointer-SMALL.position
+		paper.mouse = chart_local(pointer)
 		paper.queue_redraw()
 	queue_redraw()
 
@@ -287,6 +304,10 @@ func render_ocean(dt):
 		ocean.sky.set_shader_parameter("horizon",.5-tan(t)/.65)
 	var air_delta = relative(s.air)
 	var helo = air_delta*Sim.Map.METERS
+	if chart and chart_scale()<1. and not showcase and not ocean.follow:
+		# Put the ship below the inset while preserving orbit and zoom.
+		var radius_m = ocean.distance*(.6 if ocean.cutter else 1.)
+		ocean.cam.position += (ocean.cam.basis.y*.037-ocean.cam.basis.x*.045)*radius_m
 	ocean.water.position = Vector3.ZERO
 	ocean.cam.fov = 36
 	ocean.sky.set_shader_parameter("sun_pixel",ocean.cam.unproject_position(ocean.cam.global_position+sun_dir*1000)/Vector2(1280,800) if ocean.cam.global_basis.z.dot(sun_dir)<0 else Vector2(-4,-4))
@@ -328,7 +349,7 @@ func selected():
 
 func pick(i):
 	s.selected = i
-	if world.geo and chart and not SMALL.has_point(xy(selected().fix)):
+	if world.geo and chart and not chart_rect().has_point(xy(selected().fix)):
 		paper.focus = selected().fix
 		paper.clamp_view()
 	if not chart:
@@ -402,6 +423,14 @@ func act(action):
 		"port":
 			if world.geo:
 				say(world.port(world.geo.nearest_port(s.own)))
+		"resize_map":
+			if world.geo:
+				chart = true
+				kite_cam = false
+				clean = false
+				optics = false
+				ocean.follow = false
+				map_scale = .5 if map_scale==1. else 1.
 		"reset": paper.reset()
 		"pair":
 			if chart and world.geo:
@@ -542,7 +571,7 @@ func _input(e):
 				if k==KEY_F2: act("watch")
 				if k==KEY_F6: act("harbor")
 			return
-		var keys = {KEY_N:"switch_uav",KEY_T:"patrol",KEY_Y:"rotate",KEY_K:"kite_view",KEY_Q:"scout",KEY_G:"recover",KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
+		var keys = {KEY_MINUS:"resize_map",KEY_N:"switch_uav",KEY_T:"patrol",KEY_Y:"rotate",KEY_K:"kite_view",KEY_Q:"scout",KEY_G:"recover",KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
 			KEY_1:"pick0",KEY_2:"pick1",KEY_3:"pick2",KEY_J:"log",KEY_F1:"help"}
 		if keys.has(k):
@@ -551,9 +580,14 @@ func _input(e):
 			act("rate"+str((s.rate+1)%5))
 	if e is InputEventMouseMotion:
 		pointer = e.position
+		if sizing and chart and page=="":
+			var ratio = (pointer+grip_offset-SMALL.position).dot(SMALL.size)/SMALL.size.length_squared()
+			map_scale = clampf(ratio,.42,1.)
+			if map_scale>.975: map_scale = 1.
+			return
 		if paper.drag and chart and page=="":
-			paper.pan(e.relative)
-		if dragging and page=="" and not chart:
+			paper.pan(e.relative/chart_scale())
+		if dragging and page=="" and (not chart or chart_scale()<1.):
 			if kite_cam:
 				az -= e.relative.x*.008
 				tilt = clampf(tilt+e.relative.y*.005,-.4,1.4)
@@ -565,6 +599,7 @@ func _input(e):
 		var p = e.position
 		pointer = p
 		if not e.pressed:
+			sizing = false
 			dragging = false
 			paper.drag = false
 			return
@@ -575,8 +610,14 @@ func _input(e):
 					return
 		if page!="" or (clean and chart):
 			return
-		if chart and world.geo and p.y<129 and p.y>=98 and SMALL.has_point(p): return
-		if not chart:
+		if chart and world.geo and chart_rect().has_point(p):
+			if grip().has_point(p) and e.button_index==1:
+				sizing = true
+				grip_offset = chart_rect().end-p
+				return
+			if chart_local(p).y<31: return
+		if not chart or (chart_scale()<1. and not chart_rect().has_point(p)):
+			if chart and (p.x>=888 or p.y<85 or p.y>678): return
 			if e.button_index in [4,5]:
 				if kite_cam:
 					zoom_k = clampf(zoom_k*(1.16 if e.button_index==5 else .86),.92,10.)
@@ -584,15 +625,15 @@ func _input(e):
 				ocean.distance = clampf(ocean.distance+(14 if e.button_index==5 else -14),88,620)
 			dragging = e.button_index==1
 			return
-		if not SMALL.has_point(p):
+		if not chart_rect().has_point(p):
 			return
 		if placing and e.button_index==1:
 			placing = false
-			var center = paper.inverse(p-SMALL.position) if world.geo else (p-SMALL.position)/SCALE
+			var center = paper.inverse(chart_local(p)) if world.geo else (p-SMALL.position)/SCALE
 			say(world.scout_order(Sim.ORBIT,center))
 			return
 		if world.geo:
-			var local = p-SMALL.position
+			var local = chart_local(p)
 			if e.button_index==2 and e.ctrl_pressed:
 				say(world.search_area(paper.inverse(local)))
 				return
@@ -601,7 +642,7 @@ func _input(e):
 				return
 			for idx in world.geo.ports.size():
 				var loc = world.geo.ports[idx]
-				if xy(loc.site).distance_to(p)<12 or xy(loc.mooring).distance_to(p)<12:
+				if xy(loc.site).distance_to(p)<12*chart_scale() or xy(loc.mooring).distance_to(p)<12*chart_scale():
 					if e.button_index==2:
 						say(world.port(idx))
 					else:
@@ -609,7 +650,7 @@ func _input(e):
 					return
 			if e.button_index==1 or e.button_index==3: paper.drag = true
 		var closest = -1
-		var dist = 14.0
+		var dist = maxf(8.,14.*chart_scale())
 		for c in s.contacts:
 			if (paper.included(c) if world.geo else c.lock>0):
 				var d = xy(c.fix).distance_to(p)
@@ -621,7 +662,7 @@ func _input(e):
 			if e.button_index==2:
 				act("shadow")
 		elif e.button_index==2:
-			say(world.route(paper.inverse(p-SMALL.position) if world.geo else (p-SMALL.position)/SCALE,e.shift_pressed))
+			say(world.route(paper.inverse(chart_local(p)) if world.geo else (p-SMALL.position)/SCALE,e.shift_pressed))
 
 
 func box(x,y,w,h,col):
@@ -672,7 +713,7 @@ func btn(x,y,w,title,action,mode=0,h=36):
 	buttons.append([r,action,page])
 
 func xy(p):
-	return SMALL.position+(paper.xy(p) if world.geo else p*SCALE)
+	return SMALL.position+(paper.xy(p)*chart_scale() if world.geo else p*SCALE)
 
 func _draw():
 	buttons.clear()
@@ -1003,6 +1044,13 @@ func hud():
 	btn(925,23,140,"Stand down","report")
 	btn(1076,23,180,"Esc   Command","menu")
 	if chart and world.geo:
+		draw_rect(chart_rect(),EDGE,false,1)
+		var handle = grip()
+		draw_rect(handle,AQUA if handle.has_point(pointer) or sizing else Color("17405b"))
+		for length in [6,12,18]:
+			var tip = handle.end-Vector2(3,3)
+			draw_line(tip-Vector2(length,0),tip-Vector2(0,length),INK if sizing or handle.has_point(pointer) else WHITE,1.5,true)
+	if chart and world.geo and map_scale==1.:
 		btn(404,100,133,"Z   Paired" if paper.paired else "Z   Fit pair","pair",3 if paper.paired else 0,27)
 		btn(542,100,146,"D   Priority" if paper.priority else "D   All traffic","priority",3 if paper.priority else 0,27)
 		btn(693,100,107,"Home   Reset","reset",0,27)
@@ -1013,6 +1061,8 @@ func hud():
 	label(1006,129,"%d / 3 closed"%closed(),14,MUTED)
 	if not chart:
 		btn(1113,107,128,"I   Fold" if expanded else "I   Expand","compact",3,27)
+	elif world.geo:
+		btn(1113,107,128,"–   Split map" if map_scale==1. else "–   Full map","resize_map",3,27)
 	else:
 		for n in 3: box(1146+32*n,120,27,5,AQUA if s.contacts[n].done else EDGE)
 	for n in 3:
@@ -1063,7 +1113,7 @@ func hud():
 		btn(710+j*62,719,56,str(Sim.RATES[j])+"×","rate"+str(j),1 if s.rate==j else 0)
 	btn(1032,719,211,"On alert   /   "+s.assist,"assist_mode")
 	label(1035,706,"F5  Save    •    F9  Load",15,MUTED)
-	label(22,784,("Right-click   Course / follow      Shift   Append      1–3   Select lead      Tab   Time scale      Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     I   Fold panel     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
+	label(22,784,("Drag map corner to resize     Right-click   Course / follow     Shift   Append     Tab   Clock     Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     I   Fold panel     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
 
 	if s.scout.kit:
 		var u = world.selected_uav()

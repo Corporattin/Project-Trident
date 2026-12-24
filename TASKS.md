@@ -65,6 +65,8 @@
 ## M6B graphics
 
 - [x] Balance sun and ambient light, enable directional shadows on the ocean, vary cloud and reflection detail. Add repeatable camera views.
-- [ ] Source and rebuild the DDG silhouette, bridge, fittings and materials. Validate dimensions against references.
+- [x] First Gravely geometry pass, Navy dimensions, bridge, fittings and material groups. See docs/Gravely.md.
+- [x] Resizable geographic chart with simultaneous ship orbit and map controls.
+- [ ] Validate aft details against additional photographs, add hull numbers and finish paint and glass. Apply workflow to Thetis.
 - [ ] Improve wake persistence, horizon seam and ship reflections. Profile frame times.
 - [ ] Finish atmospheric perspective, night lights and restrained interface glow.

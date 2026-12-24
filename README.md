@@ -106,3 +106,9 @@ Choose a Kite loadout in Blue Current, select a surface track, then press **Q** 
 ## Lighting review
 
 In Blue Current press V for the ship camera and F4 for a clean view. Drag up to lower the camera toward the horizon, then scroll to inspect the deck and shadow line. F4 restores the interface. The lighting replay in Verify.ps1 captures the menu, ship, close view and horizon in the parent folder as blue-lit-*.png. Review the cutter and stormdeck captures alongside them.
+
+## Split tactical chart
+
+In a geographic Blue Current patrol, click Split map in the Case Desk or press **-**. Drag the striped lower-right corner between 42% and 100%. Drag or scroll inside to pan or zoom the chart. Right-click open water to plot a course. Drag or scroll over the exposed sea to orbit or zoom the ship. Press **-** again for the full chart, or **V** for deck view. Full chart tools remain on Z, D, Home and M while reduced. Map size lasts for the current session.
+
+See [Gravely model references](docs/Gravely.md) for dimensions, source notes and rebuild instructions.
