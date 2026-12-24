@@ -3,7 +3,9 @@ extends Node
 const BEDS = ["rainsteel","turbine","port","flight","cic","shaft","seafoam","kite"]
 var beds = {}
 var radio = AudioStreamPlayer.new()
+const MUSIC = ["sundown","nightwatch","late_light"]
 const CLIPS = {
+	"late_light":"late_light",
 	"rainsteel":"rainsteel", "turbine":"turbine", "spray":"spray",
 	"spinup":"spinup", "spindown":"spindown", "dock":"dock",
 	"airburst":"airburst", "hullhit":"hullhit", "sundown":"sundown", "nightwatch":"nightwatch",
@@ -230,14 +232,14 @@ var impact_wait = 0.
 var score_cue = ""
 
 func setup_sources():
-	for cue in ["spinup","spindown","dock","spray","airburst","hullhit","sundown","nightwatch"]:
+	for cue in ["spinup","spindown","dock","spray","airburst","hullhit"]+MUSIC:
 		var player = AudioStreamPlayer.new()
 		add_child(player)
 		sources[cue] = player
 		player.bus = routes.Aircraft
 		if cue=="spray": player.bus = routes.Environment
 		if cue in ["airburst","hullhit"]: player.bus = routes.Combat
-		if cue in ["sundown","nightwatch"]: player.bus = routes.Music
+		if cue in MUSIC: player.bus = routes.Music
 		if streams.has(cue): player.stream = streams[cue]
 	spatial("short",point_defense)
 	spatial("boost",launcher)
@@ -301,7 +303,7 @@ func score(dt,cue,paused):
 		if cue!="" and streams.has(cue) and not sources[cue].playing:
 			sources[cue].volume_db = -55.
 			sources[cue].play()
-	for name_id in ["sundown","nightwatch"]:
+	for name_id in MUSIC:
 		var track = sources[name_id]
 		if not track.playing: continue
 		var target = -15. if name_id=="sundown" else -19.

@@ -28,6 +28,8 @@ func run():
 		if game.live.result: break
 		await process_frame
 	assert(game.live.result!="")
+	await process_frame
+	assert(game.audio.sources.late_light.playing)
 	assert(game.audio.counts.get("boost",0)+game.audio.counts.get("short",0)>0)
 	print("Launch effects ",game.audio.counts)
 	var cues = game.audio.counts.duplicate()
@@ -53,6 +55,25 @@ func run():
 	key(KEY_V)
 	for i in 4: await process_frame
 	await snap("fleet3d")
+	var combat_frame = -1
+	for frame in old.history:
+		if frame.traces.any(func(sample):return sample.kind=="burst" and frame.tick-sample.t==5 and sample.p.distance_to(frame.pos[game.active])<84):
+			combat_frame = frame.tick
+			break
+	assert(combat_frame>0)
+	var seek_x = 50.+834.*combat_frame/old.tick
+	mouse(seek_x,683)
+	for i in 3: await process_frame
+	assert(game.effects.bursts>0 and game.effects.trails>0)
+	var particles = game.effects.used
+	assert(particles<game.effects.LIMIT)
+	await snap("combat-burst")
+	mouse(50,683)
+	for i in 3: await process_frame
+	assert(game.effects.used==0)
+	mouse(seek_x,683)
+	for i in 3: await process_frame
+	assert(game.effects.used==particles)
 	mouse(883,678)
 	await snap("damage")
 	assert(game.audio.counts==cues)
@@ -71,6 +92,15 @@ func run():
 		await process_frame
 	assert(game.live.result=="Ship lost")
 	assert(game.audio.counts.get("hullhit",0)>0)
+	if not game.cinema: key(KEY_V)
+	for i in 3: await process_frame
+	assert(game.effects.fires>0 and game.audio.score_cue=="")
+	await snap("combat-fire")
+	key(KEY_J)
+	mouse(50,683)
+	for i in 3: await process_frame
+	assert(game.effects.fires==0)
+	key(KEY_J)
 	key(KEY_L)
 	assert(game.fitting and not game.live.result)
 	key(KEY_1)

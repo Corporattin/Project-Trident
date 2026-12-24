@@ -50,6 +50,11 @@ func run():
 		await process_frame
 	assert(game.live.result=="Relief ship lost")
 	assert(game.live.shore_stock==7 and game.audio.counts==quiet)
+	key(KEY_M)
+	for i in 3: await process_frame
+	assert(game.effects.fires>0 and game.audio.score_cue=="")
+	await snap("mercy-fire")
+	key(KEY_V)
 	key(KEY_F8)
 	assert(not game.audio.muted)
 	key(KEY_H)

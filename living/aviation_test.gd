@@ -29,6 +29,9 @@ func run():
 	mouse(161,648)
 	await RenderingServer.frame_post_draw
 	assert(p.mix_open)
+	mouse(1080,690)
+	for i in 3: await process_frame
+	assert(p.audio.sources.late_light.playing and p.audio.sources.late_light.bus==p.audio.routes.Music)
 	mouse(894,319)
 	await snap("audio-mix")
 	var bus = AudioServer.get_bus_index(p.audio.routes.Machinery)

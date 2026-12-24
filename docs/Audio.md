@@ -10,7 +10,7 @@ Open **F7 Audio mix** on the home screen. During Blue Current press Escape to re
 
 ## Included effects and attribution
 
-[Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. Eight continuous effects follow the listener. The Music channel carries two independent instrumental cues.
+[Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. Eight continuous effects follow the listener. The Music channel carries three independent instrumental cues.
 
 | Source | Game files and duration | Use and edits |
 |---|---|---|
@@ -21,14 +21,25 @@ Open **F7 Audio mix** on the home screen. During Blue Current press Escape to re
 
 The two synthetic launch effects are placeholders for naval equipment. The short cue plays for the point-defense ship. The area-defense ship uses the longer cue. The coastal battery has its own original ignition transient. Live firing events trigger playback. Replays suppress launch events and retain quiet background ambience. A 240 ms real-time window groups salvos. Rotor volume depends on camera distance, chart view, pause and emergency priority. Pitch follows lift independently of tactical time. No real aircraft or weapon identification is implied.
 
+## Soundtrack
+
+- [Sundown](../living/sfx/sundown.ogg) — main title
+- [Night Watch](../living/sfx/nightwatch.ogg) — Blue Current patrol
+- [Late Light](../living/sfx/late_light.ogg) — victory and F7 preview
+
+Late Light is an original OpenAI Sound instrumental made on 2026-12-24 with a text prompt and no reference recording. The direction keeps Sundown as the anchor and adds late-seventies pop harmonies, clean guitar layers and a more prominent bass melody.
+
+> Original stereo instrumental, 100 seconds. Late 1970s sunlit coastal studio pop with a soft neon nocturnal undertone. At a relaxed 104 BPM, crisp real drums, light shaker, fluid melodic electric bass, warm electric piano and bright layered clean guitars. An affectionate memorable lead guitar phrase answered by a woodwind-like synth, lush overlapping instrumental harmonies widening through the chorus like waves, bittersweet bridge then a bright final reprise. Lively human groove, analog tape warmth, uncluttered polished mix, clean natural ending. No vocals, speech, sound effects or environmental sounds.
+
 ## Spatial mix and original score | 2026-12-24
 
-Select **F7 → Music** at home. Use minus to reach zero to silence both tracks while keeping gameplay sounds. F8 silences everything. Blue Current plays **Sundown** during the title and briefing, then fades into **Night Watch** at patrol start. Both play once per visit at real speed. Returning to the menu or unmuting can start the current cue again. Pausing or receiving a distress alert reduces music by 12 dB. The fleet exercises have no score.
+Select **F7 → Music** at home. Use minus to reach zero to silence all tracks while keeping gameplay sounds. F8 silences everything. Blue Current plays **Sundown** during the title and briefing, then fades into **Night Watch** at patrol start. Both play once per visit at real speed. Returning to the menu or unmuting can start the current cue again. Pausing or receiving a distress alert reduces music by 12 dB. Southern Watch and Harbor Shield play Late Light after victory. Defeat and review do not trigger it. Select any track by name in the F7 panel to audition it or click the same name to restart. Closing the panel restores the title selection.
 
 The active camera supplies left/right direction for helicopters, the nearest visible Kite, deck handling, spray and cinematic fleet events. The chart centers aircraft and deck sources. Fleet tactical audio uses the map relative to the followed ship. Launch and impact positions are sampled at the event. Distance reduces gain. Stereo panning does not simulate occlusion, acoustic travel time or surround. Island Passage has startup and shutdown cues without the full tracking model.
 
 | Runtime Ogg | Source edit | Trigger |
 |---|---|---|
+| late_light | 100 s, seven-second fade, stereo Vorbis | Successful fleet debrief, warm layered coastal pop |
 | sundown | First 61 s, unused quiet tail removed | Title and briefing, warm electric piano, melodic bass and guitar |
 | nightwatch | 72 s with a four-second fade | Quieter patrol opening, leaves room for the radio |
 | rainsteel, turbine | First 17 s each, 1.2 s overlap, 15.8 s loops | Squall exposure and propulsion load respectively |

@@ -24,8 +24,7 @@ var sea = preload("res://ocean.gd").new()
 var cinema = false
 var ships = []
 var markers = []
-var smoke = []
-var flashes = []
+var effects = preload("res://combat_fx.gd").new()
 var kit_parts = []
 
 var audio = preload("res://living/console_audio.gd").new()
@@ -35,6 +34,7 @@ func _ready():
 	sea.z_index = -2
 	add_child(sea)
 	sea.model.hide()
+	sea.sea.set_shader_parameter("fleet_view",true)
 	if coastal:
 		live = Fleet.new(1982,true)
 		build_harbor()
@@ -93,9 +93,7 @@ func _ready():
 		sea.part(gear[1],Vector3(0,2,0),Vector3(3.5,5,3.5),"d3e3ec")
 		sea.part(gear[1],Vector3(-3,3,0),Vector3(5,.63,.65),"2a3a4b")
 		kit_parts.append(gear)
-		var cloud = []
-		for q in 9: cloud.append(ball("364053",false))
-		smoke.append(cloud)
+	sea.view.add_child(effects)
 	for i in 18:
 		var m = Node3D.new()
 		sea.view.add_child(m)
@@ -104,12 +102,10 @@ func _ready():
 		var main = sea.part(m,Vector3.ZERO,Vector3(7,1.4,1.4),color)
 		main.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sea.part(m,Vector3(-2,0,0),Vector3(1,1,4),color)
-		for j in 4:
-			var trail = sea.part(m,Vector3(-6-j*6,0,0),Vector3(6.2,.95,.95),color)
-			trail.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			trail.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			trail.material_override.albedo_color = Color(Color(color),.84-j*.19)
-	for i in 12: flashes.append(ball("ffcd62",true))
+		var motor = ball("ffbd57",true)
+		motor.reparent(m)
+		motor.position = Vector3(-4,0,0)
+		motor.scale = Vector3(5,1.8,1.8)
 
 func ball(color,unlit):
 	var sphere = MeshInstance3D.new()
@@ -172,22 +168,21 @@ func sync_scene():
 		ships[i].position = offset(f.pos[i])
 		ships[i].rotation.y = -f.heading[i]
 		ships[i].rotation.x = (3-f.hp[i])*.055+sin(f.tick*.035)*.025
-		for j in 9:
-			var puff = smoke[i][j]
-			puff.visible = f.hp[i]<3
-			var age = fposmod(f.tick*.015+j/9.0,1)
-			puff.position = ships[i].position+Vector3(-18-age*46,12+age*72,5*sin(j+age*6))
-			puff.scale = Vector3.ONE*(8+age*22)
-			puff.material_override.albedo_color = Color(.1,.12,.19,(1-age)*(3-f.hp[i])*.36)
-	for ball_id in flashes.size():
-		var flash = flashes[ball_id]
-		flash.visible = ball_id<f.pulses.size()
-		if not flash.visible: continue
-		var fx = f.pulses[ball_id]
-		var age = (f.tick-fx.t)/12.0
-		flash.position = offset(fx.b)+Vector3.UP*22
-		flash.scale = Vector3.ONE*(9+age*29)
-		flash.material_override.albedo_color = Color(Color(fx.color),.91*(1-age))
+	# Followed ships rotate in world space, unlike the fixed patrol hull.
+	var frames = PackedVector4Array()
+	var sizes = PackedVector2Array()
+	frames.resize(6)
+	sizes.resize(6)
+	for i in f.pos.size():
+		var center = offset(f.pos[i])
+		var axis = Vector2.from_angle(f.heading[i]) if i<2 else Vector2.UP
+		frames[i] = Vector4(center.x,center.z,axis.x,axis.y)
+		var moving = f.pos[i]!=f.dest[i] if i<2 else f.pos[i]!=Fleet.PIER
+		sizes[i] = Vector2([122.,111.,130.][i],(14. if i<2 else 8.) if moving else 0.)
+	sea.sea.set_shader_parameter("vessels",frames)
+	sea.sea.set_shader_parameter("dimensions",sizes)
+	sea.sea.set_shader_parameter("nearby",f.pos.size())
+	effects.render(f,f.pos[2 if follow_mercy else active],ships+[mercy])
 	for m in markers:
 		m.hide()
 	for i in f.tracks.size():
@@ -262,6 +257,8 @@ func _process(dt):
 			break
 	var moving = live.pos[active]!=live.dest[active] and live.hp[active]>0
 	audio.soundscape(dt,18. if moving else 0.,.85 if coastal else 0.,0.,not cinema,false,false,speed==0 or fitting or review>=0)
+	var victory = review<0 and live.result in ["Watch complete","Harbor secure"]
+	audio.score(dt,"late_light" if victory else "",false)
 	if cinema: sync_scene()
 	queue_redraw()
 

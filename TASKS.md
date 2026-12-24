@@ -122,3 +122,8 @@
 - [x] Pan aircraft and fleet events, attenuate by distance and separate live damage and interception events from replay.
 - [x] Add helicopter transitions, Kite recovery, rain on steel, spray, turbine and the Sundown / Night Watch instrumental pair.
 - [ ] Separate both simultaneous drone motors, compare ship classes and extend the score beyond opening cues.
+
+## Fleet presentation
+- [x] Show ignition, independent missile exhaust, airbursts, impact spray and lasting hull fires in 3D and review.
+- [x] Align fleet reflections with heading. Add Late Light for victory and three selectable tracks to F7.
+- [ ] Tie individual fire locations to damaged compartments if a damage-control model is added.

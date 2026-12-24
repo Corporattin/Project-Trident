@@ -634,7 +634,8 @@ func render_ocean(dt):
 	audio.perspective(dt,ocean.cam,ocean.heli,[kite_body,other_kite],
 		ocean.model.to_global(deck_point),ocean.model.to_global(bow_point),chart and chart_scale()>=1.)
 	audio.soundscape(dt,speed,protection,ocean.rain,chart and chart_scale()>=1.,kite_cam or ocean.follow,kite_cam,s.paused and not showcase,showcase)
-	audio.score(dt,"sundown" if showcase else "" if s.result else "nightwatch",s.paused and not showcase)
+	var title = preview_track if mix_open and page=="home" else "sundown"
+	audio.score(dt,title if showcase else "" if s.result else "nightwatch",s.paused and not showcase)
 	audio.water(dt,ocean.bow_impact,speed,exterior,s.paused and not showcase)
 	var range_m = ocean.cam.global_position.distance_to(ocean.heli.global_position)
 	audio.helicopter(dt,ocean.lift if embarked and not showcase else 0.,range_m,chart,s.paused)
@@ -670,10 +671,17 @@ func frame_target():
 	ocean.follow = false
 
 var mix_open = false
+var preview_track = "sundown"
 
 func act(action):
+	if action.begins_with("listen/"):
+		preview_track = action.get_slice("/",1)
+		audio.sources[preview_track].stop()
+		audio.score_cue = ""
+		return
 	if action=="mixer":
 		mix_open = not mix_open
+		preview_track = "sundown"
 		audio.play("selector")
 		return
 	if action=="defaults":
@@ -1121,7 +1129,7 @@ func _draw():
 		label(513,71,note,16,GOLD,505)
 
 func mix_panel():
-	panel(594,130,620,540)
+	panel(594,130,620,603)
 	box(594,130,620,3,AQUA)
 	label(626,176,"AUDIO MIX",24,WHITE)
 	label(858,174,"MUTED   /   F8" if audio.muted else "LIVE",15,PINK if audio.muted else AQUA)
@@ -1139,6 +1147,9 @@ func mix_panel():
 			buttons.append([rect,"level/"+group+"/"+str((j+1)*10),page])
 		btn(1076,y,34,"+","level/"+group+"/+10",0,32)
 		label(1129,y+22,str(value)+"%",15,tone)
+	for i in audio.MUSIC.size():
+		var track = audio.MUSIC[i]
+		btn(626+i*189,674,178,["Sundown","Night Watch","Late Light"][i],"listen/"+track,1 if track==preview_track else 0)
 	label(626,634,"Saved automatically across exercises",15,MUTED)
 	btn(1034,610,148,"Reset levels","defaults")
 
@@ -1176,6 +1187,7 @@ func home():
 	else:
 		label(65,688,"BLUE CURRENT    /    14:00 – 20:00",15,PINK)
 		label(65,721,"Investigate three leads and answer two SOS calls.",14,MUTED)
+	if mix_open: return
 	panel(909,698,371,76)
 	label(935,731,world.geo.region.name.to_upper() if world.geo else "TRAINING SECTOR",19)
 	label(935,758,world.unit.name+"    /    "+(world.unit.aircraft if s.has_helo else "KITE"),14,AQUA)

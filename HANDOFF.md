@@ -1,5 +1,11 @@
 # Coastal Watch | alpha handoff
 
+## Fleet combat presentation
+
+Choose F2 or F6, then V for the 3D view. Space starts or pauses, Tab changes speed and 1 / 2 follow the escorts. M follows Mercy in Harbor Shield. J opens review after an engagement. Click the time bar or move one second with the arrow keys. F7 at home previews all three instrumentals.
+
+Smoke and exhaust samples are retained for 32 simulation ticks. The renderer reconstructs effects using the selected frame, including hull fires on all three ships. The fleet water shader uses actual heading for contact darkening and reflection. No changes to encounter outcomes. Fires indicate aggregate hull damage at authored locations. There is no compartment simulation or repair action yet.
+
 ## Spatial audio and music
 
 F7 includes Music. Enter Blue Current to hear the title fade into the patrol cue, then launch and recover aircraft. Strong bow strikes add spray and squalls add rain. Southern Watch and Harbor Shield now distinguish launches, successful intercepts and hull hits. The nearest Kite supplies one motor layer. Fleet sounds use stereo placement at event time. See [Audio](docs/Audio.md) for exact behavior.

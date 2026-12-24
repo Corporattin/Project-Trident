@@ -36,3 +36,7 @@ The runner checks first-line SceneTree and test-base declarations in the root an
 The aviation replay checks eight loops, Music level and routing, opposing pan directions, distance attenuation, launch and recovery, muted playback, safe Kite return and title-to-patrol transition. Fleet and harbor replays require hit and interception cues and check event counts during review and mute.
 
 A separate Godot master capture on 2026-12-24 ran for 15 seconds from home through briefing, patrol and helicopter follow. At 48 kHz stereo it returned 720,384 frames, zero dropped and 0.2364 absolute peak. This samples a single route. Compare rotor prominence on speakers and headphones and audition heavy simultaneous combat separately.
+
+## Fleet combat presentation
+
+The fleet input replay seeks to a recorded interception, checks for an active burst and trails, returns to tick zero, then seeks back and compares instance counts without retriggering combat audio. The adverse run disables both escorts and checks persistent fire, silence of the victory cue and the pre-hit rewind. Harbor Shield follows Mercy after a loss. Inspect combat-burst, combat-fire and mercy-fire captures for placement and water contact. The audio mixer test selects Late Light and verifies Music routing. Instance counts cannot establish visual quality.

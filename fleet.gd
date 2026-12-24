@@ -15,6 +15,14 @@ var aux_kills = [0,0]
 var lockout = [0,0]
 var base_ammo = [9,8]
 var pulses = []
+# Immutable visual samples survive missile removal and replay seeks.
+var traces = []
+func trace(kind,point,height):
+	traces.append({"kind":kind,"p":point,"y":height,"t":tick})
+
+func ignition(site):
+	trace("launch",BATTERY if site==2 else pos[site],14 if site==2 else 9)
+	missile_launched.emit(site)
 var formation = false
 var heading = [-PI/2,-PI/2]
 var history = []
@@ -83,7 +91,7 @@ func pulse(a,b,col):
 func record():
 	# A small read-only view of this tick. Objects in the live simulation keep moving.
 	var frame = {"tick":tick, "wave":wave, "result":result, "formation":formation,
-		"tracks":[], "shots":[], "pulses":pulses.duplicate(), "logbook":logbook.slice(0,6)}
+		"traces":traces.duplicate(), "tracks":[], "shots":[], "pulses":pulses.duplicate(), "logbook":logbook.slice(0,6)}
 	for key in ["shore_auto","shore_stock","shore_stops","shore_wait"]:
 		frame[key] = get(key)
 	for k in ["pos","dest","heading","ammo","enabled","kills","hp","modules","aux","aux_kills","reload","lockout"]:
@@ -112,6 +120,7 @@ func close_defence():
 		pulse(pos[i],pick.p,"ffdf91" if local else "bdacff")
 		logbook.push_front(SHIPS[i]+"  /  "+FITS[modules[i]]+(" stopped" if success else " failed"))
 		if success:
+			trace("burst",pick.p,32)
 			impact.emit(false,pick.p)
 			tracks.erase(pick)
 			kills[i] += 1
@@ -153,11 +162,12 @@ func battery_step():
 		pick.busy = true
 		shots.append({"p":BATTERY,"track":pick,"ship":2,"aim":pick.p})
 		shore_stock -= 1
-		missile_launched.emit(2)
+		ignition(2)
 		shore_wait = 33
 
 func advance():
 	tick += 1
+	traces = traces.filter(func(sample):return tick-sample.t<32)
 	if harbor: pos[2] = pos[2].move_toward(PIER,.44)
 	pulses = pulses.filter(func(fx):return tick-fx.t<12)
 	for j in 2:
@@ -165,8 +175,10 @@ func advance():
 		pos[j] = pos[j].move_toward(dest[j],.9)
 		reload[j] = maxi(0,reload[j]-1)
 	for t in tracks.duplicate():
+		if tick%2==0: trace("inbound",t.p,32)
 		t.p = t.p.move_toward(pos[t.target],1.6)
 		if t.p.distance_to(pos[t.target]) < 10:
+			trace("hit",t.p,9)
 			impact.emit(true,t.p)
 			hp[t.target] -= 1
 			pulse(t.p,pos[t.target],"ff725a")
@@ -177,6 +189,7 @@ func advance():
 				return
 	for s in shots.duplicate():
 		var t = s.track
+		trace("exhaust",s.p,22)
 		s.aim = t.p
 		s.p = s.p.move_toward(t.p,9)
 		if not tracks.has(t):
@@ -188,6 +201,7 @@ func advance():
 			if rng.randf() < [0.71,0.84,0.79][s.ship]:
 				if s.ship==2: shore_stops += 1
 				else: kills[s.ship] += 1
+				trace("burst",s.p,28)
 				impact.emit(false,s.p)
 				pulse(s.p,s.p,"4affdf")
 				tracks.erase(t)
@@ -210,7 +224,7 @@ func advance():
 			pick.busy = true
 			shots.append({"p":pos[j],"track":pick,"ship":j,"aim":pick.p})
 			ammo[j] -= 1
-			missile_launched.emit(j)
+			ignition(j)
 			reload[j] = [36,16][j]+(10 if modules[j]==1 else 0)
 	if tracks.is_empty():
 		if wave == 3:

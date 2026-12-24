@@ -1,6 +1,6 @@
 # Project Trident | Coastal Watch alpha
 
-**Flight deck and audio.** Selecting a Kite package gives you drones only. Choose **Add helo** to carry both. A drone-only patrol must bring the ship to distress calls. Use **F7** on the home screen to adjust eight saved audio levels, including Music for the original Sundown and Night Watch themes. Press **F8** to mute or restore effects. The preference carries over to Southern Watch and Harbor Shield, where the defensive missiles now have launch cues. See [audio sources](docs/Audio.md).
+**Flight deck and audio.** Selecting a Kite package gives you drones only. Choose **Add helo** to carry both. A drone-only patrol must bring the ship to distress calls. Use **F7** on the home screen to adjust eight saved audio levels, including Music for the original Sundown, Night Watch and Late Light themes. Press **F8** to mute or restore effects. The preference carries over to Southern Watch and Harbor Shield, where the defensive missiles now have launch cues. See [audio sources](docs/Audio.md).
 
 **Ocean update.** Play Blue Current at 1× and press V to watch bow spray build with speed. Press X to see the wash disperse. The [ocean notes](docs/Ocean.md) link to the two engineering plans and performance measurements. All wave data is included.
 
@@ -133,3 +133,7 @@ See [Gravely model references](docs/Gravely.md) for dimensions, source notes and
 ## Ship finishes and wake
 
 See [Gravely](docs/Gravely.md) and [Thetis](docs/Thetis.md) for photographs and export notes. In Blue Current, set a course and give the ship time to accelerate. Change heading, press V and drag toward the stern to see the old course in the foam. F4 toggles the HUD. Press X to stop. Existing wash fades over roughly 94 simulated seconds. Pausing freezes the wake. Starting or restoring a patrol clears its visual history.
+
+## Fleet visuals and soundtrack
+
+Choose F2 or F6 and press V for 3D. Space starts the exercise. Press J after the result to review missile trails, interceptions and damage. At home, press F7 to play any of the [three original tracks](docs/Audio.md#soundtrack).

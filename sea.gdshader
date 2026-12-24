@@ -60,6 +60,7 @@ uniform float wind_mix;
 varying vec3 wind_wave;
 uniform float wave_gain=1.;
 uniform float chop_gain=1.;
+uniform bool fleet_view=false;
 uniform float size_ratio=1.;
 uniform float sunlight=1.;
 uniform vec4 history[16];
@@ -174,8 +175,8 @@ void fragment(){
  // Approximate ambient occlusion by the near hull even at zero speed.
  float beam=mix(9.8,0.,pow(smoothstep(30.,78.,hull.x),1.35));
  float edge=length(max(vec2(abs(hull.y)-beam,abs(hull.x)-77.),vec2(0.)));
- float contact=exp(-.29*edge);
- if(edge<132.){
+ float contact=fleet_view?0.:exp(-.29*edge);
+ if(!fleet_view && edge<132.){
   float mirror=reflected_hull(hull,refl.xz,refl.y,154.,9.8);
   col=mix(col,vec3(.095,.155,.21),mirror*(.38+.36*fresnel));
  }
