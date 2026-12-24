@@ -35,6 +35,45 @@ var sheet = Control.new()
 var regions = Sim.Map.regions()
 var units = Sim.ships()
 var zone = 0
+const PREVIEW = Rect2(808,94,412,274)
+var plan_map
+var departure = Sim.HOME
+var destination = Sim.HOME
+var planned_legs = []
+var plan_error = ""
+
+func plan_sector(id,start=Sim.HOME,goal=Sim.HOME):
+	zone = id
+	plan_map = Sim.Map.new(id) if id>=0 else null
+	departure = start
+	destination = goal
+	planned_legs = plan_map.path(start,goal) if plan_map and start!=goal else []
+	plan_error = ""
+
+func plot_departure(start,goal):
+	if not plan_map.water(start) or not plan_map.water(goal):
+		plan_error = "Land or coastal margin. Choose open water."
+		return
+	var legs = plan_map.path(start,goal)
+	if legs.is_empty():
+		plan_error = "No passage found. Choose another point."
+		return
+	departure = start
+	destination = goal
+	planned_legs = legs if start!=goal else []
+	plan_error = ""
+
+func preview_xy(point):
+	return PREVIEW.position+point/Sim.SIZE*PREVIEW.size
+
+func plan_click(point,arrival):
+	var target = (point-PREVIEW.position)/PREVIEW.size*Sim.SIZE
+	for port in plan_map.ports:
+		if point.distance_to(preview_xy(port.site))<12 or point.distance_to(preview_xy(port.mooring))<10:
+			target = port.mooring
+			break
+	plot_departure(departure,target) if arrival else plot_departure(target,destination)
+
 var kit = 0
 var kite_cam = false
 var placing = false
@@ -129,6 +168,7 @@ var s:
 	get: return world.s
 
 func _ready():
+	plan_sector(zone)
 	world = Sim.new(randi_range(10000,99999),zone,hull)
 	menu_seed = s.number
 	ocean.z_index = -2
@@ -168,7 +208,7 @@ func build_models():
 		Traffic.build(ocean,ship,c.kind)
 
 func begin(number):
-	world = Sim.new(number,zone,hull)
+	world = Sim.new(number,zone,hull,departure,destination)
 	world.fit_scout(kit)
 	ocean.equip(hull==1)
 	ocean.lift = 0.0
@@ -213,7 +253,7 @@ func load_game():
 	if not restored.load_slot(slot):
 		say("No readable save in this slot")
 		return
-	zone = restored.s.zone
+	plan_sector(restored.s.zone,restored.s.departure,restored.s.destination)
 	hull = restored.s.hull
 	begin(restored.s.number)
 	world = restored
@@ -400,6 +440,7 @@ func act(action):
 	match action:
 		"start": page = "brief"
 		"go": begin(menu_seed)
+		"offshore": plan_sector(zone)
 		"kite_view":
 			if world.selected_uav().target==-1:
 				say("Launch Kite with Q first")
@@ -433,7 +474,7 @@ func act(action):
 		"shuffle": menu_seed = randi_range(10000,99999)
 		"continue": page = ""
 		"restart":
-			zone = maxi(s.zone,0)
+			plan_sector(maxi(s.zone,0))
 			hull = s.hull
 			kit = s.scout.kit
 			menu_seed = randi_range(10000,99999)
@@ -441,7 +482,7 @@ func act(action):
 		"retry":
 			hull = s.hull
 			kit = s.scout.kit
-			zone = s.zone
+			plan_sector(s.zone,s.departure,s.destination)
 			begin(s.number)
 		"map":
 			map_page = page
@@ -521,6 +562,8 @@ func act(action):
 		"release": say(world.resolve(i,false))
 		"assist": say(world.assist(i))
 		_:
+			if action.begins_with("sail"):
+				plot_departure(plan_map.ports[int(action.substr(4))].mooring,destination)
 			if action.begins_with("kit"):
 				kit = int(action.substr(3))
 			if action.begins_with("ship"):
@@ -528,7 +571,7 @@ func act(action):
 				if hull==1: kit = mini(kit,1)
 				ocean.equip(hull==1)
 			if action.begins_with("zone"):
-				zone = int(action.substr(4))
+				plan_sector(int(action.substr(4)))
 			if action.begins_with("pick"):
 				pick(int(action.substr(4)))
 				if not chart: compact = false
@@ -629,6 +672,9 @@ func _input(e):
 			sizing = false
 			dragging = false
 			paper.drag = false
+			return
+		if page=="brief" and plan_map and PREVIEW.has_point(p) and e.button_index in [1,2]:
+			plan_click(p,e.button_index==2)
 			return
 		if e.button_index==1:
 			for b in buttons:
@@ -865,22 +911,41 @@ func brief():
 		var r = regions[zone]
 		panel(786,40,457,370)
 		label(808,77,r.name.to_upper(),17,AQUA)
-		draw_texture_rect(atlas[r.key],Rect2(808,94,412,274),false)
-		var center = Vector2(1014,231)
-		draw_arc(center,17,0,TAU,32,AQUA,1.8,true)
-		draw_colored_polygon(PackedVector2Array([center+Vector2(-6,7),center-Vector2(0,10),center+Vector2(6,7)]),AQUA)
-		for loc in r.ports:
-			var x = 1014+(loc[1]-r.origin[0])*cos(deg_to_rad(r.origin[1]))*343
-			var y = 231-(loc[2]-r.origin[1])*343
-			draw_circle(Vector2(x,y),4,GOLD)
-			label(x+8,y-4,loc[0],13,WHITE)
-		label(808,395,"N ↑     "+r.water,13,MUTED)
+		if PREVIEW.has_point(pointer):
+			var cell = plan_map.index((pointer-PREVIEW.position)/PREVIEW.size*Sim.SIZE)
+			label(1084,77,Sim.Map.DEPTH[plan_map.ras[cell]],14,GOLD)
+		draw_texture_rect(atlas[r.key],PREVIEW,false)
+		var prev = departure
+		var distance_nm = 0.
+		for leg in planned_legs:
+			draw_dashed_line(preview_xy(prev),preview_xy(leg),AQUA,2.,5.)
+			distance_nm+=prev.distance_to(leg)
+			prev = leg
+		for port in plan_map.ports:
+			var dot = preview_xy(port.site)
+			draw_circle(dot,4,GOLD)
+			var off = -94 if dot.x>1120 else 10
+			label(dot.x+off,clampf(dot.y-6,112,358),port.name,13,WHITE)
+		var center = preview_xy(departure)
+		draw_circle(center,8,INK)
+		draw_arc(center,9,0,TAU,32,AQUA,1.8,true)
+		draw_colored_polygon(PackedVector2Array([center+Vector2(-4,4),center-Vector2(0,6),center+Vector2(4,4)]),AQUA)
+		if planned_legs:
+			draw_arc(preview_xy(destination),7,0,TAU,24,PINK,2,true)
+		label(808,395,"Click start   /   Right-click end",14,WHITE)
+		panel(786,612,457,146)
+		label(804,638,"DEPARTURE",14,AQUA)
+		label(940,638,plan_map.position_text(departure),14,WHITE)
+		var options = plan_map.ports.size()+1
+		var w = 424./options
+		btn(804,649,w-5,"On station","offshore",1 if departure==Sim.HOME else 0,35)
+		for idx in plan_map.ports.size():
+			var port = plan_map.ports[idx]
+			btn(804+(idx+1)*w,649,w-5,port.name,"sail"+str(idx),1 if departure==port.mooring else 0,35)
+		var summary = "%.1f nm   /   ~%d min at %d kn"%[distance_nm,ceili(60*distance_nm/vessel.cruise),vessel.cruise] if planned_legs else "Hold position   /   No route plotted"
+		label(804,710,plan_error if plan_error else summary,15,PINK if plan_error else GOLD)
+		label(804,738,"Simulated traffic   /   2023 port activity   /   No live AIS",14,MUTED)
 		btn(1038,375,181,"M   Theater map","map",3,28)
-	# Ship and sky remain live behind the translucent order.
-	box(786,691,457,67,Color("08132cd9"))
-	label(808,720,vessel.service.to_upper()+"    /    "+vessel.hull,15,AQUA)
-	label(808,744,"Exercise configuration   •   "+vessel.date,15,MUTED)
-
 func theater():
 	panel(20,20,1240,760)
 	label(45,63,"CARIBBEAN THEATER",25,WHITE)

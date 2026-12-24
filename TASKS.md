@@ -1,4 +1,14 @@
 # Living Caribbean acceptance tracker
+
+## Navigation and civilian traffic
+
+- [x] Preview, select and sail from an offshore approach or custom point. Reject land and restore a voyage underway.
+- [x] Weight background merchant routes with Jamaica's 2023 port visits.
+- [ ] Measure historical AIS coverage and fit and validate traffic profiles per [Navigation](docs/Navigation.md).
+- [ ] Prototype opt-in live AIS with delayed, stale, paused and disconnected states.
+- [ ] Replay simulated route warnings through revision and cancellation. Review regional bulletin sources before real integration.
+- [ ] Test adjoining depth tiles and continuous port-to-port voyages.
+
 - [x] Local project skill, task ledger, architecture and design notes
 - [x] Seeded traffic, changing visibility, identities and last fixes and radio history
 - [x] Bounded navigation, accelerated clock, follow, safety and alerts

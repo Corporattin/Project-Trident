@@ -1,5 +1,11 @@
 # Coastal Watch | alpha handoff
 
+## Port departures
+
+See [Navigation](docs/Navigation.md) for controls, historical inputs, live AIS and advisory plans. The planner uses the same raster and pathfinder as the watch. The six-hour mission includes transit. Saves without departure keys default to the central station. Port-linked traffic remains synthetic. No external services are required.
+
+All 23 Verify.ps1 checks passed. The input replay rejected land, selected Ocho Rios, tested custom endpoints and sailed from Kingston through save and restore. Inspected the briefing, split view and outbound chart. Changed the split replay waypoint because a new merchant occupied its previous click. An additional seed 62123 sweep arrived from all four ports on both hulls without collisions. Continuous voyages, real berths and real feeds remain open.
+
 Open Play.cmd or import project.godot in the standard Godot 4.8 executable. Git baseline 694071d contains the training scenarios. See git log for the successive workflow, simulation, integration and final validation commits. The private GitHub origin tracks master.
 
 ## State and modules

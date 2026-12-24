@@ -1,5 +1,7 @@
 # Project Trident | Coastal Watch alpha
 
+**Sail from port in Blue Current.** In the briefing choose a sector and select a port below the chart, or left-click open water to set your start. Right-click the preview to set your destination. Hover for depth bands. Press Enter to follow the plotted course. **On station** resets the plan. The six-hour clock includes transit. [Navigation and traffic](docs/Navigation.md) explains the offshore starts and simulated traffic. Live AIS and real alerts are planned.
+
 Run **Play.cmd** in this folder on Thomas's PC. It opens the Godot 4.8 standard editor executable in game mode. Alternatively import project.godot and press F5 inside the editor. The title screen is animated. Enter opens the briefing, and Enter again takes command. In the briefing, choose USS Gravely with a Seahawk or USCGC Thetis with a Dolphin. Pick Kingston approaches, North coast or Port Antonio. Change the seed for another traffic pattern. Press M to open the Caribbean index. The main menu also offers Island Passage, Southern Watch and Harbor Shield. Use F3 from an exercise to return.
 
 ## Check out the game

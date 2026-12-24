@@ -17,7 +17,8 @@ func run():
 	var target = p.xy(s.contacts[1].fix)
 	mouse(target.x,target.y)
 	assert(s.selected==1)
-	var point = s.own+Vector2(-4,5)
+	# The old point is now a merchant hit target on this seed.
+	var point = s.own+Vector2(14,10)
 	var dest = p.xy(point)
 	mouse(dest.x,dest.y,2)
 	assert(s.path and s.path[0].distance_to(point)<.01)

@@ -39,3 +39,11 @@ These are production targets. No assets are included yet. Use original Sound eff
 ## Following passes
 
 Differentiate Gravely and Thetis propulsion. Add squall wind and rain, helicopter rotor transitions, Kite motors and deck handling. Then add radio calls, combat alerts and distant effects, followed by adaptive music. Keep the original visual alerts and captions available.
+
+## Sound palette and triggers
+
+- Layer rough water and gusts by sea state. Keep distant thunder infrequent and soften exterior sounds in chart view.
+- Track engine start, rotor buildup, nearby blade slap, flyby, shutdown and hangar handling separately. Give scouts a distinct motor whine and deck recovery cue. Test concurrent helicopter and scout operations.
+- Reserve short radio acknowledgements and a distinct warning for a new route hazard. Allow captions and silent play. A routine revision should never drown out a rescue.
+- For later combat scenarios, separate distant gun reports, close-in bursts, launches, impacts and damage alarms by distance and urgency. Cap overlapping voices.
+- For the original score, pair an eighties synth pulse with melodic yacht-rock layers. Transition from harbor to patrol and rising tension without speeding playback with the simulation. Keep music independently adjustable.

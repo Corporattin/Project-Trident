@@ -1,5 +1,15 @@
 # Project Trident roadmap
 
+## High priority | Navigation, AIS and regional notices
+
+[Departure controls, source data, analysis protocol and acceptance cases](docs/Navigation.md)
+
+- **Playable now** — Choose an offshore port approach or open-water position and plot a passage in one of three Jamaican sectors. Annual port activity weights simulated merchant routes.
+- **Historical AIS analysis** — Establish licensed coverage by port and class, then measure seasonal flows, density, arrival times, speeds and dwell. Validate synthetic traffic against unseen weeks.
+- **Live AIS** — Offer an optional read-only real-time overlay with source age, coverage gaps and offline fallback. Keep live identities separate from playable cases.
+- **Area notices** — Add UKMTO-style advisories and warnings filtered by route, radius or port, including corrections, cancellations and expiry. Evaluate NAVAREA IV and local sources for a separately labeled real-world inbox.
+- **Continuous sailing** — Build higher resolution coast and depth tiles, test port channels and seam crossings, then support free voyages and a mission-area picker independent of the six-hour patrol.
+
 ## M6A development plan
 
 [Drone operations, automation and integration tests](docs/DroneOperations.md) · [Five flagship concepts and model sourcing](docs/Flagships.md) · [Comparative profiles](docs/FlagshipProfiles.svg)

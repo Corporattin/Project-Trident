@@ -15,6 +15,7 @@ const LOADS = ["Containers","Fuel oil","Catch","Passengers","Dry goods","Relief 
 const PREFIX = ["Coral","Silver","North","Morning","Royal","Blue","Sea","Cape","Isla","Jade","Amber","Port"]
 const SUFFIX = ["Bay","Star","Skye","Runner","Lark","Wave","Dawn","Crown","Fortune","Tide","Rose","Key","Light"]
 const HEADINGS = ["E","SE","S","SW","W","NW","N","NE"]
+const Shipping = preload("res://living/shipping.gd")
 const Map = preload("res://living/geography.gd")
 var geo
 var unit
@@ -25,12 +26,12 @@ static func ships():
 var rng = RandomNumberGenerator.new()
 var alert = false
 
-func _init(number=1,zone=-1,hull=0):
+func _init(number=1,zone=-1,hull=0,start=HOME,goal=HOME):
 	geo = Map.new(zone) if zone>=0 else null
 	unit = ships()[hull]
 	rng.seed = number
 	s = {
-		"wing":new_scout(),"active_b":false,"deck_until":0,"bench_until":0,"scout":new_scout(), "version":1, "zone":zone, "hull":hull, "service":0, "refilled":false, "inlet":-1,
+		"departure":start,"destination":goal,"wing":new_scout(),"active_b":false,"deck_until":0,"bench_until":0,"scout":new_scout(), "version":1, "zone":zone, "hull":hull, "service":0, "refilled":false, "inlet":-1,
 		"weather_y":rng.randi_range(12,36) if geo else 24, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":int(unit.cruise),
 		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "station":0, "turn":0, "fuel":100.0,
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
@@ -70,6 +71,17 @@ func _init(number=1,zone=-1,hull=0):
 			loc = Vector2(rng.randf_range(1,71),rng.randf_range(1,47))
 		var vel = Vector2.from_angle(rng.randf_range(0,TAU))*[16,13,6,10,12,19,18,225][kind]
 		create(i,kind,loc,vel)
+	if geo:
+		s.own = start
+		s.air = start
+		s.scout.pos = start
+		Shipping.populate(self)
+		if not start.is_equal_approx(goal):
+			var legs = geo.path(start,goal)
+			if legs:
+				s.course = start.direction_to(legs[0]).angle()
+				route(goal)
+				note("Outbound leg plotted. X stops, right-click to divert.")
 	s.random_state = rng.state
 	note("On watch. Check all three registry leads.")
 	sense()
@@ -328,7 +340,9 @@ func traffic(seconds):
 			c.done = true
 			s.missed += 1
 			note(code(c.id)+" assistance window closed.",true)
-		if not c.held:
+		if not c.held and c.has("lane"):
+			Shipping.advance(c,seconds,self)
+		elif not c.held:
 			if c.kind!=7 and c.pos.distance_to(s.own)<.5 and c.vel.dot(s.own-c.pos)>0:
 				c.vel = s.own.direction_to(c.pos).rotated(.6)*c.vel.length()
 			if c.lead and not c.reacted and c.pos.distance_to(s.own)<5:
@@ -768,6 +782,7 @@ func load_slot(path):
 		return false
 	if not data.has("zone"):
 		data.merge({"zone":-1,"hull":0,"service":0,"inlet":-1,"refilled":false,"weather_y":24})
+	data.merge({"departure":HOME,"destination":HOME})
 	data.merge({"scout":new_scout(),"wing":new_scout(),"active_b":false,"deck_until":0,"bench_until":0})
 	for u in [data.scout,data.wing]:
 		if not u is Dictionary: return false
@@ -788,14 +803,25 @@ func load_slot(path):
 	if data.sortie<ORBIT or data.sortie>=45: return false
 	if data.selected<0 or data.selected>=45 or data.rate<0 or data.rate>=RATES.size() or data.station<0 or data.station>3:
 		return false
+	var restored_map = Map.new(data.zone) if data.zone>=0 else null
+	if restored_map:
+		if not data.departure.is_finite() or not data.destination.is_finite(): return false
+		if not restored_map.water(data.departure) or not restored_map.water(data.destination): return false
 	for i in data.contacts.size():
 		if not data.contacts[i] is Dictionary or data.contacts[i].get("id")!=i:
 			return false
+		if data.contacts[i].has("lane"):
+			var l = data.contacts[i].lane
+			if not restored_map or not l is Dictionary: return false
+			if not l.get("start") is Vector2 or not l.get("end") is Vector2: return false
+			if not l.start.is_finite() or not l.end.is_finite() or not restored_map.clear(l.start,l.end): return false
+			if not l.get("speed") is float or not l.get("wait") is int or not l.get("port") is String: return false
+			if not is_finite(l.speed) or l.speed<10 or l.speed>17 or l.wait>900 or not Shipping.CALLS.has(l.port): return false
 		for key in s.contacts[i]:
-			if not data.contacts[i].has(key):
+			if key!="lane" and not data.contacts[i].has(key):
 				return false
 	s = data
-	geo = Map.new(s.zone) if s.zone>=0 else null
+	geo = restored_map
 	unit = ships()[s.hull]
 	rng.state = s.random_state
 	alert = false
