@@ -658,7 +658,27 @@ func frame_target():
 	ocean.distance = 272
 	ocean.follow = false
 
+var mix_open = false
+
 func act(action):
+	if action=="mixer":
+		mix_open = not mix_open
+		audio.play("selector")
+		return
+	if action=="defaults":
+		for group in audio.GROUPS: audio.set_level(group,100)
+		audio.save_mix()
+		audio.play("accept")
+		return
+	if action.begins_with("level/"):
+		var fields = action.split("/")
+		var amount = int(fields[2])
+		if fields[2].begins_with("+") or fields[2].begins_with("-"):
+			amount += audio.levels[fields[1]]
+		audio.set_level(fields[1],amount)
+		audio.save_mix()
+		audio.play("detent")
+		return
 	if action=="mute":
 		audio.toggle()
 		say("Effects muted" if audio.muted else "Effects on")
@@ -836,6 +856,9 @@ func act(action):
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k = e.keycode
+		if page=="home" and (k==KEY_F7 or (mix_open and k==KEY_ESCAPE)):
+			act("mixer")
+			return
 		if k==KEY_F8:
 			act("mute")
 			return
@@ -1081,6 +1104,28 @@ func _draw():
 		box(496,42,4,46,GOLD)
 		label(513,71,note,16,GOLD,505)
 
+func mix_panel():
+	panel(594,130,620,492)
+	box(594,130,620,3,AQUA)
+	label(626,176,"AUDIO MIX",24,WHITE)
+	label(858,174,"MUTED   /   F8" if audio.muted else "LIVE",15,PINK if audio.muted else AQUA)
+	btn(1082,148,100,"Close","mixer")
+	for i in audio.GROUPS.size():
+		var group = audio.GROUPS[i]
+		var value = audio.levels[group]
+		var y = 208+i*48
+		var tone = PINK if not value else AQUA
+		label(626,y+22,group,17,WHITE)
+		btn(772,y,34,"–","level/"+group+"/-10",0,32)
+		for j in 10:
+			var rect = Rect2(818+j*25,y,25,32)
+			box(rect.position.x,y+7,21,18,WHITE if rect.has_point(pointer) else tone if j*10<value else EDGE)
+			buttons.append([rect,"level/"+group+"/"+str((j+1)*10),page])
+		btn(1076,y,34,"+","level/"+group+"/+10",0,32)
+		label(1129,y+22,str(value)+"%",15,tone)
+	label(626,586,"Saved automatically across exercises",15,MUTED)
+	btn(1034,562,148,"Reset levels","defaults")
+
 func home():
 	box(0,0,1280,800,Color("090a1c20"))
 	panel(32,38,438,724)
@@ -1089,6 +1134,8 @@ func home():
 	insignia(81,84,AQUA)
 	label(113,90,"NAVAL COMMAND",15,AQUA)
 	btn(292,65,144,"F8  Muted" if audio.muted else "F8  Sound on","mute",0,34)
+	btn(65,634,371,"F7   Audio mix","mixer",3,32)
+	if mix_open: mix_panel()
 	label(64,178,"TRIDENT",77,PINK)
 	label(61,174,"TRIDENT",77,WHITE)
 	for i in 5:

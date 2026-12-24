@@ -1,5 +1,13 @@
 # Trident sound design | Blue Current
 
+## Live mixer
+
+Open **F7 Audio mix** on the home screen. During Blue Current press Escape to return home first. Pause with Space before opening the menu if the watch should stop. Click a segment or use minus and plus in ten-point steps. Zero silences a channel. Reset levels restores 100% without changing F8 mute. Escape closes the panel. Levels save immediately and carry into the exercises.
+
+- Master scales the entire game. Environment covers water, wind and bow impacts. Machinery controls propulsion and console hum.
+- Aircraft covers the helicopter and Kite motors. Interface covers physical switches and feedback. Alerts covers distress and radio. Combat covers all launchers, including a dedicated point-defense player.
+- For a quieter bridge, try Environment 60%, Machinery 40%, Interface 70% and Alerts 100%. Percentages scale linear amplitude relative to the authored mix.
+
 ## Included effects and attribution
 
 [Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. Six continuous layers follow the listener. Music is reserved for a separate pass.
@@ -21,7 +29,7 @@ OpenAI Sound, text prompts only, no uploaded or extracted game recordings. These
 |---|---|---|
 | Home, briefing and refit | Reduced cruising mix behind menus. Package switches use relay, speed controls use detent, camera and map use selector. | Check fatigue over repeated refits. Reserve space for a separate optional theme. |
 | Blue Current and departure | Port water follows shelter. Submerged bow and propeller layers rise with speed. Air rush increases in squalls. | Add rain on steel and compare against quieter open water. |
-| Chart and split view | Full chart lowers exterior levels 15 dB and brings up the equipment rack. One listener in split view. | Add independent sliders and save them with F8 state. |
+| Chart and split view | Full chart lowers exterior levels 15 dB and brings up the equipment rack. One listener in split view. | Compare chart and deck levels on headphones. |
 | Flight deck | Kite tracking opens the motor and slipstream mix. Following either aircraft attenuates hull noise. Helicopter remains distance based. | Add launch, recovery and servicing events, then spatialize off-camera drones. |
 | Island Passage | Sheltered cruise or idle based on navigation state. F8 available. | Map throttle steps to actual speed and add boarding equipment. |
 | Southern Watch and Harbor Shield | Tactical rack or cinematic exterior, harbor shelter on the coastal scenario. Ship movement uses a binary cruising approximation. Coastal ignition distinct from both ship launchers. | Check salvos against orders, add distant interception and damage sounds. |
@@ -87,7 +95,7 @@ These are the longer-term production targets. The table above lists the current 
 
 ## Integration
 
-1. Add one audio controller owned by the active scene. Give Master, Environment, Machinery, Interface and Alerts independent saved volume and mute controls. Reserve Radio and Music for later. Keep headroom and briefly lower the beds for urgent calls.
+1. Add one audio controller owned by the active scene. Maintain separate saved levels for each mixer group. Reserve Radio and Music for later. Keep headroom and briefly lower the beds for urgent calls.
 2. In living/bridge.gd, blend the beds using actual speed, weather and camera. Split view uses one listener. Chart view softens exterior noise. Pause softens continuous sounds and leaves UI feedback available. Crossfade existing loops instead of restarting them.
 3. Use structured outcomes from commands and living/world.gd events. Collect events across every simulation step before rendering so a later message cannot overwrite an SOS. Never infer an event from displayed text. Prioritize distress, group routine IDs during time compression and deduplicate by watch, event type and contact. Do not trigger selection and acceptance together for one click.
 4. Use real time for playback, fades and rate limits. On restore, initialize from current state without replaying old alerts. Clear pending audio and release players on scene exit. A missing file should leave its channel silent and log one warning. Keep the simulation and visual cues fully usable when muted.

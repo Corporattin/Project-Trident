@@ -22,6 +22,46 @@ var launcher = AudioStreamPlayer.new()
 var burst_wait = 0.
 var emergency = AudioStreamPlayer.new()
 var counts = {}
+const GROUPS = ["Master","Environment","Machinery","Aircraft","Interface","Alerts","Combat"]
+var levels = {}
+var routes = {}
+var point_defense = AudioStreamPlayer.new()
+
+func set_level(group,value):
+	levels[group] = clampi(value,0,100)
+	var index = AudioServer.get_bus_index(routes[group])
+	AudioServer.set_bus_mute(index,levels[group]==0)
+	AudioServer.set_bus_volume_db(index,linear_to_db(maxf(.001,levels[group]/100.)))
+
+func save_mix():
+	var config = ConfigFile.new()
+	config.set_value("sound","mute",muted)
+	for group in GROUPS: config.set_value("levels",group,levels[group])
+	if config.save(settings)!=OK: push_warning("Could not save audio preference")
+
+func build_mix(config):
+	# Scene-owned buses keep the engine master and other scenes untouched.
+	for group in GROUPS:
+		var index = AudioServer.bus_count
+		AudioServer.add_bus()
+		routes[group] = "Trident_%s_%s"%[get_instance_id(),group]
+		AudioServer.set_bus_name(index,routes[group])
+		if group!="Master": AudioServer.set_bus_send(index,routes.Master)
+		var saved = config.get_value("levels",group,100)
+		set_level(group,saved if saved is int else 100)
+	add_child(point_defense)
+	point_defense.volume_db = -15.
+	point_defense.bus = routes.Combat
+	launcher.bus = routes.Combat
+	controls.bus = routes.Interface
+	emergency.bus = routes.Alerts
+	radio.bus = routes.Alerts
+	wash.bus = routes.Environment
+	blades.bus = routes.Aircraft
+	for cue in beds:
+		var group = "Machinery" if cue in ["shaft","cic"] else "Aircraft" if cue=="kite" else "Environment"
+		beds[cue].bus = routes[group]
+
 
 func _ready():
 	add_child(radio)
@@ -53,6 +93,8 @@ func _ready():
 			streams[cue] = clip
 		else: push_warning("Missing effect "+path)
 
+	build_mix(config)
+
 func toggle():
 	muted = not muted
 	radio.stop()
@@ -64,9 +106,8 @@ func toggle():
 	wash.stop()
 	blades.stop()
 	launcher.stop()
-	var config = ConfigFile.new()
-	config.set_value("sound","mute",muted)
-	if config.save(settings)!=OK: push_warning("Could not save audio preference")
+	point_defense.stop()
+	save_mix()
 	play("toggle")
 
 func play(cue):
@@ -119,7 +160,7 @@ func launch(site):
 	if muted or burst_wait>0.: return
 	var cue = "battery" if site==2 else "short" if site==1 else "boost"
 	if not streams.has(cue): return
-	var fire = controls if cue=="short" else launcher
+	var fire = point_defense if cue=="short" else launcher
 	if fire.stream!=streams[cue]: fire.stream = streams[cue]
 	var n = counts.get(cue,0)
 	fire.pitch_scale = (.86 if site==2 else 1.)*[1.,.96,1.035,.985][n%4]
@@ -128,10 +169,13 @@ func launch(site):
 	burst_wait = .24
 
 func _exit_tree():
-	for player in [controls,emergency,wash,blades,launcher,radio]+beds.values():
+	for player in [controls,emergency,wash,blades,launcher,radio,point_defense]+beds.values():
 		player.stop()
 		player.stream = null
 	streams.clear()
+	for i in range(GROUPS.size()-1,-1,-1):
+		var index = AudioServer.get_bus_index(routes.get(GROUPS[i],""))
+		if index>0: AudioServer.remove_bus(index)
 
 
 # Interpolate in wall time. Accelerated watches must not accelerate audio.
@@ -152,7 +196,7 @@ func soundscape(dt,knots,shelter,rain,chart,aloft,drone,paused,preview=false):
 func fade(cue,dt,level,pitch=1.):
 	if not beds.has(cue): return
 	var player = beds[cue]
-	player.volume_db = move_toward(player.volume_db,maxf(-70.,level),dt*55.)
+	player.volume_db = move_toward(player.volume_db,maxf(-70.,level),dt*(75. if level<player.volume_db else 55.))
 	player.pitch_scale = move_toward(player.pitch_scale,pitch,dt*.45)
 	if player.volume_db<=-70.:
 		if player.playing: player.stop()

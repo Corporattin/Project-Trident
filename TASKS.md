@@ -116,4 +116,5 @@
 - [ ] Compare more authentic shipboard launch recordings against the two stylized launch samples. Add rotor start and shutdown, Kite recovery and a wider pool of equipment sounds.
 - [x] Integrate six original environmental and aircraft loops, physical controls, radio and shore launch.
 - [ ] Validate on speakers and headphones. Develop an original instrumental score separately.
-- [ ] Expand the mixer with independent volume controls and more event coverage in Blue Current. Verify at 1x and 60x.
+- [x] Add seven independent saved levels and separate point defense from console feedback.
+- [ ] Expand event coverage in Blue Current. Verify at 1x and 60x.
