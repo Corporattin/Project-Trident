@@ -8,6 +8,7 @@ __pycache__/
 
 *.glb.import
 *.png.import
+*.ogg.import
 *.blend1
 
 /override.cfg

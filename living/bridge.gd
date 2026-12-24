@@ -74,7 +74,13 @@ func plan_click(point,arrival):
 			break
 	plot_departure(departure,target) if arrival else plot_departure(target,destination)
 
+var audio = preload("res://living/console_audio.gd").new()
 var kit = 0
+var include_helo = true
+var previous_air = Vector2.ZERO
+var previous_drones = []
+var drawn_air = Vector2.ZERO
+var deck_kite
 var kite_cam = false
 var placing = false
 var other_kite
@@ -98,12 +104,17 @@ func create_kite():
 			for side in [-1,1]:
 				ocean.part(prop,Vector3(.253*side,0,0),Vector3(.016,.005,.032),"ffbb46")
 
+func drone_position(u):
+	if previous_drones.is_empty(): return u.pos
+	var before = previous_drones[1 if is_same(u,s.wing) else 0]
+	return before.lerp(u.pos,clampf(remainder*.5,0.,1.))
+
 func show_kite(dt,showcase):
 	var u = world.selected_uav()
 	var v = s.scout if s.active_b else s.wing
 	other_kite.visible = v.target!=-1 and not showcase
 	if other_kite.visible:
-		var offset = relative(v.pos)*Sim.Map.METERS
+		var offset = relative(drone_position(v))*Sim.Map.METERS
 		other_kite.position = Vector3(offset.x,48 if s.active_b else 55,offset.y)
 		for rotor in props:
 			other_kite.get_child(rotor.get_index()).rotate_y(dt*71)
@@ -114,11 +125,11 @@ func show_kite(dt,showcase):
 		kite_cam = false
 		last_kite = s.own
 		return
-	var pos = relative(u.pos)*Sim.Map.METERS
-	var heading = u.pos-last_kite
+	var pos = relative(drone_position(u))*Sim.Map.METERS
+	var heading = drone_position(u)-last_kite
 	if heading.length()>.00001:
 		kite_body.rotation.y = lerp_angle(kite_body.rotation.y,rendered_course-heading.angle(),1.-exp(-dt*8.))
-	last_kite = u.pos
+	last_kite = drone_position(u)
 	kite_body.rotation.z = -.07+.02*sin(scenery*3)
 	kite_body.rotation.x = .045*sin(scenery*2)
 	kite_body.position = Vector3(pos.x,(55 if s.active_b else 48)+.22*sin(scenery*2),pos.y)
@@ -192,12 +203,15 @@ func _enter_tree():
 		break
 
 func _ready():
+	add_child(audio)
 	plan_sector(zone)
 	world = Sim.new(randi_range(10000,99999),zone,hull)
 	menu_seed = s.number
 	ocean.z_index = -2
 	add_child(ocean)
 	create_kite()
+	deck_kite = kite_body.duplicate()
+	ocean.view.add_child(deck_kite)
 	other_kite = kite_body.duplicate()
 	ocean.view.add_child(other_kite)
 	sheet.position = SMALL.position
@@ -233,7 +247,7 @@ func build_models():
 
 func begin(number):
 	world = Sim.new(number,zone,hull,departure,destination)
-	world.fit_scout(kit)
+	world.fit_scout(kit,include_helo)
 	ocean.equip(hull==1)
 	ocean.reset_motion()
 	ocean.lift = 0.0
@@ -261,6 +275,8 @@ func begin(number):
 	build_models()
 	remainder = 0
 	prior_contacts.clear()
+	previous_drones.clear()
+	kite_cam = false
 	chart = true
 	ocean.follow = false
 	ocean.yaw = -1.29
@@ -285,6 +301,7 @@ func load_game():
 	begin(restored.s.number)
 	world = restored
 	kit = s.scout.kit
+	include_helo = s.has_helo
 	ocean.lift = 0.0 if s.sortie==-1 else 1.0
 	wake_samples.clear()
 	trails.clear()
@@ -300,9 +317,13 @@ func _process(dt):
 		while remainder>=2:
 			prior_own = s.own
 			previous_heading = s.course
+			previous_air = s.air
+			previous_drones = [s.scout.pos,s.wing.pos]
 			prior_contacts.resize(s.contacts.size())
 			for c in s.contacts: prior_contacts[c.id] = c.pos
+			var calls = s.calls.size()
 			world.step()
+			if s.calls.size()>calls: audio.play("distress")
 			if s.elapsed%6==0: record_stern()
 			remainder -= 2
 			if world.alert or s.result:
@@ -378,8 +399,11 @@ func render_ocean(dt):
 	wake_uniforms(showcase)
 	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(sailing_speed/25,0,1))
 	daylight = 1.0 if showcase else clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
-	var observer = s.air if ocean.follow and s.sortie!=-1 else s.own
-	if kite_cam: observer = world.selected_uav().pos
+	drawn_air = s.air if prior_contacts.is_empty() else previous_air.lerp(s.air,fraction)
+	paper.drawn_air = drawn_air
+	paper.drawn_drones = [drone_position(s.scout),drone_position(s.wing)]
+	var observer = drawn_air if ocean.follow and s.sortie!=-1 else s.own
+	if kite_cam: observer = drone_position(world.selected_uav())
 	var storm = world.in_squall(observer) and not showcase
 	ocean.rain = move_toward(ocean.rain,1.0 if storm else 0.0,dt*.9)
 	var protection = 0.
@@ -420,7 +444,15 @@ func render_ocean(dt):
 		var desired = -PI/2-relative(track_pos).angle()+(-.24 if track_camera else .24)
 		ocean.yaw = desired
 		if track_camera: ocean.pitch = .154
+	var yaw_step = 0. if showcase or prior_contacts.is_empty() else angle_difference(previous_heading,s.course)
+	var rudder = clampf(yaw_step/(world.unit.turn*2.),-1.,1.)
+	ocean.turn_demand = -rudder*deg_to_rad(5. if ocean.cutter else 4.)*smoothstep(0.,world.unit.limit*.74,sailing_speed)
+	var embarked = include_helo if page=="brief" else s.has_helo
+	ocean.heli.visible = embarked
 	ocean.update_scene(scenery,delta,s.sortie!=-1 and not showcase,showcase)
+	deck_kite.visible = not embarked and (showcase or [s.scout,s.wing].any(func(u): return u.kit and u.target==-1 and not u.lost))
+	if deck_kite.visible:
+		deck_kite.global_transform = ocean.model.global_transform*Transform3D(Basis.IDENTITY,Vector3(-30,5.12,0) if ocean.cutter else Vector3(-60,6.88,0))
 	if track_camera:
 		# Move the destroyer into the lower third. Leave clear sky for the track label.
 		ocean.cam.position += ocean.cam.basis.y*.085*ocean.distance*(.60 if ocean.cutter else 1.)
@@ -435,7 +467,7 @@ func render_ocean(dt):
 		ocean.cam.position = center+dir*radius
 		ocean.cam.look_at(center)
 		ocean.sky.set_shader_parameter("horizon",.5-tan(t)/.65)
-	var air_delta = relative(s.air)
+	var air_delta = relative(drawn_air)
 	var helo = air_delta*Sim.Map.METERS
 	if chart and chart_scale()<1. and not showcase and not ocean.follow:
 		# Put the ship below the inset while preserving orbit and zoom.
@@ -444,8 +476,8 @@ func render_ocean(dt):
 	ocean.water.position = Vector3.ZERO
 	ocean.cam.fov = 36
 	ocean.sky.set_shader_parameter("sun_pixel",ocean.cam.unproject_position(ocean.cam.global_position+sun_dir*1000)/Vector2(1280,800) if ocean.cam.global_basis.z.dot(sun_dir)<0 else Vector2(-4,-4))
-	if s.sortie!=-1 and not showcase:
-		ocean.heli.rotation.y = lerp_angle(ocean.heli.rotation.y,rendered_course-s.air_heading,1.0-exp(-6.0*dt))
+	if (s.sortie!=-1 or (ocean.lift>0. and drawn_air.distance_to(drawn_own)<.09)) and not showcase:
+		ocean.heli.rotation.y = lerp_angle(ocean.heli.rotation.y,rendered_course-s.air_heading,1.0-exp(-6.0*delta))
 		var diff = Vector3(helo.x,0,helo.y)*ocean.lift
 		ocean.heli.global_position += diff
 		if ocean.follow:
@@ -460,7 +492,7 @@ func render_ocean(dt):
 		if prior_contacts.size() and prior_contacts[c.id].distance_to(at)<1.:
 			at = prior_contacts[c.id].lerp(at,fraction)
 		var offset = relative(at)
-		var near_air = (kite_cam and world.selected_uav().pos.distance_to(c.pos)<3) or s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
+		var near_air = (kite_cam and drone_position(world.selected_uav()).distance_to(c.pos)<3) or s.sortie!=-1 and drawn_air.distance_to(c.pos)<3 and ocean.follow
 		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			trails.erase(c.id)
@@ -531,7 +563,12 @@ func render_ocean(dt):
 			ocean.sky.set_shader_parameter("sun_pixel",Vector2(-4,-4))
 
 	ocean.passing_spray(frames,sizes,scenery,light,scope)
-	ocean.bow_spray(scenery,21. if showcase else sailing_speed,light)
+	var speed = 21. if showcase else sailing_speed
+	ocean.bow_spray(scenery,speed,light)
+	var exterior = showcase or ((not chart or chart_scale()<1.) and not (kite_cam or ocean.follow or optics))
+	audio.water(dt,ocean.bow_impact,speed,exterior,s.paused and not showcase)
+	var range_m = ocean.cam.global_position.distance_to(ocean.heli.global_position)
+	audio.helicopter(dt,ocean.lift if embarked and not showcase else 0.,range_m,chart,s.paused)
 
 func wave(point):
 	return ocean.swell(point.x,point.y,scenery)
@@ -547,6 +584,7 @@ func selected():
 	return s.contacts[s.selected]
 
 func pick(i):
+	audio.play("select")
 	s.selected = i
 	if world.geo and chart and not chart_rect().has_point(xy(selected().fix)):
 		paper.focus = selected().fix
@@ -563,7 +601,20 @@ func frame_target():
 	ocean.follow = false
 
 func act(action):
+	if action=="mute":
+		audio.toggle()
+		say("Effects muted" if audio.muted else "Effects on")
+		return
+	if action in ["chart","cam","kite_view","pause","mix_air","resize_map","menu","compact","map"]:
+		audio.play("toggle")
+	elif action in ["start","go","shuffle","stop","faster","slower","station","switch_uav"] or action.begins_with("kit") or action.begins_with("ship") or action.begins_with("zone") or action.begins_with("rate"):
+		audio.play("key")
 	if action!="patrol": placing = false
+	if action=="mix_air" and kit:
+		include_helo = not include_helo
+		return
+	if started and not s.has_helo:
+		action = {"cam":"kite_view","air":"scout","recall":"recover"}.get(action,action)
 	if action in ["chart","cam","menu"]:
 		kite_cam = false
 		clean = false
@@ -601,7 +652,9 @@ func act(action):
 				u.repeat_area = not u.repeat_area
 				say("Auto relaunch after battery swap" if u.repeat_area else "Single patrol")
 			else: say("Assign a patrol area first")
-		"scout": say(world.scout_order(i))
+		"scout":
+			say(world.scout_order(i))
+			audio.play("accept" if world.dispatch_accepted else "reject")
 		"recover": say(world.scout_order(-2))
 		"shuffle": menu_seed = randi_range(10000,99999)
 		"continue": page = ""
@@ -609,11 +662,13 @@ func act(action):
 			plan_sector(maxi(s.zone,0))
 			hull = s.hull
 			kit = s.scout.kit
+			include_helo = s.has_helo
 			menu_seed = randi_range(10000,99999)
 			page = "brief"
 		"retry":
 			hull = s.hull
 			kit = s.scout.kit
+			include_helo = s.has_helo
 			plan_sector(s.zone,s.departure,s.destination)
 			begin(s.number)
 		"map":
@@ -687,7 +742,9 @@ func act(action):
 			say(world.follow(i,true))
 			frame_target()
 		"hail": say(world.hail(i))
-		"air": say(world.launch(i))
+		"air":
+			say(world.launch(i))
+			audio.play("accept" if world.dispatch_accepted else "reject")
 		"recall": say(world.recall())
 		"inspect": say(world.board(i))
 		"seize": say(world.resolve(i,true))
@@ -697,7 +754,9 @@ func act(action):
 			if action.begins_with("sail"):
 				plot_departure(plan_map.ports[int(action.substr(4))].mooring,destination)
 			if action.begins_with("kit"):
-				kit = int(action.substr(3))
+				var next_kit = int(action.substr(3))
+				if next_kit==0 or kit==0: include_helo = next_kit==0
+				kit = next_kit
 			if action.begins_with("ship"):
 				hull = int(action.substr(4))
 				if hull==1: kit = mini(kit,1)
@@ -714,6 +773,9 @@ func act(action):
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k = e.keycode
+		if k==KEY_F8:
+			act("mute")
+			return
 		if page=="" and k in [KEY_F4,KEY_O]:
 			chart = false
 			if k==KEY_F4: clean = not clean
@@ -843,7 +905,7 @@ func _input(e):
 		if world.geo:
 			var local = chart_local(p)
 			if e.button_index==2 and e.ctrl_pressed:
-				say(world.search_area(paper.inverse(local)))
+				say(world.search_area(paper.inverse(local)) if s.has_helo else world.scout_order(Sim.ORBIT,paper.inverse(local)))
 				return
 			if e.button_index in [4,5]:
 				paper.zoom(local,1 if e.button_index==4 else -1)
@@ -870,7 +932,9 @@ func _input(e):
 			if e.button_index==2:
 				act("shadow")
 		elif e.button_index==2:
-			say(world.route(paper.inverse(chart_local(p)) if world.geo else (p-SMALL.position)/SCALE,e.shift_pressed))
+			var waypoint = paper.inverse(chart_local(p)) if world.geo else (p-SMALL.position)/SCALE
+			say(world.route(waypoint,e.shift_pressed))
+			audio.play("accept" if world.route_accepted else "reject")
 
 
 func box(x,y,w,h,col):
@@ -959,13 +1023,14 @@ func home():
 	draw_rect(Rect2(32,38,438,724),Color("86c4e278"),false,1)
 	box(32,38,86,3,AQUA)
 	insignia(81,84,AQUA)
-	label(113,90,"N A V A L    C O M M A N D",15,AQUA)
+	label(113,90,"NAVAL COMMAND",15,AQUA)
+	btn(292,65,144,"F8  Muted" if audio.muted else "F8  Sound on","mute",0,34)
 	label(64,178,"TRIDENT",77,PINK)
 	label(61,174,"TRIDENT",77,WHITE)
 	for i in 5:
 		box(66+i*13,196,332-i*13,3,PINK.lerp(AQUA,i*.25))
 	label(65,273,"CARIBBEAN PATROL",24)
-	label(66,305,world.unit.name.to_upper()+"    /    "+world.unit.hull+"    +    "+world.unit.aircraft,15,MUTED)
+	label(66,305,world.unit.name.to_upper()+"    /    "+world.unit.hull+"    +    "+(world.unit.aircraft if s.has_helo else "KITE"),15,MUTED)
 	btn(65,338,371,"Resume watch     /     Enter" if started else "Operation Blue Current     /     Enter","continue" if started else "start",1,50)
 	if started:
 		btn(65,400,178,"Save   F5","save")
@@ -986,7 +1051,7 @@ func home():
 		label(65,721,"Investigate three leads and answer two SOS calls.",14,MUTED)
 	panel(909,698,371,76)
 	label(935,731,world.geo.region.name.to_upper() if world.geo else "TRAINING SECTOR",19)
-	label(935,758,world.unit.name+"    /    "+world.unit.aircraft,14,AQUA)
+	label(935,758,world.unit.name+"    /    "+(world.unit.aircraft if s.has_helo else "KITE"),14,AQUA)
 
 func brief():
 	panel(34,38,714,720)
@@ -997,11 +1062,11 @@ func brief():
 	for i in 2:
 		btn(72+316*i,206,305,units[i].name,"ship"+str(i),1 if hull==i else 0,42)
 	label(72,278,vessel.hull+"    /    "+vessel["class"]+"    /    "+vessel.date,16,WHITE)
-	label(72,305,vessel.aircraft+"  •  "+vessel.flight+"     /     "+vessel.team+"     /     %d kn max"%int(vessel.limit),15,MUTED)
+	label(72,305,(vessel.aircraft if include_helo else "KITE UAV")+"  •  "+(vessel.flight if include_helo else "Drone flight")+"     /     "+vessel.team+"     /     %d kn max"%int(vessel.limit),15,MUTED)
 	label(72,352,"PATROL SECTOR     /     72 × 48 NM",15,AQUA)
 	for i in 3:
 		btn(72+i*211,370,202,["Kingston","North coast","Port Antonio"][i],"zone"+str(i),1 if i==zone else 0,40)
-	label(72,445,"AIR DETACHMENT    /    "+vessel.aircraft+" INCLUDED",15,AQUA)
+	label(72,445,"AIR DETACHMENT    /    "+(vessel.aircraft+" INCLUDED" if include_helo else "DRONES ONLY"),15,AQUA)
 	var cap = 3 if hull==0 else 2
 	label(553,445,"BAY   %d / %d"%[mini(kit+1,3) if kit else 0,cap],15,GOLD)
 	for n in 3:
@@ -1034,9 +1099,11 @@ func brief():
 	# One shared pad. Preview the departure order for the fitted complement.
 	var pad = Vector2(545,548)
 	draw_arc(pad,22,0,TAU,42,AQUA,1.5,true)
-	label(538,555,"H",19,WHITE)
-	label(579,540,"1 PAD   /   FIT",14,AQUA)
-	label(579,565,"H  >  A  >  B" if kit==3 else ("H  >  A" if kit else "H only"),14,GOLD)
+	label(538,555,"H" if include_helo else "K",19,WHITE)
+	if kit:
+		btn(574,524,120,"Remove helo" if include_helo else "Add helo","mix_air",3 if include_helo else 0,42)
+	else:
+		label(579,553,"Helo only",14,AQUA)
 	label(72,605,"Click bay 03 to swap Kite B and a spare pack.   /   45 min per pack" if cap==3 else "Cutter limit   /   One Kite and one spare pack. Bay 03 unavailable.",15,GOLD)
 	btn(72,631,318,"Begin watch    /    Enter","go",1,54)
 	btn(402,631,169,"New seed","shuffle",0,54)
@@ -1159,7 +1226,7 @@ func draw_chart():
 	if selected().lock>0:
 		symbol(selected())
 	if s.sortie!=-1:
-		var a = xy(s.air)
+		var a = xy(drawn_air)
 		draw_line(a-Vector2(9,0),a+Vector2(9,0),WHITE,3)
 		draw_line(a-Vector2(0,9),a+Vector2(0,9),WHITE,3)
 		label(a.x+12,a.y-5,"R 01",13)
@@ -1267,7 +1334,7 @@ func hud():
 	label(202,36,world.stamp()+"  /  20:00",22)
 	label(202,62,("SQUALL" if world.in_squall(s.own) else ("DUSK" if s.sunset else ("PORT" if ocean.shelter>.55 else "FAIR")))+"   •   ID %.1f NM"%world.visual_range(),14,MUTED)
 	btn(428,23,117,"V   "+("Deck" if chart else "Chart"),"chart",3)
-	btn(556,23,112,"C   Helo","cam")
+	btn(556,23,112,"C   Helo" if s.has_helo else "C   Kite","cam")
 	btn(680,23,109,"J   Log","log")
 	btn(800,23,114,"F1   Orders","help")
 	btn(925,23,140,"Stand down","report")
@@ -1316,7 +1383,7 @@ func hud():
 	box(0,679,1280,1,Color("38708a"))
 	for x in [281,439,586,1024]: box(x,694,1,61,EDGE)
 	meter(454,715,113,s.fuel/100.,GOLD if s.fuel<20 else AQUA)
-	meter(454,751,113,s.air_left/float(world.unit.reserve),BLUE)
+	meter(454,751,113,s.air_left/float(world.unit.reserve) if s.has_helo else world.selected_uav().charge/2700.,BLUE)
 	label(21,706,"SHIP   %03d°    %.1f kn"%[world.bearing(Vector2.from_angle(s.course)),sailing_speed],16,AQUA)
 	btn(21,719,40,"−","slower")
 	label(74,743,"%02d kn"%s.set_speed,17)
@@ -1335,7 +1402,7 @@ func hud():
 	label(295,706,mode,16)
 	label(295,743,"ETA  %d min"%ceili(eta) if s.follow>=0 or s.path else "Holding",16,MUTED)
 	label(454,706,"FUEL   %d%%"%roundi(s.fuel),16)
-	label(454,743,"Air   %d min"%int(s.air_left/60.0),15,MUTED)
+	label(454,743,"Air   %d min"%int(s.air_left/60.0) if s.has_helo else "Kite   %d min"%int(world.selected_uav().charge/60.),15,MUTED)
 	label(605,706,"CLOCK    /    "+("PAUSED" if s.paused else "RUNNING"),15,AQUA)
 	btn(605,719,98,"Resume" if s.paused else "Pause","pause",2 if s.paused else 0)
 	for j in 5:
@@ -1376,7 +1443,7 @@ func contact_panel():
 		label(906,326,Sim.TYPES[c.kind]+"   •   "+c.flag+"   •   "+Sim.LOADS[c.kind],15,MUTED,336)
 		label(906,350,c.from+"   →   "+c.to,15,WHITE,335)
 	else:
-		label(906,326,"Visual ID at %.1f nm or send helicopter"%world.visual_range(),15,MUTED)
+		label(906,326,"Visual ID at %.1f nm or send aircraft"%world.visual_range(),15,MUTED)
 		label(906,350,"No confirmed registry",15,MUTED)
 	var text = c.report
 	if text=="":
@@ -1398,7 +1465,7 @@ func contact_panel():
 		else:
 			btn(905,406,163,"F   Shadow","shadow")
 	btn(1078,406,163,"Close to 0.9 nm","close")
-	btn(905,452,163,"L   Retask" if s.sortie>=0 or s.sortie==Sim.ORBIT else "L   Send helo","air")
+	btn(905,452,163,("L   Retask" if s.sortie>=0 or s.sortie==Sim.ORBIT else "L   Send helo") if s.has_helo else "L   Send Kite","air")
 	btn(1078,452,163,"R   Recall","recall")
 	if s.board==i:
 		label(906,526,"Inspection in progress",17,AQUA)
@@ -1414,7 +1481,7 @@ func contact_panel():
 	else:
 		label(906,526,c.stage if c.done else "No action required",17,AQUA)
 	box(905,554,337,1,EDGE)
-	label(906,580,world.unit.call.to_upper()+"    /    "+world.flight_status(),15,BLUE)
+	label(906,580,world.unit.call.to_upper()+"    /    "+world.flight_status() if s.has_helo else "KITE    /    "+world.scout_status(),15,BLUE)
 	if c.live:
 		label(906,607,"TRACK   %03d°   /   %.1f kn"%[world.bearing(c.vel),0.0 if c.held else c.vel.length()],14,PINK)
 	else:

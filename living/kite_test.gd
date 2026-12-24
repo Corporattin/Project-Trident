@@ -35,6 +35,9 @@ func run():
 	mouse(171,224)
 	await RenderingServer.frame_post_draw
 	mouse(566,481)
+	await RenderingServer.frame_post_draw
+	mouse(626,542)
+	assert(p.include_helo)
 	await snap("kite-fit")
 	key(KEY_ENTER)
 	await RenderingServer.frame_post_draw

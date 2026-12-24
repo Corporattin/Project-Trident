@@ -1,5 +1,19 @@
 # Coastal Watch | alpha handoff
 
+## Aircraft, turns and equipment sounds
+
+All 29 Verify.ps1 checks passed on Godot 4.8. Reviewed airborne, drone-only, mixed fitting and turn captures. The isolated renderer still reports its shader cache warning.
+
+| Finding | Change | Reproduction and result |
+| --- | --- | --- |
+| The helicopter model and follow camera consumed raw two-second positions. At 112 knots each update travelled about 115 m. | Blend the previous and current aircraft positions with the same fraction used for the ship. Apply this to both Kites and chart markers. | In Blue Current press L, C and 1x. In the fixed 30 fps test, steady movement over 130 frames measured 1.906 to 1.936 m per frame. Pause held the model still. |
+| Scout storage and helicopter presence were independent, with a helicopter always included. | Selecting a Kite package defaults to drones only. Add helo restores the mixed fit. Older saves default to carrying the helicopter. | The test launches with L, follows with C and recalls with R in both modes. A separate mixed patrol performs a helicopter rescue, while the dual-Kite patrol saves and restores without a helicopter. |
+| Heading changed without a turn response beyond wave motion. | Add damped outward heel to Gravely and Thetis based on signed heading rate and measured forward travel. | The DDG port turn reached 2.74 degrees of heel at the captured frame. Stop reduced the turn component below 0.17 degrees. Pivoting at zero speed intentionally adds no heel. |
+
+See [the sound register](docs/Audio.md) for sources, edits and credit. Press F8 to mute. The 1x flight replay loaded ten assets, measured nonzero mixer output, checked mute persistence, fired one SOS at 60x and verified that restore did not repeat it. Southern Watch played five long and five short launches in the test seed. Harbor Shield played fifteen long launches. Test scenes use a separate audio preference file.
+
+Remaining work includes human listening across different speakers, real shipboard launch recordings, separate volume controls, drone motors and original ambience. The rotor is a generic flyby excerpt. Missile cues accompany live friendly defensive launches only. Island Passage has no new audio. Time compression can still make motion look fast and deck approach remains simplified.
+
 ## Blue Current crossing replay
 
 All 28 Verify.ps1 checks passed on Godot 4.8. The isolated OpenGL run still warns that shader caching is unavailable. In living/approach_test.gd the player clicks Close, opens the deck camera, switches to optics and adjusts zoom. The crossing merchant stayed in frame and grew as range fell from 1.51 to 1.03 nm. The DDG settled at 0.924 nm doing 9.05 kn alongside a 9.22 kn leader. The helm now blends the leader's velocity into its final approach. The previous dead zone could freeze movement with positive indicated speed. Check an existing save on a follow order for changed timing.

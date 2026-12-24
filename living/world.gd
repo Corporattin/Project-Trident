@@ -36,7 +36,7 @@ func _init(number=1,zone=-1,hull=0,start=HOME,goal=HOME):
 		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "station":0, "turn":0, "fuel":100.0,
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
 		"search":HOME, "leg":0, "air_heading":0.0, "ready_at":0,
-		"air":HOME, "sortie":-1, "air_left":int(unit.reserve), "board":-1, "finish":0,
+		"has_helo":true, "air":HOME, "sortie":-1, "air_left":int(unit.reserve), "board":-1, "finish":0,
 		"inspections":0, "errors":0, "collisions":0, "saved":0, "missed":0, "seized":0,
 		"correct":0, "clear":0, "exits":0, "last_hit":-300, "guard":-1, "guard_side":1.0, "avoiding":false,
 		"weather_at":rng.randi_range(4200,6600), "forecast":false, "sunset":false,
@@ -199,7 +199,10 @@ func port(idx):
 	note(where.name+" • 12 min alongside.")
 	return "Replenishing stores"
 
+var route_accepted = false
+
 func route(p,append=false):
+	route_accepted = false
 	if s.service>0: return "Replenishing stores at anchor"
 	if s.board>=0 or s.result!="":
 		return "Finish boarding before moving"
@@ -212,6 +215,7 @@ func route(p,append=false):
 		s.path.clear()
 	s.follow = -1
 	s.path.append(p)
+	route_accepted = true
 	return "Course plotted"
 
 func stop():
@@ -420,8 +424,9 @@ func recovered():
 		if u.target!=-1 or u.pending!=-1 or u.repeat_area: return false
 	return true
 
-func fit_scout(kit):
+func fit_scout(kit,include_helo=true):
 	if s.elapsed or kit not in [0,1,2,3] or (kit>=2 and s.hull==1): return false
+	s.has_helo = kit==0 or include_helo
 	s.scout = new_scout()
 	s.scout.kit = kit
 	s.scout.charge = 2700
@@ -447,7 +452,10 @@ func scout_status(u=null):
 	if u.charge<600: return "LOW"
 	return "READY"
 
+var dispatch_accepted = false
+
 func scout_order(i,area=HOME,u=null):
+	dispatch_accepted = false
 	if u==null: u = selected_uav()
 	if not u.kit or u.lost: return "No scout available"
 	if i==-2:
@@ -470,11 +478,13 @@ func scout_order(i,area=HOME,u=null):
 	if u.target==-1:
 		if s.deck_until>s.elapsed or s.sortie==-2 or s.ready_at>s.elapsed or [s.scout,s.wing].any(func(v):return v.target==-2 and v.pos.distance_to(s.own)<.6):
 			u.pending = i
+			dispatch_accepted = true
 			return "Launch queued • G cancels"
 		u.flights+=1
 		s.deck_until = s.elapsed+12
 	u.pending = -1
 	u.target = i
+	dispatch_accepted = true
 	return "Patrol started" if i==ORBIT else "Kite assigned to "+code(i)
 
 func fly_scout(seconds,u):
@@ -575,6 +585,7 @@ func air_target():
 	return s.contacts[s.sortie].fix
 
 func flight_block():
+	if not s.has_helo: return "No helicopter embarked"
 	if s.sortie==-1 and s.deck_until>s.elapsed: return "Deck busy • wait for clearance"
 	if s.result!="" or s.service>0: return "Flight deck secured"
 	if s.sortie==-2: return "Recovering aircraft"
@@ -626,6 +637,7 @@ func aircraft(seconds):
 		note("Aircraft diverted. No further sorties.",true)
 
 func launch(i):
+	dispatch_accepted = false
 	var blocked = flight_block()
 	if blocked!="": return blocked
 	var c = s.contacts[i]
@@ -633,6 +645,7 @@ func launch(i):
 		return "Select a surface contact"
 	if s.sortie==-1: s.deck_until = s.elapsed+12
 	s.sortie = i
+	dispatch_accepted = true
 	note(unit.call+" assigned to "+code(i)+".")
 	return "Aircraft tracking "+code(i)
 
@@ -798,6 +811,8 @@ func load_slot(path):
 		return false
 	if not data.has("zone"):
 		data.merge({"zone":-1,"hull":0,"service":0,"inlet":-1,"refilled":false,"weather_y":24})
+	data.merge({"has_helo":true})
+	if not data.has_helo is bool: return false
 	data.merge({"departure":HOME,"destination":HOME})
 	data.merge({"scout":new_scout(),"wing":new_scout(),"active_b":false,"deck_until":0,"bench_until":0})
 	for u in [data.scout,data.wing]:
@@ -810,6 +825,7 @@ func load_slot(path):
 		if u.kit<0 or u.kit>3 or (u.kit>=2 and data.hull==1): return false
 		if (u.target!=-1 or u.pending!=-1) and (not u.kit or u.lost): return false
 		if u.packs<0 or u.packs>u.kit or u.charge<0 or u.charge>2700 or not u.pos.is_finite() or not u.area.is_finite(): return false
+	if not data.has_helo and (not data.scout.kit or data.get("sortie")!=-1): return false
 	if data.wing.kit!=(1 if data.scout.kit==3 else 0) or (data.active_b and not data.wing.kit): return false
 	data.merge({"search":HOME, "leg":0, "ready_at":0, "air_heading":0.0})
 	if data.get("zone") not in [-1,0,1,2] or data.get("hull") not in [0,1]: return false

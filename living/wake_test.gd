@@ -24,6 +24,8 @@ func run():
 	for i in 11: mouse(480,400,5)
 	orbit(Vector2(-182,96))
 	await snap("turn")
+	print("Heel ",rad_to_deg(p.ocean.helm_heel))
+	assert(p.ocean.helm_heel>.003) # Port turn, starboard rail down.
 	var history = p.ocean.sea.get_shader_parameter("history")
 	assert(abs(history[14].y)>60)
 	var stopped_at = s.elapsed
@@ -34,6 +36,7 @@ func run():
 	await advance(110)
 	assert(s.speed==0 and p.wake_samples.all(func(row):return row[2]==0))
 	await snap("wash-stop")
+	assert(absf(p.ocean.helm_heel)<.003)
 	key(KEY_F4)
 	orbit(Vector2(p.ocean.yaw/.008,(.14-p.ocean.pitch)/.004))
 	for i in 14: mouse(510,404,4)

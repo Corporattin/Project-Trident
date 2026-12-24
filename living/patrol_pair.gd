@@ -20,8 +20,8 @@ func run():
 	key(KEY_T)
 	mouse(point.x,point.y)
 	assert(s.scout.target==-3)
-	key(KEY_L)
-	assert(s.sortie==-1)
+	assert(not s.has_helo and not p.ocean.heli.visible)
+	assert(p.world.flight_block()!="" and s.sortie==-1)
 	key(KEY_Y)
 	key(KEY_N)
 	key(KEY_Q)
@@ -37,7 +37,7 @@ func run():
 	key(KEY_N)
 	assert(not s.active_b)
 	key(KEY_F9)
-	assert(s.active_b and s.wing.target==0 and s.scout.repeat_area)
+	assert(not s.has_helo and s.active_b and s.wing.target==0 and s.scout.repeat_area)
 	DirAccess.remove_absolute(p.slot)
 	for j in 350:
 		if s.scout.flights==2: break

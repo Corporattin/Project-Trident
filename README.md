@@ -1,5 +1,7 @@
 # Project Trident | Coastal Watch alpha
 
+**Flight deck and audio.** Selecting a Kite package gives you drones only. Choose **Add helo** to carry both. A drone-only patrol must bring the ship to distress calls. Press **F8** to mute or restore effects. The preference carries over to Southern Watch and Harbor Shield, where the defensive missiles now have launch cues. See [audio sources](docs/Audio.md).
+
 **Ocean update.** Play Blue Current at 1× and press V to watch bow spray build with speed. Press X to see the wash disperse. The [ocean notes](docs/Ocean.md) link to the two engineering plans and performance measurements. All wave data is included.
 
 **Reading ship motion.** Press V for the deck and O for optics. A visible selected ship shows its own speed and whether range is closing, opening or steady. Compare its wake to yours at 1x. [Ocean design and limitations](docs/Ocean.md).
@@ -14,11 +16,11 @@ Accept the private repository invitation, then clone [Project Trident](https://g
 
 ## Kite reconnaissance
 
-In the Blue Current briefing choose Helicopter only, Kite + 1 spare, or on Gravely only, Kite + 2 spares. The helicopter stays aboard in every preset. The bay counter represents additional scout storage. Thetis has two slots and Gravely has three. Each scout and each spare takes one slot. Click bay 03 on Gravely to alternate between a second spare and Kite B. The two-Kite fit includes one shared spare. The pad diagram shows how departures must be staggered if requested together. It does not launch aircraft automatically.
+In the Blue Current briefing choose Helicopter only, Kite + 1 spare, or on Gravely only, Kite + 2 spares. Choose **Add helo** or **Remove helo** beside the pad to change the manned aircraft. The bay counter represents scout storage. Thetis has two slots and Gravely has three. Each scout and each spare takes one slot. Click bay 03 on Gravely to alternate between a second spare and Kite B. The two-Kite fit includes one shared spare. The pad handles one departure at a time. It does not launch aircraft automatically.
 
 Press **T** and left-click water to patrol a 1.25 nm orbit. Esc cancels placement. **Y** toggles automatic relaunch for that area after a battery swap. Default is one sortie. **N** or the A/B buttons select a scout. The selected scout owns the camera, battery readout and commands. A is green, B amber. **G** cancels pending launch or repeat and orders recovery. Retasking to a track also ends repeat.
 
-Select a surface track and press **Q** to launch or retask. Kite flies to the last fix and circles it. The green hexagon on the chart shows the drone. Select a different case or SOS without changing its mission. Use **L** and **R** independently for the helicopter. Kite can identify contacts, but rescue, hailing and boarding still require the appropriate crewed units.
+Select a surface track and press **Q** to launch or retask. Kite flies to the last fix and circles it. The green hexagon on the chart shows the drone. Select a different case or SOS without changing its mission. With a helicopter, use **L** to send it, **C** to follow it and **R** to recall it. In drone-only mode these three keys control the selected Kite. Kite can identify contacts, but rescue, hailing and boarding still require the appropriate crewed units.
 
 Press **G** to return Kite to the moving ship. It also returns on reserve or loss of the assigned track. A pack provides up to 45 simulated minutes including transit. An automatic patrol gets priority for the last spare. Landing otherwise consumes one available spare for a three-minute swap. With no spares it retains the remaining charge. Recover all aircraft to resupply in port or finish all objectives. The pad is reserved for 12 simulated seconds per movement. Kite launches queue during conflicts. Retry a blocked helicopter launch when clear. The helicopter inspection and pack swaps use the same service crew. G still controls the battery in Harbor Shield.
 

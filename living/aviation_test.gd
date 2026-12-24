@@ -1,0 +1,88 @@
+extends "res://living/playthrough.gd"
+
+func run():
+	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	for i in 5: await process_frame
+	p = current_scene
+	p.menu_seed = 62123
+	p.slot = ProjectSettings.globalize_path("res://.verify-slot-aviation")
+	assert(p.audio.streams.size()==10)
+	for cue in p.audio.streams:
+		var clip = p.audio.streams[cue]
+		print(cue," seconds ",clip.get_length())
+		assert(clip.get_length()>0. and clip.loop==(cue=="rotor"))
+	if p.audio.muted: key(KEY_F8)
+	p.audio.water(3.,.8,22.,true,false)
+	assert(p.audio.wash.playing)
+	var hits = p.audio.counts.wash
+	p.audio.water(1.,.9,22.,true,false)
+	assert(hits==p.audio.counts.wash)
+	var tap = AudioEffectCapture.new()
+	AudioServer.add_bus_effect(0,tap)
+	key(KEY_F8)
+	assert(p.audio.muted and not p.audio.wash.playing)
+	var check = ConfigFile.new()
+	assert(check.load(p.audio.settings)==OK and check.get_value("sound","mute"))
+	key(KEY_ENTER)
+	await RenderingServer.frame_post_draw
+	assert(not p.audio.controls.playing)
+	key(KEY_F8)
+	key(KEY_ENTER)
+	await RenderingServer.frame_post_draw
+	key(KEY_L)
+	key(KEY_C)
+	mouse(732,735)
+	assert(s.sortie==0 and p.ocean.follow and s.rate==0 and not s.paused)
+	for i in 108: await process_frame
+	assert(p.audio.blades.playing and p.audio.counts.rotor==1)
+	var peak = 0.
+	for pair in tap.get_buffer(tap.get_frames_available()):
+		peak = maxf(peak,maxf(absf(pair.x),absf(pair.y)))
+	print("Mixer peak ",peak)
+	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
+	assert(peak>0.00001 and peak<1.)
+	var old = p.ocean.heli.global_position
+	var largest = 0.
+	var least = 10.
+	for i in 130:
+		await process_frame
+		var next = p.ocean.heli.global_position
+		largest = maxf(largest,old.distance_to(next))
+		least = minf(least,old.distance_to(next))
+		old = next
+	print("Flight step range ",least," to ",largest)
+	assert(least>1. and largest<3.)
+	key(KEY_SPACE)
+	await snap("airborne")
+	old = p.ocean.heli.global_position
+	for i in 6: await process_frame
+	assert(old.is_equal_approx(p.ocean.heli.global_position))
+	key(KEY_R)
+	s.contacts[15].call_at = s.elapsed+2
+	for i in 18:
+		fast()
+		await process_frame
+	assert(p.audio.counts.get("distress",0)==1 and s.sortie==-1)
+	key(KEY_F5)
+	key(KEY_F9)
+	await process_frame
+	assert(p.audio.counts.distress==1)
+	DirAccess.remove_absolute(p.slot)
+	key(KEY_ESCAPE)
+	await RenderingServer.frame_post_draw
+	mouse(213,464)
+	await RenderingServer.frame_post_draw
+	mouse(355,483)
+	await RenderingServer.frame_post_draw
+	key(KEY_ENTER)
+	await RenderingServer.frame_post_draw
+	assert(not s.has_helo and not p.ocean.heli.visible and p.deck_kite.visible)
+	key(KEY_L)
+	key(KEY_C)
+	await snap("drone-only")
+	assert(not p.audio.blades.playing)
+	assert(p.kite_cam and not p.deck_kite.visible and s.scout.target==0 and s.sortie==-1)
+	key(KEY_R)
+	assert(s.scout.target==-2)
+	print("Flight and audio passed")
+	quit()

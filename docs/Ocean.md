@@ -30,3 +30,8 @@ Close and Shadow use a velocity correction within 0.56 nm of the desired station
 The rendered heading and position share a two-second interpolation interval. The speed readout, closure cue, spray and wash use distance actually covered. In automatic deck view the live followed ship stays clear of the case desk on the tested crossing. In optics the dense mesh follows the observed ship and the lens holds until the hull needs more room. A very close foreground object may fall inside the optics near clip plane.
 
 A critically damped response filters wave samples by hull length. Port shelter uses nearest mooring distance over 0.6 to 4 nm. Squall gain follows the player's area. These are visual approximations. The sea uses a soft reflected hull envelope for nearby ships. Premultiplied viewport blending and clipping distant submerged terrain beyond 12 km and fogged land beyond 18 km reduce horizon seams.
+
+
+## Steering response
+
+Gravely and Thetis now add a signed, speed-dependent heel to the wave roll. The renderer measures heading change across the last two-second simulation interval and normalizes it by the ship's turn limit. At full demand the DDG leans up to four degrees and the cutter up to five. A first-order filter eases the motion in and out on presentation time. These are animation tuning values. The effect has no authority over the simulated course or collision tests.

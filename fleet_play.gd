@@ -28,6 +28,8 @@ func run():
 		if game.live.result: break
 		await process_frame
 	assert(game.live.result!="")
+	assert(game.audio.counts.get("boost",0)+game.audio.counts.get("short",0)>0)
+	print("Launch effects ",game.audio.counts)
 	var old = game.live
 	assert(old.history.size()==old.tick+1)
 	assert(old.aux!=[4,3])

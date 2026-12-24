@@ -13,6 +13,8 @@ var magnification = 1.0
 var texture
 var map
 var world
+var drawn_air = Vector2.ZERO
+var drawn_drones = []
 var mouse = Vector2(-1,-1)
 var reserved = []
 var captions = []
@@ -200,7 +202,7 @@ func _draw():
 			draw_dashed_line(ship,xy(c.fix),Color("ffcf7255"),1.2,4)
 		plot(c)
 	if s.sortie!=-1:
-		var a = xy(s.air)
+		var a = xy(drawn_air)
 		if s.sortie==world.ORBIT:
 			var center = xy(s.search)
 			draw_circle(center,world.SEARCH_RADIUS*NM*magnification,Color("92baff2a"))
@@ -216,7 +218,7 @@ func _draw():
 		if u.target==world.ORBIT or u.pending==world.ORBIT:
 			draw_arc(xy(u.area),1.25*NM*magnification,0,TAU,64,lime,1.6,true)
 		if u.target==-1: continue
-		var drone = xy(u.pos)
+		var drone = xy(u.pos if drawn_drones.is_empty() else drawn_drones[1 if is_same(u,s.wing) else 0])
 		var dest = xy(u.area) if u.target==world.ORBIT else (ship if u.target==-2 else xy(s.contacts[u.target].fix))
 		if drone.distance_to(dest)>1: draw_dashed_line(drone,dest,Color(lime,.6),1.5,5)
 		draw_circle(drone,7,Ink)

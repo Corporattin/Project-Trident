@@ -24,6 +24,8 @@ func run():
 		if game.live.result: break
 		await process_frame
 	assert(game.live.result=="Harbor secure")
+	assert(game.audio.counts.get("boost",0)+game.audio.counts.get("short",0)>0)
+	print("Launch effects ",game.audio.counts)
 	await snap("secure")
 	key(KEY_M)
 	for i in 3: await process_frame

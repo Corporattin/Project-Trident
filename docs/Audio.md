@@ -1,5 +1,22 @@
 # Trident sound design | Blue Current
 
+## Included effects and attribution
+
+[Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. No music or continuous environmental beds ship in this pass.
+
+| Source | Game files and duration | Use and edits |
+|---|---|---|
+| [Kenney, Interface Sounds 1.0](https://kenney.nl/assets/interface-sounds), [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | click_001 (100 ms), switch_002 (611 ms), select_003 (383 ms), confirmation_001 (290 ms), error_002 (165 ms), error_003 (533 ms) | Original Ogg files. Buttons, switches, selection, accepted and refused orders, then SOS. [Original license](../living/sfx/License.txt). |
+| [jasinski, Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves), [original recording](https://freesound.org/people/jasinski/sounds/18363/), CC0 | alkaibeach_01 (4 s) | First FLAC excerpt transcoded to stereo Vorbis. A wave rising at the bow can trigger it above five knots. Six seconds minimum between starts. |
+| [WuxiaScrub, Helicopter SFX](https://opengameart.org/content/helicopter-sfx), CC0 | rotor (7 s, looping from zero to end) | Excerpt of heli_0.ogg from 12 to 20 seconds with one second of equal-power overlap. Mono Vorbis. Recorded effect stands in for both aircraft types. |
+| [Michel Baradari, apollo-music.de, 4 projectile launches](https://opengameart.org/content/4-projectile-launches), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | flaunch (0.56 s), rlaunch (2.74 s) | WAVs attenuated, edges faded and transcoded to stereo Vorbis. Playback varies pitch. Keep this attribution in distributed builds. |
+
+The two synthetic launch effects are placeholders for naval equipment. The short cue plays for the point-defense ship. The area-defense ship and coastal battery use the longer cue with distinct playback rates. Live firing events trigger playback. Replays remain silent. A 240 ms real-time window groups salvos. Rotor volume depends on camera distance, chart view, pause and emergency priority. Pitch follows lift independently of tactical time. No real aircraft or weapon identification is implied.
+
+## Next original recordings
+
+Create original continuous beds as separate tracks. Record or generate clean hull wash, open-deck wind, distant machinery and propulsion separately. Check each loop for audible seams over two repeats, then blend by camera, speed and weather. Keep the future instrumental score independently adjustable. Start with a restrained 1980s synth pulse, warm electric piano, melodic bass, clean guitar and layered yacht-rock percussion. Reserve the high frequencies for alerts and keep music out of equipment recordings.
+
 ## First listening test
 
 Start a watch aboard Gravely. At rest, hear water against steel and a low machinery bed. Plot a course. The console confirms it immediately, then propulsion builds as speed increases. Switch to the deck and hear more wind and water. At 60x a distress call must still cut through once, at natural speed. Stop the ship and let the wash recede.
@@ -21,7 +38,7 @@ Keep the ocean and machinery believable. Give the command console its own 1980s 
 | identified | Clear electronic pulse | Under 500 ms. First positive ID on a watched lead |
 | distress | Urgent radio squelch and distinct alert burst | Under 1.5 s. Once per new SOS, with visual alert |
 
-These are production targets. No assets are included yet. Use original Sound effects or field recordings cleared for redistribution. Track source, rights, edits, duration and loop points per file. Do not distribute reference recordings. Use short WAV effects and Ogg Vorbis ambience. Test loading from Play.cmd on a clean checkout before relying on imported resources.
+These are the longer-term production targets. The table above lists the current implementation. Use original Sound effects or field recordings cleared for redistribution. Track source, rights, edits, duration and loop points per file. Do not distribute reference recordings. Keep original recordings separate from the runtime Ogg files. Test loading from Play.cmd on a clean checkout before relying on imported resources.
 
 ## Integration
 

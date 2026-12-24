@@ -193,11 +193,13 @@ func passing_spray(frames,sizes,t,light,scope):
 		mat.set_shader_parameter("intensity",smoothstep(2.,14.,speed)*(.92+.16*rain))
 		mat.set_shader_parameter("light",.2+.8*light)
 
+var bow_impact = 0.
 func bow_spray(t,speed,light):
 	var ratio = .54 if cutter else 1.
 	var bow = 73.*ratio
 	var height = swell(bow,0,t)
 	var impact = clampf(height-model.position.y-model.rotation.z*bow,-1.,1.)
+	bow_impact = impact
 	var force = smoothstep(3.,24.,speed)*(.75+.24*impact+.21*rain)
 	spray.visible = force>.01 and cam.position.length()<850.
 	if not spray.visible: return
@@ -235,7 +237,12 @@ var chop_gain = 1.
 var poses = {}
 var previewing = false
 
+var helm_heel = 0.
+var turn_demand = 0.
+
 func reset_motion():
+	helm_heel = 0.
+	turn_demand = 0.
 	poses.clear()
 	shelter = 0.
 	roughness_factor = 0.
@@ -287,6 +294,9 @@ func update_scene(t,dt,flying,menu):
 	var pitch_target = atan2(bow-stern,2*half_length)
 	var heave = swell(0,0,t)*.5+.25*(bow+stern)
 	ride(model,Vector3(heave,roll,pitch_target)*response,half_length*2.2,dt)
+	# Starboard turn raises the starboard rail. Damping lets the hull settle after helm amidships.
+	helm_heel = lerpf(helm_heel,turn_demand,1.-exp(-dt*1.75))
+	model.rotation.x += helm_heel
 	lift = move_toward(lift,1.0 if flying else 0.0,dt*.45)
 	heli.position = Vector3(-60+lift*lift*55,6.65+lift*34,34*lift)
 	if cutter:
@@ -304,7 +314,7 @@ func update_scene(t,dt,flying,menu):
 		focus *= .6
 	if follow and not menu:
 		focus = heli.global_position + Vector3(cos(angle),0,-sin(angle))*8
-		radius = 34
+		radius = 41
 		tilt = maxf(.16,pitch)
 	cam.position = focus+radius*Vector3(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
 	cam.look_at(focus)

@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal missile_launched(site)
+
 const SHIPS = ["Glasgow","Brilliant"]
 const SYSTEMS = ["Sea Dart","Sea Wolf"]
 const RANGE = [245,121]
@@ -149,6 +151,7 @@ func battery_step():
 		pick.busy = true
 		shots.append({"p":BATTERY,"track":pick,"ship":2,"aim":pick.p})
 		shore_stock -= 1
+		missile_launched.emit(2)
 		shore_wait = 33
 
 func advance():
@@ -203,6 +206,7 @@ func advance():
 			pick.busy = true
 			shots.append({"p":pos[j],"track":pick,"ship":j,"aim":pick.p})
 			ammo[j] -= 1
+			missile_launched.emit(j)
 			reload[j] = [36,16][j]+(10 if modules[j]==1 else 0)
 	if tracks.is_empty():
 		if wave == 3:

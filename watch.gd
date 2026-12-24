@@ -28,13 +28,17 @@ var smoke = []
 var flashes = []
 var kit_parts = []
 
+var audio = preload("res://living/console_audio.gd").new()
+
 func _ready():
+	add_child(audio)
 	sea.z_index = -2
 	add_child(sea)
 	sea.model.hide()
 	if coastal:
 		live = Fleet.new(1982,true)
 		build_harbor()
+	live.missile_launched.connect(audio.launch)
 	sea.visible = false
 	sea.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	sea.distance = 400
@@ -204,6 +208,7 @@ func view_mode(state):
 func reset_run(limited,keep=false):
 	var old = live
 	live = Fleet.new(77 if limited else 1982,coastal)
+	live.missile_launched.connect(audio.launch)
 	if limited: live.base_ammo = [7,7]
 	for i in 2: live.fit(i,old.modules[i] if keep else 0)
 	speed = 0
@@ -262,6 +267,9 @@ func fitting_input(e):
 					live.fit(row,j)
 
 func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F8:
+		audio.toggle()
+		return
 	if e is InputEventKey and e.pressed and e.keycode==KEY_F3:
 		get_tree().change_scene_to_file("res://living/Blue.tscn")
 		return

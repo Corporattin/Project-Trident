@@ -93,8 +93,17 @@
 - [ ] Profile frame times, investigate remaining horizon and shadow artifacts, add ship reflections and improve turn histories for other traffic. See docs/Ocean.md.
 - [ ] Finish atmospheric perspective, night lights and restrained interface glow.
 
+## Flight and ship motion
+
+- [x] Reproduce 115 m helicopter jumps at the two-second simulation boundary. Interpolate flight and camera positions on the ship clock. Measure steady flight and pause in living/aviation_test.gd.
+- [x] Separate drone-only and mixed aircraft choices in the briefing, model, commands, camera and save. Verify a mixed rescue and two-scout recovery.
+- [x] Add damped heel driven by actual turn rate and speed. Check a DDG turn and settling after a stop in living/wake_test.gd.
+- [ ] Evaluate sharper turn transitions, low-speed pivot behavior and deck recovery at high time compression. Tune knots and rudder response on both hulls.
+
 ## Audio foundation
 
 - [x] Define the first ten cues, event rules and listening checks in docs/Audio.md.
-- [ ] Produce and review five loops and five one-shots with source records.
-- [ ] Implement the mixer, event handling and volume controls in Blue Current. Verify at 1x and 60x.
+- [x] Source and credit initial console, alert, bow, rotor and missile effects. Verify playback and persisted mute.
+- [ ] Compare more authentic shipboard launch recordings against the two stylized launch samples. Add rotor start and shutdown, Kite motors and a wider pool of equipment sounds.
+- [ ] Create original ocean, wind, propulsion and machinery beds. Develop an original instrumental score separately.
+- [ ] Expand the mixer with independent volume controls and more event coverage in Blue Current. Verify at 1x and 60x.
