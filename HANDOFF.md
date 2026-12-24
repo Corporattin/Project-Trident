@@ -64,3 +64,10 @@ Follow ROADMAP.md for the priority visual, depth and shore-system work. Preserve
 2. Add variation to Southern Watch. The default seed is forgiving with every package. Check that improvements have tradeoffs across raid patterns.
 3. Expand sensor and aviation records with dated references. Improve vessel geometry and ocean-space tracking near land.
 4. Deepen civilian radio replies, verification and case generation. Link patrol outcomes to a longer campaign and resupply decisions.
+
+## M6A first scout
+
+Blue Current supports an optional Kite via the briefing. Q dispatches or retasks and G recovers. The version 1 save has an optional scout dictionary. Existing files default to no scout. The light scout has its own power supply, chart marker, last-fix orbit and reduced identification range in squalls. A spare is used at recovery even after a short flight. Port service refills a surviving scout. Reserve return is automatic. Simultaneous recovery priority is simplified. This iteration has one chart-only drone, no 3D model, free-area patrol editor, relief scheduler or user-defined automation.
+
+The dedicated living/kite_test.gd replay used isolated slots, checked both hulls, a legacy save without a scout, in-flight restore, ID beyond ship range, a mid-service save, relaunch, concurrent rescue and recovery. Reviewed loadout and rescue captures.
+All 18 checks passed in Verify.ps1.

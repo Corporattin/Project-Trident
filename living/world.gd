@@ -30,7 +30,7 @@ func _init(number=1,zone=-1,hull=0):
 	unit = ships()[hull]
 	rng.seed = number
 	s = {
-		"version":1, "zone":zone, "hull":hull, "service":0, "refilled":false, "inlet":-1,
+		"scout":new_scout(), "version":1, "zone":zone, "hull":hull, "service":0, "refilled":false, "inlet":-1,
 		"weather_y":rng.randi_range(12,36) if geo else 24, "number":number, "elapsed":0, "own":HOME, "speed":0.0, "set_speed":int(unit.cruise),
 		"course":-PI/2, "path":[], "follow":-1, "offset":1.35, "station":0, "turn":0, "fuel":100.0,
 		"contacts":[], "leads":[], "calls":[], "log":[], "result":"", "selected":0,
@@ -180,6 +180,7 @@ func port(idx):
 		note("En route to "+where.name+" anchorage.")
 		return "Press P again on arrival to replenish"
 	if s.refilled: return "Resupply already used"
+	if s.scout.target!=-1: return "Recover Kite before resupply"
 	if s.sortie!=-1: return "Recover aircraft before resupply"
 	stop()
 	s.service = s.elapsed+720
@@ -360,6 +361,7 @@ func traffic(seconds):
 				if s.follow==c.id:
 					stop()
 					note("Tracked vessel left the sector.",true)
+				if s.scout.target==c.id: s.scout.target = -2
 				if s.sortie==c.id:
 					s.sortie = -2
 				next = Vector2(fposmod(next.x,72),fposmod(next.y,48))
@@ -375,13 +377,81 @@ func traffic(seconds):
 			note("Collision with "+code(c.id)+". Engines stopped.",true)
 	s.random_state = rng.state
 
+static func new_scout():
+	return {"kit":0,"pos":HOME,"target":-1,"charge":0,"packs":0,"ready":0,"lost":false,"flights":0}
+
+func fit_scout(kit):
+	if s.elapsed or kit not in [0,1,2] or (kit==2 and s.hull==1): return false
+	s.scout = new_scout()
+	s.scout.kit = kit
+	s.scout.charge = 2700
+	s.scout.packs = kit
+	s.scout.pos = s.own
+	return true
+
+func scout_status():
+	var u = s.scout
+	if u.lost: return "LOST"
+	if u.target==-2: return "RETURN"
+	if u.target>=0:
+		return ("WATCH " if u.pos.distance_to(s.contacts[u.target].fix)<1 else "TO ")+code(u.target)
+	if u.ready>s.elapsed: return "SWAP %ds"%(u.ready-s.elapsed)
+	if u.charge<600: return "LOW"
+	return "READY"
+
+func scout_order(i):
+	var u = s.scout
+	if not u.kit or u.lost: return "No scout available"
+	if i==-2:
+		if u.target==-1: return "Kite already aboard"
+		u.target = -2
+		return "Kite returning to ship"
+	if s.service>0 or u.ready>s.elapsed or u.target==-2: return "Kite unavailable during service or return"
+	if u.target==-1 and (s.sortie==-2 or s.ready_at>s.elapsed): return "Deck busy with helicopter"
+	var c = s.contacts[i]
+	if not c.lock or c.kind==7: return "Select a surface track"
+	if u.charge<300+ceil((u.pos.distance_to(c.fix)+c.fix.distance_to(s.own))*40): return "Outside Kite return reserve"
+	if u.target==-1: u.flights+=1
+	u.target = i
+	return "Kite assigned to "+code(i)
+
+func fly_scout(seconds):
+	var u = s.scout
+	if not u.kit or u.lost: return
+	if u.target==-1:
+		u.pos = s.own
+		if u.ready and s.elapsed>=u.ready:
+			u.ready = 0
+			u.charge = 2700
+			note("Kite battery fitted. Ready.")
+		return
+	u.charge = maxi(0,u.charge-seconds)
+	if u.target>=0 and (u.charge<=240+u.pos.distance_to(s.own)*40 or not s.contacts[u.target].lock):
+		u.target = -2
+		note("Kite returning automatically.",true)
+	var aim = s.own if u.target==-2 else s.contacts[u.target].fix+Vector2.from_angle(s.elapsed*.025)*.32
+	u.pos = u.pos.move_toward(aim,seconds/40.0)
+	if u.target==-2 and u.pos==s.own and not (s.sortie==-2 and s.air.distance_to(s.own)<.5):
+		u.target = -1
+		if u.packs>0:
+			u.packs-=1
+			u.ready = s.elapsed+180
+			note("Kite aboard. Three-minute battery change.")
+		else: note("Kite aboard. No spare packs. Remaining charge retained.")
+	elif u.charge==0:
+		u.lost = true
+		u.target = -1
+		note("Kite lost. Battery exhausted.",true)
+
 func sense():
 	var air_id = 1.2 if geo and in_squall(s.air) else 2.0
 	for c in s.contacts:
 		var d = s.own.distance_to(c.pos)
 		var da = s.air.distance_to(c.pos) if s.sortie!=-1 else INF
 		# Port reports give coarse leads. Only local sensors give a live track.
-		var contact = d<=radar() or da<13 or event_active(c) or c.kind==7 or (not c.lead and c.id%3!=0)
+		var du = s.scout.pos.distance_to(c.pos) if s.scout.target!=-1 else INF
+		var scout_id = du < (.8 if geo and in_squall(s.scout.pos) else 1.6)
+		var contact = du<5 or d<=radar() or da<13 or event_active(c) or c.kind==7 or (not c.lead and c.id%3!=0)
 		if contact:
 			c.live = true
 			c.seen = s.elapsed
@@ -399,10 +469,10 @@ func sense():
 				c.lock = 1
 			elif not c.lead and s.elapsed-c.seen>=480:
 				c.lock = 0
-		if not c.known and c.kind!=7 and ((d<=visual_range() and clear(s.own,c.pos)) or da<air_id):
+		if not c.known and c.kind!=7 and ((d<=visual_range() and clear(s.own,c.pos)) or da<air_id or scout_id):
 			c.known = true
 			if c.lead:
-				note(code(c.id)+" • "+c.name+" identified. Hail for papers.",true)
+				note(("Kite • " if scout_id else "")+code(c.id)+" • "+c.name+" identified. Hail for papers.",true)
 			elif c.id==s.follow or c.id==s.selected:
 				note(code(c.id)+" • "+c.name+" identified.")
 		if c.kind==7:
@@ -580,6 +650,10 @@ func step(seconds=2):
 	s.elapsed += seconds
 	if s.service>0 and s.elapsed>=s.service:
 		s.refilled = true
+		if not s.scout.lost:
+			s.scout.charge = 2700
+			s.scout.ready = 0
+			s.scout.packs = s.scout.kit
 		s.service = 0
 		s.fuel = 100.0
 		s.air_left = int(unit.reserve)
@@ -587,6 +661,7 @@ func step(seconds=2):
 	traffic(seconds)
 	helm(seconds)
 	aircraft(seconds)
+	fly_scout(seconds)
 	sense()
 	if weather() and not s.forecast:
 		s.forecast = true
@@ -609,7 +684,7 @@ func evaluate_watch():
 		end_watch("Relieved of command")
 	elif s.elapsed>=LIMIT:
 		end_watch("Watch expired")
-	elif s.correct+s.errors>=3 and s.leads.all(func(id): return s.contacts[id].done) and s.saved+s.missed>=2 and s.sortie==-1:
+	elif s.correct+s.errors>=3 and s.leads.all(func(id): return s.contacts[id].done) and s.saved+s.missed>=2 and s.sortie==-1 and s.scout.target==-1:
 		end_watch("All cases closed")
 
 func save_slot(path):
@@ -634,6 +709,15 @@ func load_slot(path):
 		return false
 	if not data.has("zone"):
 		data.merge({"zone":-1,"hull":0,"service":0,"inlet":-1,"refilled":false,"weather_y":24})
+	data.merge({"scout":new_scout()})
+	if not data.scout is Dictionary: return false
+	var defaults = new_scout()
+	for k in defaults:
+		if typeof(data.scout.get(k))!=typeof(defaults[k]): return false
+	var u = data.scout
+	if u.target < -2 or u.target>=45 or u.kit<0 or u.kit>2 or (u.kit==2 and data.hull==1): return false
+	if u.target!=-1 and (not u.kit or u.lost): return false
+	if u.packs<0 or u.packs>u.kit or u.charge<0 or u.charge>2700 or not u.pos.is_finite(): return false
 	data.merge({"search":HOME, "leg":0, "ready_at":0, "air_heading":0.0})
 	if data.get("zone") not in [-1,0,1,2] or data.get("hull") not in [0,1]: return false
 	for k in s:

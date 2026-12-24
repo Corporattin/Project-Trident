@@ -159,3 +159,7 @@ Listing review only. No external files have been obtained, imported or tested. T
 1. Capture matching baseline and candidate views of open water, a shoal, a close pass, flight recovery, the squall, dusk and shore defence. Include both a clean camera and the regular interface. Inspect for scale jumps, shimmer, clipping, hidden contacts and readable alert states.
 2. Replay real inputs for anchoring, interdiction, rescue and escort success and failure. Check 1×, 5× and 60× patrols, pause, restore, air retasking and combat scrubbing. Preserve coverage of all 15 existing checks and extend `Verify.ps1` for the new cases. Use isolated saves.
 3. Establish frame time, draw calls and memory before replacing assets. Proposed target on the current RTX 3070 Ti is 60 fps at a true 1920 × 1080 render resolution, including the busy harbor. Record slow frames and compare identical cameras. This is a proposed target, with no new benchmark in this review.
+
+## M6A prototype update
+
+The first lightweight Kite is playable in Blue Current. The [controls](README.md#kite-reconnaissance) and [next steps](docs/DroneOperations.md) distinguish the current single-scout implementation from planned fleet operations.

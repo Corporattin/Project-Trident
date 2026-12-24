@@ -19,6 +19,7 @@ var sheet = Control.new()
 var regions = Sim.Map.regions()
 var units = Sim.ships()
 var zone = 0
+var kit = 0
 var hull = 0
 var area_texture
 var map_page = "brief"
@@ -89,6 +90,7 @@ func build_models():
 
 func begin(number):
 	world = Sim.new(number,zone,hull)
+	world.fit_scout(kit)
 	ocean.equip(hull==1)
 	ocean.lift = 0.0
 	auto_frame = true
@@ -135,6 +137,7 @@ func load_game():
 	hull = restored.s.hull
 	begin(restored.s.number)
 	world = restored
+	kit = s.scout.kit
 	ocean.lift = 0.0 if s.sortie==-1 else 1.0
 	paper.setup(world)
 	s.paused = true
@@ -278,15 +281,19 @@ func act(action):
 	match action:
 		"start": page = "brief"
 		"go": begin(menu_seed)
+		"scout": say(world.scout_order(i))
+		"recover": say(world.scout_order(-2))
 		"shuffle": menu_seed = randi_range(10000,99999)
 		"continue": page = ""
 		"restart":
 			zone = maxi(s.zone,0)
 			hull = s.hull
+			kit = s.scout.kit
 			menu_seed = randi_range(10000,99999)
 			page = "brief"
 		"retry":
 			hull = s.hull
+			kit = s.scout.kit
 			zone = s.zone
 			begin(s.number)
 		"map":
@@ -359,8 +366,11 @@ func act(action):
 		"release": say(world.resolve(i,false))
 		"assist": say(world.assist(i))
 		_:
+			if action.begins_with("kit"):
+				kit = int(action.substr(3))
 			if action.begins_with("ship"):
 				hull = int(action.substr(4))
+				if hull==1: kit = mini(kit,1)
 				ocean.equip(hull==1)
 			if action.begins_with("zone"):
 				zone = int(action.substr(4))
@@ -429,7 +439,7 @@ func _input(e):
 				if k==KEY_F2: act("watch")
 				if k==KEY_F6: act("harbor")
 			return
-		var keys = {KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
+		var keys = {KEY_Q:"scout",KEY_G:"recover",KEY_Z:"pair",KEY_D:"priority",KEY_I:"compact",KEY_M:"map",KEY_P:"port",KEY_HOME:"reset",KEY_V:"chart",KEY_F:"shadow",KEY_U:"station",KEY_H:"hail",KEY_A:"assist",KEY_B:"inspect",KEY_X:"stop",
 			KEY_L:"air",KEY_R:"recall",KEY_C:"cam",KEY_UP:"faster",KEY_DOWN:"slower",
 			KEY_1:"pick0",KEY_2:"pick1",KEY_3:"pick2",KEY_J:"log",KEY_F1:"help"}
 		if keys.has(k):
@@ -568,7 +578,7 @@ func _draw():
 		else:
 			deck_tags()
 		hud()
-	if fade>0 and page=="":
+	if fade>0 and page=="" and not s.scout.kit:
 		box(0,762,1280,38,Color("0c192f"))
 		box(21,772,4,17,GOLD)
 		label(39,786,"SIGNAL",14,GOLD)
@@ -627,14 +637,18 @@ func brief():
 	label(72,352,"PATROL SECTOR     /     72 × 48 NM",15,AQUA)
 	for i in 3:
 		btn(72+i*211,370,202,["Kingston","North coast","Port Antonio"][i],"zone"+str(i),1 if i==zone else 0,40)
-	for step in 3:
-		box(72,431+33*step,33,26,Color("16374a"))
-		label(79,450+33*step,"0"+str(step+1),14,AQUA)
-	label(119,451,"Follow the gold leads and hail after identification.",17)
-	label(119,484,"Board inside 1.5 nm. Seize unpermitted cargo only.",17)
-	label(119,517,"Answer both SOS calls. Assist within 1.7 nm and recover air.",17)
-	label(72,560,"Two wrong rulings end command. Read the team’s report before acting.",15,GOLD)
-	label(72,599,"F1   Orders       P   Port service       Space   Pause       F5   Save",15,AQUA)
+	label(72,445,"AIR DETACHMENT    /    "+vessel.aircraft+" INCLUDED",15,AQUA)
+	var cap = 3 if hull==0 else 2
+	label(553,445,"BAY   %d / %d"%[kit+1 if kit else 0,cap],15,GOLD)
+	for n in 3:
+		if n==2 and hull==1:
+			box(494,460,202,44,Color("111a2b"))
+			label(513,488,"Extended   /   No room",15,MUTED)
+		else:
+			btn(72+n*211,460,202,["Helicopter only","Kite   +   1 spare","Kite   +   2 spares"][n],"kit"+str(n),1 if kit==n else 0,44)
+	label(72,534,"KITE   /   45 min per pack     Q   Scout track     G   Recover" if kit else "Select Kite to observe a lead while your helicopter handles rescue.",16,GOLD)
+	label(72,572,"Follow three leads. Hail after ID. Board within 1.5 nm and check permits.",16)
+	label(72,600,"Assist both SOS calls within 1.7 nm. Recover all aircraft before 20:00.",16,MUTED)
 	btn(72,631,318,"Begin watch    /    Enter","go",1,54)
 	btn(402,631,169,"New seed","shuffle",0,54)
 	btn(582,631,110,"Back","menu",0,54)
@@ -906,6 +920,16 @@ func hud():
 	btn(1032,719,211,"On alert   /   "+s.assist,"assist_mode")
 	label(1035,706,"F5  Save    •    F9  Load",15,MUTED)
 	label(22,784,("Right-click   Course / follow      Shift   Append      1–3   Select lead      Tab   Time scale      Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     I   Fold panel     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
+
+	if s.scout.kit:
+		var u = s.scout
+		box(0,760,1280,40,Color("0b2036"))
+		label(21,786,"KITE    /    "+world.scout_status(),15,AQUA)
+		meter(204,778,78,u.charge/2700.0,GOLD if u.charge<600 else AQUA)
+		label(295,786,"%02d min    %d spare"%[ceili(u.charge/60.),u.packs],14)
+		btn(445,764,120,"Q   Retask" if u.target>=0 else "Q   Scout","scout",3,32)
+		btn(575,764,124,"G   Return","recover",0,32)
+		label(716,786,note if fade>0 else "Select a surface track to observe. Kite returns on reserve.",15,GOLD if fade>0 else MUTED,544)
 
 func closed():
 	return s.leads.filter(func(i): return s.contacts[i].done).size()

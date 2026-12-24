@@ -48,3 +48,8 @@
 - [ ] Recon UAV and crewed helicopter operating concurrently, including rescue diversion, recovery and save migration
 - [ ] USV harbor search and UUV seabed survey, mine contact and depth handling
 - [ ] One-way attack and loitering roles in fictional combat exercises, defensive layers and replay
+
+## Kite prototype
+- [x] Hull-limited scout presets, manual track assignment, concurrent helicopter rescue, battery swap and return
+- [x] Older save fallback and in-flight restore
+- [ ] Full vehicle roster, visible 3D drone, shared deck scheduler and optional patrol relief

@@ -37,7 +37,7 @@ func setup(w):
 		port = map.nearest_port(s.own)
 
 func included(c):
-	return c.lock>0 and (not priority or c.id==s.selected or c.id==s.follow or c.id==s.sortie or world.event_active(c) or (c.lead and not c.done))
+	return c.lock>0 and (not priority or c.id==s.selected or c.id==s.follow or c.id==s.sortie or c.id==s.scout.target or world.event_active(c) or (c.lead and not c.done))
 
 func fit_pair():
 	var track = s.contacts[s.selected].fix
@@ -207,6 +207,15 @@ func _draw():
 		draw_line(a-Vector2(9,0),a+Vector2(9,0),White,3)
 		draw_line(a-Vector2(0,9),a+Vector2(0,9),White,3)
 		tag(a,world.unit.aircraft,White)
+	if s.scout.target!=-1:
+		var drone = xy(s.scout.pos)
+		var dest = ship if s.scout.target==-2 else xy(s.contacts[s.scout.target].fix)
+		var lime = Color("baff79")
+		if drone.distance_to(dest)>1: draw_dashed_line(drone,dest,Color(lime,.6),1.5,5)
+		draw_circle(drone,7,Ink)
+		draw_arc(drone,7,0,TAU,6,lime,2,true)
+		draw_circle(drone,2,lime)
+		tag(drone,"KITE",lime,true)
 	tag(ship,world.unit.hull,Aqua,true)
 	for other in s.contacts:
 		if included(other) and other.id!=s.selected:

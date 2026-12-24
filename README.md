@@ -6,6 +6,14 @@ Run **Play.cmd** in this folder on Thomas's PC. It opens the Godot 4.8 standard 
 
 Accept the private repository invitation, then clone [Project Trident](https://github.com/Corporattin/Project-Trident) with GitHub Desktop. In Godot 4.8 standard, import the cloned project.godot, wait for asset import and press F5. The Windows scripts expect Godot on the desktop or a TRIDENT_GODOT path for verification. To contribute, fetch the latest master, create a branch, test your changes with Verify.ps1 on Windows and open a pull request. Keep saves, captures and generated caches out of commits.
 
+## Kite reconnaissance
+
+In the Blue Current briefing choose Helicopter only, Kite + 1 spare, or on Gravely only, Kite + 2 spares. The helicopter stays aboard in every preset. The bay counter represents additional scout storage. Thetis has two slots and Gravely has three. The scout occupies one and each spare takes one.
+
+Select a surface track and press **Q** to launch or retask. Kite flies to the last fix and circles it. The green hexagon on the chart shows the drone. Select a different case or SOS without changing its mission. Use **L** and **R** independently for the helicopter. Kite can identify contacts, but rescue, hailing and boarding still require the appropriate crewed units.
+
+Press **G** to return Kite to the moving ship. It also returns on reserve or loss of the assigned track. A pack provides up to 45 simulated minutes including transit. Landing automatically consumes one available spare for a three-minute swap. With no spares it retains the remaining charge. Recover both aircraft to resupply in port or finish all objectives. G still controls the battery in Harbor Shield.
+
 ## First watch
 
 In Blue Current, press **O** to inspect the selected visible vessel through magnified optics. Press **O** again to return to the orbit camera. **F4** toggles an unobstructed deck view. **V** switches back to the chart. Optics do not identify unknown traffic. The seabed is an illustrative estimate from broad geographic depth bands and shore distance. Do not use it for navigation.
