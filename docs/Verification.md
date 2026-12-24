@@ -30,3 +30,9 @@ The runner checks first-line SceneTree and test-base declarations in the root an
 - Watch a full airborne orbit in rough weather at normal speed. Retask and switch scouts, lose and reacquire a contact, then recover both. Review clipping and jitter with the HUD off.
 - Compare perceived ship movement with labels hidden. Profile real frame times in the harbor and over open water separately from fixed-step replays.
 - Follow [Audio](Audio.md) for speaker and headphone checks. The mixer test detects output and counts events. It cannot judge timbre, fatigue or audible loop seams. The aviation replay adjusts Machinery with mouse input, verifies bus gain, reloads preferences, checks bus teardown and tests rapid clicks, mute and reset. The automation also checks shelter and propulsion playback, chart attenuation, F8 loop shutdown and Kite motor gain at both frame rates. Listen manually to transitions, radio priority and coastal ignition.
+
+## Spatial audio and score checks
+
+The aviation replay checks eight loops, Music level and routing, opposing pan directions, distance attenuation, launch and recovery, muted playback, safe Kite return and title-to-patrol transition. Fleet and harbor replays require hit and interception cues and check event counts during review and mute.
+
+A separate Godot master capture on 2026-12-24 ran for 15 seconds from home through briefing, patrol and helicopter follow. At 48 kHz stereo it returned 720,384 frames, zero dropped and 0.2364 absolute peak. This samples a single route. Compare rotor prominence on speakers and headphones and audition heavy simultaneous combat separately.

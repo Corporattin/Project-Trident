@@ -38,7 +38,8 @@ func _ready():
 	if coastal:
 		live = Fleet.new(1982,true)
 		build_harbor()
-	live.missile_launched.connect(audio.launch)
+	live.missile_launched.connect(sound_launch)
+	live.impact.connect(sound_impact)
 	sea.visible = false
 	sea.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	sea.distance = 400
@@ -122,6 +123,16 @@ func ball(color,unlit):
 	sphere.material_override = mat
 	sea.view.add_child(sphere)
 	return sphere
+
+func sound_launch(site):
+	if review>=0: return
+	var position_3d = offset(Fleet.BATTERY if site==2 else live.pos[site])
+	audio.launch(site,sea.cam.to_local(position_3d) if cinema else position_3d)
+
+func sound_impact(hit,point):
+	if review>=0: return
+	var local = sea.cam.to_local(offset(point)) if cinema else offset(point)
+	audio.impact(hit,local)
 
 func offset(p):
 	var delta = (p-f.pos[2 if follow_mercy else active])*1.55
@@ -208,7 +219,8 @@ func view_mode(state):
 func reset_run(limited,keep=false):
 	var old = live
 	live = Fleet.new(77 if limited else 1982,coastal)
-	live.missile_launched.connect(audio.launch)
+	live.missile_launched.connect(sound_launch)
+	live.impact.connect(sound_impact)
 	if limited: live.base_ammo = [7,7]
 	for i in 2: live.fit(i,old.modules[i] if keep else 0)
 	speed = 0

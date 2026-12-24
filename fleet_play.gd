@@ -70,6 +70,7 @@ func run():
 		if game.live.result: break
 		await process_frame
 	assert(game.live.result=="Ship lost")
+	assert(game.audio.counts.get("hullhit",0)>0)
 	key(KEY_L)
 	assert(game.fitting and not game.live.result)
 	key(KEY_1)

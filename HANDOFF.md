@@ -1,12 +1,16 @@
 # Coastal Watch | alpha handoff
 
+## Spatial audio and music
+
+F7 includes Music. Enter Blue Current to hear the title fade into the patrol cue, then launch and recover aircraft. Strong bow strikes add spray and squalls add rain. Southern Watch and Harbor Shield now distinguish launches, successful intercepts and hull hits. The nearest Kite supplies one motor layer. Fleet sounds use stereo placement at event time. See [Audio](docs/Audio.md) for exact behavior.
+
 ## Mixer update
 
 F7 opens the live mix on the home screen. Use the segmented meters or +/- buttons. Reset restores levels and leaves F8 unchanged. The aviation replay checks rapid adjustments, silence, reload in a second controller, bus cleanup and reset. Exercise levels are configured from home.
 
 ## Original sound pass
 
-See [Audio](docs/Audio.md) for the 11 new runtime files, source prompts and listening route. F8 is shared across modes. Check the change from port to sea, then full chart, Kite follow and a new distress call. Remaining work includes above-water layers, off-camera drone distance, speaker calibration and a separate optional score.
+See [Audio](docs/Audio.md) for the 11 new runtime files, source prompts and listening route. F8 is shared across modes. Check the change from port to sea, then full chart, Kite follow and a new distress call. Speaker calibration remains open.
 
 ## Verification refresh
 

@@ -51,6 +51,7 @@ func order(k):
 	if phase == 0 and k in [KEY_1,KEY_2,KEY_3]:
 		sel = k-KEY_1
 	if phase == 0 and k == KEY_L:
+		if not airborne: audio.event("spinup",-22.)
 		airborne = true
 		task = sel
 		status = "Seahawk en route to T0%d."%(sel+1)
@@ -241,6 +242,7 @@ func advance(dt):
 		if air == ship:
 			task = -1
 			phase = 5
+			audio.event("spindown",-20.)
 			airborne = false
 			status = "Cargo seized. Aircraft recovered."
 

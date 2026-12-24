@@ -10,7 +10,7 @@ Open **F7 Audio mix** on the home screen. During Blue Current press Escape to re
 
 ## Included effects and attribution
 
-[Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. Six continuous layers follow the listener. Music is reserved for a separate pass.
+[Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. Eight continuous effects follow the listener. The Music channel carries two independent instrumental cues.
 
 | Source | Game files and duration | Use and edits |
 |---|---|---|
@@ -21,18 +21,53 @@ Open **F7 Audio mix** on the home screen. During Blue Current press Escape to re
 
 The two synthetic launch effects are placeholders for naval equipment. The short cue plays for the point-defense ship. The area-defense ship uses the longer cue. The coastal battery has its own original ignition transient. Live firing events trigger playback. Replays suppress launch events and retain quiet background ambience. A 240 ms real-time window groups salvos. Rotor volume depends on camera distance, chart view, pause and emergency priority. Pitch follows lift independently of tactical time. No real aircraft or weapon identification is implied.
 
+## Spatial mix and original score | 2026-12-24
+
+Select **F7 → Music** at home. Use minus to reach zero to silence both tracks while keeping gameplay sounds. F8 silences everything. Blue Current plays **Sundown** during the title and briefing, then fades into **Night Watch** at patrol start. Both play once per visit at real speed. Returning to the menu or unmuting can start the current cue again. Pausing or receiving a distress alert reduces music by 12 dB. The fleet exercises have no score.
+
+The active camera supplies left/right direction for helicopters, the nearest visible Kite, deck handling, spray and cinematic fleet events. The chart centers aircraft and deck sources. Fleet tactical audio uses the map relative to the followed ship. Launch and impact positions are sampled at the event. Distance reduces gain. Stereo panning does not simulate occlusion, acoustic travel time or surround. Island Passage has startup and shutdown cues without the full tracking model.
+
+| Runtime Ogg | Source edit | Trigger |
+|---|---|---|
+| sundown | First 61 s, unused quiet tail removed | Title and briefing, warm electric piano, melodic bass and guitar |
+| nightwatch | 72 s with a four-second fade | Quieter patrol opening, leaves room for the radio |
+| rainsteel, turbine | First 17 s each, 1.2 s overlap, 15.8 s loops | Squall exposure and propulsion load respectively |
+| spray | First 5 s | Strong bow impacts above 12 knots, shared wash cooldown |
+| spinup, spindown | 6 s and 9 s, shutdown reversed, softened edges | Successful takeoff and return, never retasking or loading an airborne save |
+| dock | 4 s, softened edges | Either Kite safely returns, excluding battery loss |
+| airburst | First 3 s | Successful interception, grouped over 270 ms |
+| hullhit | First 4 s | Damage event, takes priority over group cooldown |
+
+All ten assets are original OpenAI Sound generations from text alone. Edited as stereo 44.1 kHz Vorbis using the same gain limits as v1. No game files or outside recordings supplied as source audio. Private masters stay outside the repository.
+
+<details>
+<summary>Production prompts for the spatial mix and score</summary>
+
+- **sundown** (86 s) Original instrumental video game main theme, Caribbean dusk on a naval patrol in 1985. Smooth melodic yacht rock meets neon synthwave, 100 BPM. Warm electric piano opening over a tight layered kick and soft syncopated percussion, expressive melodic bass and clean chorus guitar, airy analog pads. A singable lead synth hook rises into a brighter, wider chorus, then a relaxed guitar response, resolves gently with a short natural tail. Spacious polished stereo, no vocals or effects.
+- **spray** (7 s) Single sharp rush of seawater bursting up against the bow of a fast boat close to the listener then a fine spray hissing back down into quiet, no engine or music.
+- **rainsteel** (18 s) Field recording from an open ship deck in a sudden tropical shower. Dense rain patter on sheet steel and individual bright drops hitting metal, consistent from start to finish for looping. No thunder, speech or music.
+- **turbine** (18 s) Steady turbine engine at constant cruising speed recorded near a ship funnel. Rich smooth mechanical whine over low continuous rushing exhaust, constant RPM, seamless loop, no voices or music.
+- **spinup** (8 s) Helicopter starting up, turbine starter whine ramps from low to high and slow rotor slaps accelerate, close exterior perspective. No speech or music.
+- **spindown** (9 s) Helicopter engine cuts off immediately, turbine whine rapidly descends and rotor beats slow to a quiet stop in nine seconds. No voices or music.
+- **dock** (4 s) Small electric drone lands on metal deck with a light double clack, electric propellers spin down quickly into silence. No music.
+- **hullhit** (6 s) Single heavy explosive impact against a large steel hull, sharp low boom, rattling metal debris clanging and settling into quiet, dry close perspective, no speech or music.
+- **airburst** (4 s) A single distant aerial detonation over the ocean, crisp cracking pop followed by low brief hollow boom fading into quiet, no music.
+- **nightwatch** (72 s) Original understated instrumental patrol underscore for an eighties Caribbean naval strategy game, 86 BPM. Spacious and slightly mysterious at dusk, soft analog synth pulse and warm electric piano, restrained syncopated yacht rock bass, brushed percussion, distant clean guitar harmonics. Open quietly, develop a gentle melodic refrain halfway, then strip back to an unhurried natural resolution. Light dynamics to leave room for radio alerts. No speech, vocals, sound effects or environmental noises.
+
+</details>
+
 ## Original effects v1 | 2026-12-24
 
 OpenAI Sound, text prompts only, no uploaded or extracted game recordings. These are designed effects, not measurements of named equipment. The [Norwegian ferry field recording description](https://freesound.org/people/hajohansen/sounds/758917/) informed the balance between water and mechanical noise. No samples from the reference. Runtime files are stereo Vorbis at 44.1 kHz. Masters remain outside the repository. The first marine and machinery sessions did not transfer and are excluded.
 
 | Area | Active cues and controls | Next listening pass |
 |---|---|---|
-| Home, briefing and refit | Reduced cruising mix behind menus. Package switches use relay, speed controls use detent, camera and map use selector. | Check fatigue over repeated refits. Reserve space for a separate optional theme. |
-| Blue Current and departure | Port water follows shelter. Submerged bow and propeller layers rise with speed. Air rush increases in squalls. | Add rain on steel and compare against quieter open water. |
+| Home, briefing and refit | Reduced cruising mix behind menus. Package switches use relay, speed controls use detent, camera and map use selector. | Check fatigue over repeated refits. Check the transition into Night Watch. |
+| Blue Current and departure | Port water follows shelter. Submerged bow and propeller layers rise with speed. Air rush increases in squalls. | Compare rain on steel against quieter open water. |
 | Chart and split view | Full chart lowers exterior levels 15 dB and brings up the equipment rack. One listener in split view. | Compare chart and deck levels on headphones. |
-| Flight deck | Kite tracking opens the motor and slipstream mix. Following either aircraft attenuates hull noise. Helicopter remains distance based. | Add launch, recovery and servicing events, then spatialize off-camera drones. |
+| Flight deck | Kite tracking opens the motor and slipstream mix. Following either aircraft attenuates hull noise. Helicopter remains distance based. | Add battery servicing and independent motors for simultaneous Kites. |
 | Island Passage | Sheltered cruise or idle based on navigation state. F8 available. | Map throttle steps to actual speed and add boarding equipment. |
-| Southern Watch and Harbor Shield | Tactical rack or cinematic exterior, harbor shelter on the coastal scenario. Ship movement uses a binary cruising approximation. Coastal ignition distinct from both ship launchers. | Check salvos against orders, add distant interception and damage sounds. |
+| Southern Watch and Harbor Shield | Tactical rack or cinematic exterior, harbor shelter on the coastal scenario. Ship movement uses a binary cruising approximation. Coastal ignition distinct from both ship launchers. | Check salvos against orders and impact tails. |
 | Emergency and debrief | Radio squelch layered under new distress alerts. Emergency and pause each reduce beds 12 dB. | Add first identification, safe resolution and debrief cues without replaying old events. |
 
 ### Integrated asset register
@@ -68,7 +103,7 @@ Original stereo field recording sound effects library for a naval game. Separate
 
 ## Next original recordings
 
-Refine the submerged perspective with separate above-water hull wash, open-deck wind and turbine layers. Check each loop for audible seams over two repeats, then blend by camera, speed and weather. Keep the future instrumental score independently adjustable. Start with a restrained 1980s synth pulse, warm electric piano, melodic bass, clean guitar and layered yacht-rock percussion. Reserve the high frequencies for alerts and keep music out of equipment recordings.
+Compare cutter and destroyer propulsion, record more deck servicing variations and expand the two opening cues into a longer adaptive score. Preserve unscored stretches for situational awareness.
 
 ## First listening test
 
@@ -95,7 +130,7 @@ These are the longer-term production targets. The table above lists the current 
 
 ## Integration
 
-1. Add one audio controller owned by the active scene. Maintain separate saved levels for each mixer group. Reserve Radio and Music for later. Keep headroom and briefly lower the beds for urgent calls.
+1. Add one audio controller owned by the active scene. Maintain separate saved levels for each mixer group. Keep radio on Alerts. Keep headroom and briefly lower the beds for urgent calls.
 2. In living/bridge.gd, blend the beds using actual speed, weather and camera. Split view uses one listener. Chart view softens exterior noise. Pause softens continuous sounds and leaves UI feedback available. Crossfade existing loops instead of restarting them.
 3. Use structured outcomes from commands and living/world.gd events. Collect events across every simulation step before rendering so a later message cannot overwrite an SOS. Never infer an event from displayed text. Prioritize distress, group routine IDs during time compression and deduplicate by watch, event type and contact. Do not trigger selection and acceptance together for one click.
 4. Use real time for playback, fades and rate limits. On restore, initialize from current state without replaying old alerts. Clear pending audio and release players on scene exit. A missing file should leave its channel silent and log one warning. Keep the simulation and visual cues fully usable when muted.
@@ -108,7 +143,7 @@ These are the longer-term production targets. The table above lists the current 
 
 ## Following passes
 
-Differentiate Gravely and Thetis propulsion. Add squall wind and rain, helicopter rotor transitions, Kite motors and deck handling. Then add radio calls, combat alerts and distant effects, followed by adaptive music. Keep the original visual alerts and captions available.
+Differentiate Gravely and Thetis propulsion. Refine squall intensity, rotor balance and Kite deck handling. Then add radio calls, combat alerts and distant effects, followed by adaptive music. Keep the original visual alerts and captions available.
 
 ## Sound palette and triggers
 
@@ -147,7 +182,7 @@ Generate each layer separately, without music, narration or unrelated sounds unl
 - Match the dense mechanical visuals and 1980s neon interface with tactile analog controls, soft relays and restrained electronic tones. Keep the ocean natural and spacious; a quiet bridge should not sound like an arcade.
 - Generate two or three variants per important asset and audition against the existing cleared recordings. Prefer subtle, original sounds over imitation of a known game, artist, real voice or recording.
 - Record the prompt, generation date, source/service, output filename, intended use, revision, provenance/rights review, edits and loop points in the asset register. Keep original masters separate from runtime Ogg files and preserve existing license credits. Review applicable terms and distribution rights before inclusion in a shared build.
-- Prepare and audition the asset offline, then integrate the accepted version through the existing audio controller. Keep ambience, machinery, interface, alerts and optional narration independently adjustable. Optional instrumental score remains a separate later pass, never baked into sound effects.
+- Prepare and audition the asset offline, then integrate the accepted version through the existing audio controller. Keep ambience, machinery, interface, alerts and optional narration independently adjustable. Keep the score separate from effects.
 - The game must continue to run without internet access, API credentials or the sound-generation feature. If generation is unavailable, retain the existing cleared asset or silence until a suitable replacement is approved.
 
 ### Audio-only acceptance gates

@@ -17,7 +17,15 @@ func run():
 		if cue in required_cues:
 			assert(clip.loop==(cue=="rotor"))
 	if p.audio.muted: key(KEY_F8)
-	assert(p.audio.beds.size()==6)
+	assert(p.audio.beds.size()==8)
+	assert(p.audio.sources.sundown.playing)
+	assert(p.audio.direction(Vector3.LEFT)<0 and p.audio.direction(Vector3.RIGHT)>0)
+	p.audio.impact(false,Vector3(-100,0,0))
+	var nearby = p.audio.sources.airburst.volume_db
+	assert(p.audio.pans.airburst.pan<0)
+	p.audio.impact_wait = 0.
+	p.audio.impact(false,Vector3(800,0,0))
+	assert(p.audio.pans.airburst.pan>0 and p.audio.sources.airburst.volume_db<nearby)
 	mouse(161,648)
 	await RenderingServer.frame_post_draw
 	assert(p.mix_open)
@@ -25,7 +33,7 @@ func run():
 	await snap("audio-mix")
 	var bus = AudioServer.get_bus_index(p.audio.routes.Machinery)
 	assert(p.audio.levels.Machinery==40 and is_equal_approx(AudioServer.get_bus_volume_db(bus),linear_to_db(.4)))
-	assert(p.audio.levels.Environment==100 and p.audio.point_defense.bus!=p.audio.controls.bus)
+	assert(p.audio.levels.Environment==100 and AudioServer.get_bus_send(AudioServer.get_bus_index(p.audio.point_defense.bus))==p.audio.routes.Combat)
 	var prefs = ConfigFile.new()
 	assert(prefs.load(p.audio.settings)==OK and prefs.get_value("levels","Machinery")==40)
 	var before = AudioServer.bus_count
@@ -36,7 +44,9 @@ func run():
 	assert(AudioServer.bus_count==before)
 	for i in 4: mouse(784,319)
 	assert(AudioServer.is_bus_mute(bus))
-	mouse(1090,579)
+	mouse(894,559)
+	assert(p.audio.levels.Music==40)
+	mouse(1090,626)
 	assert(not AudioServer.is_bus_mute(bus) and p.audio.levels.Machinery==100)
 	mouse(1100,319)
 	assert(p.audio.levels.Machinery==100)
@@ -47,11 +57,12 @@ func run():
 	var calm = p.audio.beds.flight.volume_db
 	p.audio.soundscape(2.,24.,0.,1.,false,false,false,false)
 	assert(p.audio.beds.shaft.playing and p.audio.beds.flight.volume_db>calm)
+	assert(p.audio.beds.rainsteel.playing and p.audio.beds.turbine.playing)
 	var deck = p.audio.beds.shaft.volume_db
 	p.audio.soundscape(2.,24.,0.,1.,true,false,false,false)
 	assert(p.audio.beds.shaft.volume_db<deck and p.audio.beds.cic.volume_db>-20.)
 	p.audio.water(3.,.8,22.,true,false)
-	assert(p.audio.wash.playing)
+	assert(p.audio.wash.playing and p.audio.sources.spray.playing)
 	var hits = p.audio.counts.wash
 	p.audio.water(1.,.9,22.,true,false)
 	assert(hits==p.audio.counts.wash)
@@ -73,6 +84,8 @@ func run():
 	mouse(732,735)
 	assert(s.sortie==0 and p.ocean.follow and s.rate==0 and not s.paused)
 	for i in 108: await process_frame
+	assert(p.audio.sources.nightwatch.playing and p.audio.sources.nightwatch.bus==p.audio.routes.Music)
+	assert(p.audio.counts.spinup==1 and not p.audio.sources.sundown.playing)
 	assert(p.audio.blades.playing and p.audio.counts.rotor==1)
 	var peak = 0.
 	for pair in tap.get_buffer(tap.get_frames_available()):
@@ -97,7 +110,7 @@ func run():
 	var time = s.elapsed
 	key(KEY_F8)
 	await RenderingServer.frame_post_draw
-	assert(not p.audio.blades.playing and s.sortie==0)
+	assert(not p.audio.blades.playing and not p.audio.sources.nightwatch.playing and s.sortie==0)
 	key(KEY_F8)
 	await RenderingServer.frame_post_draw
 	assert(s.elapsed==time and p.audio.blades.playing and p.audio.counts.rotor==2)
@@ -112,7 +125,7 @@ func run():
 	key(KEY_F5)
 	key(KEY_F9)
 	await process_frame
-	assert(p.audio.counts.distress==1)
+	assert(p.audio.counts.distress==1 and p.audio.counts.spindown==1)
 	DirAccess.remove_absolute(p.slot)
 	key(KEY_ESCAPE)
 	await RenderingServer.frame_post_draw
@@ -130,5 +143,10 @@ func run():
 	assert(p.kite_cam and not p.deck_kite.visible and s.scout.target==0 and s.sortie==-1)
 	key(KEY_R)
 	assert(s.scout.target==-2)
+	for i in 40:
+		if s.scout.target==-1: break
+		fast()
+		await process_frame
+	assert(s.scout.target==-1 and not s.scout.lost and p.audio.counts.dock==1)
 	print("Flight and audio passed")
 	quit()

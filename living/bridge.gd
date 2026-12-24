@@ -375,7 +375,13 @@ func _process(dt):
 			prior_contacts.resize(s.contacts.size())
 			for c in s.contacts: prior_contacts[c.id] = c.pos
 			var calls = s.calls.size()
+			var airborne = s.sortie!=-1
+			var scout_out = s.scout.target!=-1
+			var wing_out = s.wing.target!=-1
 			world.step()
+			if airborne and s.sortie==-1 and s.air_left>0: audio.event("spindown",-20.)
+			if (scout_out and s.scout.target==-1 and not s.scout.lost) or (wing_out and s.wing.target==-1 and not s.wing.lost):
+				audio.event("dock",-14.)
 			if queue_banner!=null and queue_banner.pending==-1:
 				var id = "Kite B" if is_same(queue_banner,s.wing) else "Kite A"
 				if fade>0: say(id+"   /   "+world.scout_status(queue_banner))
@@ -623,7 +629,12 @@ func render_ocean(dt):
 	var speed = 21. if showcase else sailing_speed
 	ocean.bow_spray(scenery,speed,light)
 	var exterior = showcase or ((not chart or chart_scale()<1.) and not (kite_cam or ocean.follow or optics))
+	var deck_point = Vector3(-30,5.12,0) if ocean.cutter else Vector3(-60,6.88,0)
+	var bow_point = Vector3(36 if ocean.cutter else 65,3,0)
+	audio.perspective(dt,ocean.cam,ocean.heli,[kite_body,other_kite],
+		ocean.model.to_global(deck_point),ocean.model.to_global(bow_point),chart and chart_scale()>=1.)
 	audio.soundscape(dt,speed,protection,ocean.rain,chart and chart_scale()>=1.,kite_cam or ocean.follow,kite_cam,s.paused and not showcase,showcase)
+	audio.score(dt,"sundown" if showcase else "" if s.result else "nightwatch",s.paused and not showcase)
 	audio.water(dt,ocean.bow_impact,speed,exterior,s.paused and not showcase)
 	var range_m = ocean.cam.global_position.distance_to(ocean.heli.global_position)
 	audio.helicopter(dt,ocean.lift if embarked and not showcase else 0.,range_m,chart,s.paused)
@@ -826,7 +837,9 @@ func act(action):
 			frame_target()
 		"hail": say(world.hail(i))
 		"air":
+			var starting = s.sortie==-1
 			say(world.launch(i))
+			if starting and s.sortie!=-1: audio.event("spinup",-22.)
 			audio.play("accept" if world.dispatch_accepted else "reject")
 		"recall": say(world.recall())
 		"inspect": say(world.board(i))
@@ -991,7 +1004,10 @@ func _input(e):
 		if world.geo:
 			var local = chart_local(p)
 			if e.button_index==2 and e.ctrl_pressed:
-				if s.has_helo: say(world.search_area(paper.inverse(local)))
+				if s.has_helo:
+					var starting = s.sortie==-1
+					say(world.search_area(paper.inverse(local)))
+					if starting and s.sortie!=-1: audio.event("spinup",-22.)
 				else: scout_feedback(world.scout_order(Sim.ORBIT,paper.inverse(local)))
 				return
 			if e.button_index in [4,5]:
@@ -1105,7 +1121,7 @@ func _draw():
 		label(513,71,note,16,GOLD,505)
 
 func mix_panel():
-	panel(594,130,620,492)
+	panel(594,130,620,540)
 	box(594,130,620,3,AQUA)
 	label(626,176,"AUDIO MIX",24,WHITE)
 	label(858,174,"MUTED   /   F8" if audio.muted else "LIVE",15,PINK if audio.muted else AQUA)
@@ -1123,8 +1139,8 @@ func mix_panel():
 			buttons.append([rect,"level/"+group+"/"+str((j+1)*10),page])
 		btn(1076,y,34,"+","level/"+group+"/+10",0,32)
 		label(1129,y+22,str(value)+"%",15,tone)
-	label(626,586,"Saved automatically across exercises",15,MUTED)
-	btn(1034,562,148,"Reset levels","defaults")
+	label(626,634,"Saved automatically across exercises",15,MUTED)
+	btn(1034,610,148,"Reset levels","defaults")
 
 func home():
 	box(0,0,1280,800,Color("090a1c20"))

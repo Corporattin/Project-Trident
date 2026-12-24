@@ -113,8 +113,12 @@
 
 - [x] Define the first ten cues, event rules and listening checks in docs/Audio.md.
 - [x] Source and credit initial console, alert, bow, rotor and missile effects. Verify playback and persisted mute.
-- [ ] Compare more authentic shipboard launch recordings against the two stylized launch samples. Add rotor start and shutdown, Kite recovery and a wider pool of equipment sounds.
+- [ ] Compare more authentic shipboard launch recordings against the two stylized launch samples. Expand equipment variations.
 - [x] Integrate six original environmental and aircraft loops, physical controls, radio and shore launch.
-- [ ] Validate on speakers and headphones. Develop an original instrumental score separately.
-- [x] Add seven independent saved levels and separate point defense from console feedback.
+- [ ] Validate on speakers and headphones. Compare rotor and instrument balance in flight.
+- [x] Add eight independent saved levels and separate point defense from console feedback.
 - [ ] Expand event coverage in Blue Current. Verify at 1x and 60x.
+
+- [x] Pan aircraft and fleet events, attenuate by distance and separate live damage and interception events from replay.
+- [x] Add helicopter transitions, Kite recovery, rain on steel, spray, turbine and the Sundown / Night Watch instrumental pair.
+- [ ] Separate both simultaneous drone motors, compare ship classes and extend the score beyond opening cues.

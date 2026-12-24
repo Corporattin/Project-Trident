@@ -1,6 +1,7 @@
 extends RefCounted
 
 signal missile_launched(site)
+signal impact(hit,point)
 
 const SHIPS = ["Glasgow","Brilliant"]
 const SYSTEMS = ["Sea Dart","Sea Wolf"]
@@ -111,6 +112,7 @@ func close_defence():
 		pulse(pos[i],pick.p,"ffdf91" if local else "bdacff")
 		logbook.push_front(SHIPS[i]+"  /  "+FITS[modules[i]]+(" stopped" if success else " failed"))
 		if success:
+			impact.emit(false,pick.p)
 			tracks.erase(pick)
 			kills[i] += 1
 			aux_kills[i] += 1
@@ -165,6 +167,7 @@ func advance():
 	for t in tracks.duplicate():
 		t.p = t.p.move_toward(pos[t.target],1.6)
 		if t.p.distance_to(pos[t.target]) < 10:
+			impact.emit(true,t.p)
 			hp[t.target] -= 1
 			pulse(t.p,pos[t.target],"ff725a")
 			logbook.push_front(("Mercy" if t.target==2 else SHIPS[t.target])+"   /   Hit")
@@ -185,6 +188,7 @@ func advance():
 			if rng.randf() < [0.71,0.84,0.79][s.ship]:
 				if s.ship==2: shore_stops += 1
 				else: kills[s.ship] += 1
+				impact.emit(false,s.p)
 				pulse(s.p,s.p,"4affdf")
 				tracks.erase(t)
 				logbook.push_front(system+"   /   Intercept")
