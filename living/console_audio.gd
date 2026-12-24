@@ -1,6 +1,12 @@
 extends Node
 
+const BEDS = ["port","flight","cic","shaft","seafoam","kite"]
+var beds = {}
+var radio = AudioStreamPlayer.new()
 const CLIPS = {
+	"port":"port", "flight":"flight", "cic":"cic", "shaft":"shaft",
+	"seafoam":"seafoam", "kite":"kite", "battery":"battery", "radio":"radio",
+	"detent":"detent", "relay":"relay", "selector":"selector",
 	"wash":"alkaibeach_01", "rotor":"rotor", "boost":"rlaunch", "short":"flaunch",
 	"key":"click_001", "toggle":"switch_002", "accept":"confirmation_001",
 	"reject":"error_002", "select":"select_003", "distress":"error_003"
@@ -18,6 +24,8 @@ var emergency = AudioStreamPlayer.new()
 var counts = {}
 
 func _ready():
+	add_child(radio)
+	radio.volume_db = -21.
 	add_child(blades)
 	add_child(launcher)
 	launcher.max_polyphony = 3
@@ -35,12 +43,22 @@ func _ready():
 		var path = "res://living/sfx/"+CLIPS[cue]+".ogg"
 		var clip = AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
 		if clip:
-			clip.loop = cue=="rotor"
+			clip.loop = cue=="rotor" or cue in BEDS
+			if cue in BEDS:
+				var layer = AudioStreamPlayer.new()
+				layer.stream = clip
+				layer.volume_db = -70.
+				add_child(layer)
+				beds[cue] = layer
 			streams[cue] = clip
 		else: push_warning("Missing effect "+path)
 
 func toggle():
 	muted = not muted
+	radio.stop()
+	for layer in beds.values():
+		layer.stop()
+		layer.volume_db = -70.
 	controls.stop()
 	emergency.stop()
 	wash.stop()
@@ -54,6 +72,10 @@ func toggle():
 func play(cue):
 	if muted or not streams.has(cue): return
 	var player = emergency if cue=="distress" else controls
+	if cue=="distress" and streams.has("radio"):
+		radio.stream = streams.radio
+		radio.play()
+	player.pitch_scale = 1.
 	player.stream = streams[cue]
 	player.play()
 	counts[cue] = counts.get(cue,0)+1
@@ -95,7 +117,7 @@ func _process(dt):
 
 func launch(site):
 	if muted or burst_wait>0.: return
-	var cue = "short" if site==1 else "boost"
+	var cue = "battery" if site==2 else "short" if site==1 else "boost"
 	if not streams.has(cue): return
 	var fire = controls if cue=="short" else launcher
 	if fire.stream!=streams[cue]: fire.stream = streams[cue]
@@ -106,7 +128,33 @@ func launch(site):
 	burst_wait = .24
 
 func _exit_tree():
-	for player in [controls,emergency,wash,blades,launcher]:
+	for player in [controls,emergency,wash,blades,launcher,radio]+beds.values():
 		player.stop()
 		player.stream = null
 	streams.clear()
+
+
+# Interpolate in wall time. Accelerated watches must not accelerate audio.
+func soundscape(dt,knots,shelter,rain,chart,aloft,drone,paused,preview=false):
+	if muted: return
+	var power = smoothstep(0.,26.,knots)
+	var trim = (-12. if paused else -5. if preview else 0.)
+	if emergency.playing: trim -= 12.
+	var outside = trim - (15. if chart else 0.)
+	var hull = outside - (27. if aloft else 0.)
+	fade("cic",dt,trim+(-13. if chart else -65. if aloft else -29.))
+	fade("port",dt,hull-26.+12.*shelter-6.*power)
+	fade("seafoam",dt,hull-25.+7.*power+4.*rain-9.*shelter)
+	fade("flight",dt,outside-31.+(13. if aloft else 6.*power-7.*shelter)+7.*rain)
+	fade("shaft",dt,hull-22.+linear_to_db(maxf(.001,power)),.77+.37*power)
+	fade("kite",dt,outside-17. if drone else -70.)
+
+func fade(cue,dt,level,pitch=1.):
+	if not beds.has(cue): return
+	var player = beds[cue]
+	player.volume_db = move_toward(player.volume_db,maxf(-70.,level),dt*55.)
+	player.pitch_scale = move_toward(player.pitch_scale,pitch,dt*.45)
+	if player.volume_db<=-70.:
+		if player.playing: player.stop()
+	elif not player.playing:
+		player.play()

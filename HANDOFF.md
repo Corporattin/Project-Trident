@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## Original sound pass
+
+See [Audio](docs/Audio.md) for the 11 new runtime files, source prompts and listening route. F8 is shared across modes. Check the change from port to sea, then full chart, Kite follow and a new distress call. Remaining work includes user mix controls, above-water layers, off-camera drone distance, speaker calibration and a separate optional score.
+
 ## Verification refresh
 
 Fast-forwarded through 189297b, including the published drone camera and original sound backlog. All 31 runs passed on Godot 4.8, covering 30 scripts. The [verification matrix](docs/Verification.md) separates automated results from manual release checks. Confirmed the registration guard rejects an intentionally omitted test in a temporary copy.

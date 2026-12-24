@@ -29,4 +29,4 @@ The runner checks first-line SceneTree and test-base declarations in the root an
 - Install from a fresh clone without network access. Check F5, the local launcher, restore of an older save and single- and dual-display behavior.
 - Watch a full airborne orbit in rough weather at normal speed. Retask and switch scouts, lose and reacquire a contact, then recover both. Review clipping and jitter with the HUD off.
 - Compare perceived ship movement with labels hidden. Profile real frame times in the harbor and over open water separately from fixed-step replays.
-- Follow [Audio](Audio.md) for speaker and headphone checks. The mixer test detects output and counts events. It cannot judge timbre, fatigue or audible loop seams. Original ambience and music remain planned.
+- Follow [Audio](Audio.md) for speaker and headphone checks. The mixer test detects output and counts events. It cannot judge timbre, fatigue or audible loop seams. The automation also checks shelter and propulsion playback, chart attenuation, F8 loop shutdown and Kite motor gain at both frame rates. Listen manually to transitions, radio priority and coastal ignition.

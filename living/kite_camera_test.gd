@@ -18,6 +18,7 @@ func run():
 	print("Camera replay fps ",fps," measured ",measured)
 	assert(absf(measured-fps)<fps*.05)
 	var scale = 2 if fps==60 else 1
+	if p.audio.muted: key(KEY_F8)
 	p.menu_seed = 62123
 	key(KEY_ENTER)
 	await RenderingServer.frame_post_draw
@@ -53,6 +54,7 @@ func run():
 		if p.ocean.cam.is_position_in_frustum(ship) and Rect2(120,140,650,480).has_point(p.ocean.cam.unproject_position(ship)):
 			visible_frames += 1
 	print("Kite orbit peak / step change / travel degrees ",rad_to_deg(peak)," ",rad_to_deg(uneven)," ",rad_to_deg(travel)," visible ",visible_frames)
+	assert(p.audio.beds.kite.playing and p.audio.beds.kite.volume_db>-25.)
 	assert(visible_frames==240*scale and travel>.8 and peak*scale<deg_to_rad(.32) and uneven<deg_to_rad(.03))
 	await snap("kite-watch-end-"+str(fps))
 	key(KEY_SPACE)

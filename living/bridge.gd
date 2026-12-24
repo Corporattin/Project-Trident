@@ -623,6 +623,7 @@ func render_ocean(dt):
 	var speed = 21. if showcase else sailing_speed
 	ocean.bow_spray(scenery,speed,light)
 	var exterior = showcase or ((not chart or chart_scale()<1.) and not (kite_cam or ocean.follow or optics))
+	audio.soundscape(dt,speed,protection,ocean.rain,chart and chart_scale()>=1.,kite_cam or ocean.follow,kite_cam,s.paused and not showcase,showcase)
 	audio.water(dt,ocean.bow_impact,speed,exterior,s.paused and not showcase)
 	var range_m = ocean.cam.global_position.distance_to(ocean.heli.global_position)
 	audio.helicopter(dt,ocean.lift if embarked and not showcase else 0.,range_m,chart,s.paused)
@@ -663,9 +664,9 @@ func act(action):
 		say("Effects muted" if audio.muted else "Effects on")
 		return
 	if action in ["chart","cam","kite_view","pause","mix_air","resize_map","menu","compact","map"]:
-		audio.play("toggle")
+		audio.play("relay" if action=="mix_air" else "selector")
 	elif action in ["start","go","shuffle","stop","faster","slower","station","switch_uav"] or action.begins_with("kit") or action.begins_with("ship") or action.begins_with("zone") or action.begins_with("rate"):
-		audio.play("key")
+		audio.play("relay" if action.begins_with("kit") else "detent" if action.begins_with("rate") or action in ["faster","slower"] else "key")
 	if action!="patrol": placing = false
 	if action=="mix_air" and kit:
 		include_helo = not include_helo

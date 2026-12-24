@@ -23,7 +23,9 @@ var chart = false
 var started = false
 var clock = 0.0
 var drag = false
+var audio = preload("res://living/console_audio.gd").new()
 func _ready():
+	add_child(audio)
 	ocean.z_index = -2
 	add_child(ocean)
 	model = ocean.model
@@ -77,6 +79,9 @@ func order(k):
 
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_F8:
+			audio.toggle()
+			return
 		if e.keycode == KEY_F3:
 			get_tree().change_scene_to_file("res://living/Blue.tscn")
 			return
@@ -250,6 +255,7 @@ func _process(dt):
 		targets[i].visible = not menu and rel.length()<750
 	ocean.course = 0.0
 	ocean.sea.set_shader_parameter("underway",1.0 if not started or route or task==3 else 0.0)
+	audio.soundscape(dt,15. if not started or route or task==3 else 0.,.65,0.,chart,false,false,paused,menu)
 	ocean.update_scene(clock,0 if paused else dt,airborne,menu)
 	queue_redraw()
 func txt(x,y,s,size=17,c=W):
@@ -357,12 +363,3 @@ func _draw():
 	draw_rect(Rect2(0,732,1280,68),Color("08071bc9"))
 	txt(28,757,"Right-click   Course     Shift + right-click   Append     X   Stop     Up / Down   Speed     1–3   Track     C   Helo   Space   Pause   F3   Main",16)
 	txt(28,784,notice if notice else "HDG %03d°     /     %s     /     %d waypoints"%[posmod(roundi(rad_to_deg(heading))+90,360),"Intercept" if task==3 else (["Slow","Cruise","Full"][throttle-1] if route else "Stopped"),route.size()],15,M)
-
-
-
-
-
-
-
-
-

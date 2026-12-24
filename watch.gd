@@ -248,6 +248,8 @@ func _process(dt):
 		if not speed:
 			credit = 0
 			break
+	var moving = live.pos[active]!=live.dest[active] and live.hp[active]>0
+	audio.soundscape(dt,18. if moving else 0.,.85 if coastal else 0.,0.,not cinema,false,false,speed==0 or fitting or review>=0)
 	if cinema: sync_scene()
 	queue_redraw()
 

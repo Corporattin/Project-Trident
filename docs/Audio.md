@@ -2,20 +2,65 @@
 
 ## Included effects and attribution
 
-[Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. No music or continuous environmental beds ship in this pass.
+[Sound controller](../living/console_audio.gd) loads Ogg files directly from [living/sfx](../living/sfx). F8 toggles all effects. The main menu shows the setting. Console feedback and emergency alerts have separate players. One watch cannot replay earlier distress calls by loading an existing save. Six continuous layers follow the listener. Music is reserved for a separate pass.
 
 | Source | Game files and duration | Use and edits |
 |---|---|---|
 | [Kenney, Interface Sounds 1.0](https://kenney.nl/assets/interface-sounds), [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | click_001 (100 ms), switch_002 (611 ms), select_003 (383 ms), confirmation_001 (290 ms), error_002 (165 ms), error_003 (533 ms) | Original Ogg files. Buttons, switches, selection, accepted and refused orders, then SOS. [Original license](../living/sfx/License.txt). |
 | [jasinski, Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves), [original recording](https://freesound.org/people/jasinski/sounds/18363/), CC0 | alkaibeach_01 (4 s) | First FLAC excerpt transcoded to stereo Vorbis. A wave rising at the bow can trigger it above five knots. Six seconds minimum between starts. |
-| [WuxiaScrub, Helicopter SFX](https://opengameart.org/content/helicopter-sfx), CC0 | rotor (7 s, looping from zero to end) | Excerpt of heli_0.ogg from 12 to 20 seconds with one second of equal-power overlap. Mono Vorbis. Recorded effect stands in for both aircraft types. |
+| [WuxiaScrub, Helicopter SFX](https://opengameart.org/content/helicopter-sfx), CC0 | rotor (7 s, looping from zero to end) | Excerpt of heli_0.ogg from 12 to 20 seconds with one second of equal-power overlap. Mono Vorbis. Helicopter only. Kite uses a separate motor recording. |
 | [Michel Baradari, apollo-music.de, 4 projectile launches](https://opengameart.org/content/4-projectile-launches), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | flaunch (0.56 s), rlaunch (2.74 s) | WAVs attenuated, edges faded and transcoded to stereo Vorbis. Playback varies pitch. Keep this attribution in distributed builds. |
 
-The two synthetic launch effects are placeholders for naval equipment. The short cue plays for the point-defense ship. The area-defense ship and coastal battery use the longer cue with distinct playback rates. Live firing events trigger playback. Replays remain silent. A 240 ms real-time window groups salvos. Rotor volume depends on camera distance, chart view, pause and emergency priority. Pitch follows lift independently of tactical time. No real aircraft or weapon identification is implied.
+The two synthetic launch effects are placeholders for naval equipment. The short cue plays for the point-defense ship. The area-defense ship uses the longer cue. The coastal battery has its own original ignition transient. Live firing events trigger playback. Replays suppress launch events and retain quiet background ambience. A 240 ms real-time window groups salvos. Rotor volume depends on camera distance, chart view, pause and emergency priority. Pitch follows lift independently of tactical time. No real aircraft or weapon identification is implied.
+
+## Original effects v1 | 2026-12-24
+
+OpenAI Sound, text prompts only, no uploaded or extracted game recordings. These are designed effects, not measurements of named equipment. The [Norwegian ferry field recording description](https://freesound.org/people/hajohansen/sounds/758917/) informed the balance between water and mechanical noise. No samples from the reference. Runtime files are stereo Vorbis at 44.1 kHz. Masters remain outside the repository. The first marine and machinery sessions did not transfer and are excluded.
+
+| Area | Active cues and controls | Next listening pass |
+|---|---|---|
+| Home, briefing and refit | Reduced cruising mix behind menus. Package switches use relay, speed controls use detent, camera and map use selector. | Check fatigue over repeated refits. Reserve space for a separate optional theme. |
+| Blue Current and departure | Port water follows shelter. Submerged bow and propeller layers rise with speed. Air rush increases in squalls. | Add rain on steel and compare against quieter open water. |
+| Chart and split view | Full chart lowers exterior levels 15 dB and brings up the equipment rack. One listener in split view. | Add independent sliders and save them with F8 state. |
+| Flight deck | Kite tracking opens the motor and slipstream mix. Following either aircraft attenuates hull noise. Helicopter remains distance based. | Add launch, recovery and servicing events, then spatialize off-camera drones. |
+| Island Passage | Sheltered cruise or idle based on navigation state. F8 available. | Map throttle steps to actual speed and add boarding equipment. |
+| Southern Watch and Harbor Shield | Tactical rack or cinematic exterior, harbor shelter on the coastal scenario. Ship movement uses a binary cruising approximation. Coastal ignition distinct from both ship launchers. | Check salvos against orders, add distant interception and damage sounds. |
+| Emergency and debrief | Radio squelch layered under new distress alerts. Emergency and pause each reduce beds 12 dB. | Add first identification, safe resolution and debrief cues without replaying old events. |
+
+### Integrated asset register
+
+Times are seconds in the corresponding master. Loops use a 1.2 s equal-power overlap and repeat the entire encoded file. One-shots have short edge fades. Gain targets RMS 0.105 with source peaks limited to 0.76 before encoding. No synthetic oscillators. Auditioned source excerpts and two joins of each encoded loop. Speaker and headphone signoff remains open.
+
+| Master | Runtime Ogg stems | Edit |
+|---|---|---|
+| deskfx | selector, detent, relay, radio | 0–0.44, 0.9–1.44, 4–4.78, 8–8.8 |
+| combat | battery | 0–4.25 |
+| port | port | 2–20.9 → 17.7 loop |
+| cic | cic | 3–16.8 → 12.6 loop |
+| flight | flight | 1–16 → 13.8 loop |
+| shaft | shaft | 0.2–16.9 → 15.5 loop |
+| seafoam | seafoam | 2–20 → 16.8 loop |
+| kite | kite | 0.25–7.95 → 6.5 loop |
+
+<details>
+<summary>Sound session prompts</summary>
+
+Original stereo field recording sound effects library for a naval game. Separate isolated sounds in sequence, abrupt clean cuts exactly at section boundaries. Each section maintains a consistent level throughout and matches its own beginning and end for looping. No music, speech, voices or narration.
+
+- **deskfx** (12 s) Close dry mechanical clicks of a heavy Bakelite rotary selector, spaced one second apart. Double metal latch clacks inside a steel relay cabinet on a ship, spaced well apart. Short isolated little bursts of analog radio squelch ending with push to talk switch clicks. No voices.
+- **combat** (7 s) A single large rocket motor ignites abruptly nearby with a sharp punch and powerful roar, receding quickly into distant rumbling silence.
+- **port** (21 s) Small sheltered Caribbean marina at dawn. Water gurgles under a wooden dock with occasional light halyard taps, distant indistinct port activity. No people.
+- **cic** (17 s) Quiet electronics rack air cooling in a naval command center with subtle spinning hard disk chatter and electrical transformer hum.
+- **flight** (18 s) Fast air rushing past an airborne glider camera at altitude, clean soft aerodynamic whistle, gentle fluctuating slipstream.
+- **seafoam** (22 s) Underwater hydrophone perspective of a ship cutting through heavy seas. Continuous deep ocean swishing, bubbling and surging as a bow pushes through water, resonant low frequency submerged sound.
+- **shaft** (17 s) Close underwater hydrophone recording of a spinning ship propeller. Constant rhythmic chopping with a deep mechanical rumble and dense cavitation bubbles, steady speed.
+- **kite** (8 s) Small electric fixed wing model airplane makes one swift pass, approaching then receding, thin high pitched propeller buzz.
+
+</details>
 
 ## Next original recordings
 
-Create original continuous beds as separate tracks. Record or generate clean hull wash, open-deck wind, distant machinery and propulsion separately. Check each loop for audible seams over two repeats, then blend by camera, speed and weather. Keep the future instrumental score independently adjustable. Start with a restrained 1980s synth pulse, warm electric piano, melodic bass, clean guitar and layered yacht-rock percussion. Reserve the high frequencies for alerts and keep music out of equipment recordings.
+Refine the submerged perspective with separate above-water hull wash, open-deck wind and turbine layers. Check each loop for audible seams over two repeats, then blend by camera, speed and weather. Keep the future instrumental score independently adjustable. Start with a restrained 1980s synth pulse, warm electric piano, melodic bass, clean guitar and layered yacht-rock percussion. Reserve the high frequencies for alerts and keep music out of equipment recordings.
 
 ## First listening test
 
@@ -104,4 +149,4 @@ Generate each layer separately, without music, narration or unrelated sounds unl
 3. Check that camera transitions, pause and mute change only the intended audio; no duplicate UI sound and no changes to gameplay logic. Confirm captions remain usable with audio muted.
 4. Test from a clean checkout, with the network disconnected, and verify the runtime asset paths and credits. Mark each asset proposed, generated, auditioned, approved or integrated; do not mark it integrated on generation alone.
 
-Start with the P0 marine ambience and interface pack. These have the broadest immediate benefit across Harbor, Patrol and Watch without requiring new gameplay mechanics.
+Next, prioritize listening tests across Harbor, Patrol and Watch before adding layers.

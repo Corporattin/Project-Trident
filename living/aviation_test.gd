@@ -17,6 +17,15 @@ func run():
 		if cue in required_cues:
 			assert(clip.loop==(cue=="rotor"))
 	if p.audio.muted: key(KEY_F8)
+	assert(p.audio.beds.size()==6)
+	p.audio.soundscape(2.,0.,1.,0.,false,false,false,false)
+	assert(p.audio.beds.port.playing and not p.audio.beds.shaft.playing)
+	var calm = p.audio.beds.flight.volume_db
+	p.audio.soundscape(2.,24.,0.,1.,false,false,false,false)
+	assert(p.audio.beds.shaft.playing and p.audio.beds.flight.volume_db>calm)
+	var deck = p.audio.beds.shaft.volume_db
+	p.audio.soundscape(2.,24.,0.,1.,true,false,false,false)
+	assert(p.audio.beds.shaft.volume_db<deck and p.audio.beds.cic.volume_db>-20.)
 	p.audio.water(3.,.8,22.,true,false)
 	assert(p.audio.wash.playing)
 	var hits = p.audio.counts.wash
@@ -25,6 +34,7 @@ func run():
 	var tap = AudioEffectCapture.new()
 	AudioServer.add_bus_effect(0,tap)
 	key(KEY_F8)
+	for layer in p.audio.beds.values(): assert(not layer.playing)
 	assert(p.audio.muted and not p.audio.wash.playing)
 	var check = ConfigFile.new()
 	assert(check.load(p.audio.settings)==OK and check.get_value("sound","mute"))
