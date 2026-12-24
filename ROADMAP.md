@@ -175,3 +175,9 @@ M6A items 1–4 playable in Blue Current. Deck clearance uses slot limits and a 
 4. Graphical loadout editor with visual stowage and deck conflicts.
 
 Then undertake the graphics overhaul. Begin with measured lighting, exposure and contact shadows. Follow with material detail, water and wake interaction, then atmospheric perspective and restrained neon UI bloom. Aim for intricate 1980s mechanical animation detail in original, sourced machinery. Record references, scale checks, rights and performance before accepting replacements.
+
+## Soundtrack direction
+
+Use Quick Drive as a reference for the sense of motion. Give Trident its own more melodic, layered yacht rock groove, with warm electric piano, clean guitar, rounded bass and interlocking percussion under the 1980s synths.
+
+For patrols, let the melody breathe over a relaxed but steady beat. As contacts develop, bring in more rhythmic layers. In combat, keep the groove recognizable and leave room for radio calls and alerts.
