@@ -64,3 +64,44 @@ Differentiate Gravely and Thetis propulsion. Add squall wind and rain, helicopte
 - Reserve short radio acknowledgements and a distinct warning for a new route hazard. Allow captions and silent play. A routine revision should never drown out a rescue.
 - For later combat scenarios, separate distant gun reports, close-in bursts, launches, impacts and damage alarms by distance and urgency. Cap overlapping voices.
 - For the original score, pair an eighties synth pulse with melodic yacht-rock layers. Transition from harbor to patrol and rising tension without speeding playback with the simulation. Keep music independently adjustable.
+
+## AI-generated original audio (ChatGPT / Codex)
+
+Added to the production plan December 24, 2026. OpenAI announced sound generation on December 23: prompts can create stereo effects, ambience, instrumental music for projects and synthetic speech. It is rolling out to paid plans on web and desktop; use ChatGPT Work with higher reasoning or Codex. It is not available through the API, does not accept reference audio and cannot clone voices. See the [official sound-generation guide](https://help.openai.com/en/articles/20001764-generating-sound-in-chatgpt-and-codex).
+
+Use this alongside the existing cleared recordings rather than replacing good assets indiscriminately. Generated audio is an asset-production step, not a dependency of the running game. This section is a proposed production backlog; no generated clips are included yet.
+
+### Candidate assets and prompt library
+
+Generate each layer separately, without music, narration or unrelated sounds unless explicitly requested. Request clean starts and tails for one-shots and consistent textures for loops; check actual output duration and loop quality after generation.
+
+| Priority | Asset family | Example generation brief | Intended use |
+|---|---|---|---|
+| P0 | Sea and hull | Gentle open-ocean swell against a steel hull, soft sloshing and occasional small splashes; steady texture for 30–45 seconds, no birds or engine. | Calm-water bed and close exterior camera |
+| P0 | Wake | Continuous foamy water rushing past a moving vessel, textured but even, no motor noise, 20–30 seconds. | Separate wake bed, fade with vessel motion |
+| P0 | Deck wind | Open maritime breeze, soft broadband wind, occasional subtle movement, no microphone overload. | Exterior perspective |
+| P0 | Machinery | Low, restrained fictional machinery room ambience, steady hum, subtle ventilation, no alarms, 20 seconds. | Idle bridge and interior atmosphere |
+| P0 | Interface | Several isolated variations of a dry tactile console key, relay click and brief soft electronic confirmation, each distinct and short; no background. | 1980s-inspired menus, selections and feedback |
+| P1 | Weather | Sustained rough-sea wind and fine rain on painted steel, no music, with an additional separate distant thunder one-shot. | Sea-state and weather transitions |
+| P1 | Harbor | Quiet harbor air with gentle water, distant gulls and occasional indistinct dock machinery; separate elements where possible. | Harbor and training scenes |
+| P1 | Mechanical detail | Individual fictional hatch latch, cable creak, winch motor, deck footsteps on metal and door movement, each isolated. | Close camera views, scene dressing and transitions |
+| P1 | Radio texture | Brief analog radio static and squelch, no speech or recognizable transmission. | Communications atmosphere |
+| P2 | Tutorial voices | Synthetic, calm and intelligible instructor delivering an original navigation tutorial line; dry voice without music or effects. | Optional narrated onboarding, with matching captions |
+| P2 | Cinematic ambience | Distinct atmospheric harbor, nighttime bridge and open-water backgrounds with subtle mechanical texture. | Menu scenes and chapter transitions |
+
+### Art direction and asset workflow
+
+- Match the dense mechanical visuals and 1980s neon interface with tactile analog controls, soft relays and restrained electronic tones. Keep the ocean natural and spacious; a quiet bridge should not sound like an arcade.
+- Generate two or three variants per important asset and audition against the existing cleared recordings. Prefer subtle, original sounds over imitation of a known game, artist, real voice or recording.
+- Record the prompt, generation date, source/service, output filename, intended use, revision, provenance/rights review, edits and loop points in the asset register. Keep original masters separate from runtime Ogg files and preserve existing license credits. Review applicable terms and distribution rights before inclusion in a shared build.
+- Prepare and audition the asset offline, then integrate the accepted version through the existing audio controller. Keep ambience, machinery, interface, alerts and optional narration independently adjustable. Optional instrumental score remains a separate later pass, never baked into sound effects.
+- The game must continue to run without internet access, API credentials or the sound-generation feature. If generation is unavailable, retain the existing cleared asset or silence until a suitable replacement is approved.
+
+### Audio-only acceptance gates
+
+1. First audition: calm sea, deck wind, engine-room bed and menu confirmation in a quiet scene. Each layer should be recognizable in isolation and sit comfortably in the mix.
+2. Check two consecutive loop cycles for seams, pops, clipping, distracting repetition and excessive low-end buildup. Compare headphones and speakers.
+3. Check that camera transitions, pause and mute change only the intended audio; no duplicate UI sound and no changes to gameplay logic. Confirm captions remain usable with audio muted.
+4. Test from a clean checkout, with the network disconnected, and verify the runtime asset paths and credits. Mark each asset proposed, generated, auditioned, approved or integrated; do not mark it integrated on generation alone.
+
+Start with the P0 marine ambience and interface pack. These have the broadest immediate benefit across Harbor, Patrol and Watch without requiring new gameplay mechanics.
