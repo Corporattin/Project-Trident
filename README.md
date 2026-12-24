@@ -1,5 +1,7 @@
 # Project Trident | Coastal Watch alpha
 
+**Ocean update.** Play Blue Current at 1× and press V to watch bow spray build with speed. Press X to see the wash disperse. The [ocean notes](docs/Ocean.md) link to the two engineering plans and performance measurements. All wave data is included.
+
 **Reading ship motion.** Press V for the deck and O for optics. A visible selected ship shows its own speed and whether range is closing, opening or steady. Compare its wake to yours at 1x. [Ocean design and limitations](docs/Ocean.md).
 
 **Sail from port in Blue Current.** In the briefing choose a sector and select a port below the chart, or left-click open water to set your start. Right-click the preview to set your destination. Hover for depth bands. Press Enter to follow the plotted course. **On station** resets the plan. The six-hour clock includes transit. [Navigation and traffic](docs/Navigation.md) explains the offshore starts and simulated traffic. Live AIS and real alerts are planned.

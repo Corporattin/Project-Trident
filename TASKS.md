@@ -1,5 +1,12 @@
 # Living Caribbean acceptance tracker
 
+## Sea rendering
+
+- [x] Bake a shared FFT field, sample across tile boundaries and test periodicity.
+- [x] Retain visible civilian stern paths through stops, add player bow spray and benchmark 0, 1 and 6 contact slots.
+- [ ] Inspect horizon seams, run blind passing tests, evaluate a shared civilian finish and measure GPU parity.
+- [ ] Prototype damped hull response and wind profiles before changing navigation or deck limits.
+
 ## Navigation and civilian traffic
 
 - [x] Preview, select and sail from an offshore approach or custom point. Reject land and restore a voyage underway.
@@ -80,7 +87,7 @@
 - [x] Reference aft details, add hull identification and apply a first paint and glass pass to Gravely and Thetis.
 - [x] Blue Current player wake follows turns and fades after stopping. Fade the outer sea mesh.
 - [x] Interpolate positions, share chart-fixed swells across ships, show relative motion and add wakes to up to six nearby surface contacts.
-- [ ] Profile frame times, investigate remaining horizon and shadow artifacts, add ship reflections, bow spray and persistent turn histories for other traffic. See docs/Ocean.md.
+- [ ] Profile frame times, investigate remaining horizon and shadow artifacts, add ship reflections and improve turn histories for other traffic. See docs/Ocean.md.
 - [ ] Finish atmospheric perspective, night lights and restrained interface glow.
 
 ## Audio foundation

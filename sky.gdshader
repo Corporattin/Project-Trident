@@ -54,6 +54,14 @@ void fragment(){
   float cover=smoothstep(.48-.16*rain,.72,mass)*smoothstep(.0,.09,h);
   vec3 edge=mix(vec3(.98,.63,.48),vec3(.99,.98,.93),day);
   vec3 bank=mix(edge,vec3(.48,.59,.73),smoothstep(.54,.86,mass));
+  // Distant trade-wind cumulus in bearing space. Light rims and slate bases.
+  vec2 bank_uv=vec2(5.5*sin(angle)+clock*.005,5.5*cos(angle));
+  float depth=layer(bank_uv*1.7)+.33*layer(bank_uv*4.3);
+  float shape=depth+.21*vapor(bank_uv*8.+vec2(h*34.,h*9.))-h*5.1;
+  float opacity=smoothstep(.56,.70,shape)*smoothstep(.0,.038,h);
+  vec3 cloud_base=mix(vec3(.59,.37,.47),vec3(.47,.62,.77),day);
+  vec3 puffs=mix(edge,cloud_base,smoothstep(.61,1.08,shape));
+  clear=mix(clear,puffs,.83*opacity);
   clear=mix(clear,bank,cover*.87);
   col=mix(clear,vec3(.43,.53,.64)+(.65-mass)*.46+.14*exp(-h*10.),rain);
  }

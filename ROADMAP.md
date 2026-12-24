@@ -1,8 +1,8 @@
 # Project Trident roadmap
 
-## High priority | Ocean and motion
+## Sea rendering and readable ships
 
-[Ocean design and test plan](docs/Ocean.md) covers wind-driven spectra, wake persistence for civilian traffic, reflections, spray, hull damping and shadow transitions. Benchmark the current surface before choosing a spectral renderer.
+The first [spectral ocean](docs/SpectralOcean.md) and [wake effects](docs/WakeEffects.md) passes are playable. Prioritize the [visual direction and benchmark plan](docs/SeaArt.md), horizon continuity, one civilian material study, weather profiles and damped motion. Compare a persistent foam field and live FFT independently against the current implementation.
 
 ## High priority | Navigation, AIS and regional notices
 

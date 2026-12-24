@@ -85,10 +85,17 @@ func _ready():
 	water.mesh.subdivide_width = 500
 	water.mesh.subdivide_depth = 500
 	sea.shader = load("res://sea.gdshader")
-	water.custom_aabb = AABB(Vector3(-26100,-6,-26100),Vector3(52200,12,52200))
+	spectrum = Image.load_from_file("res://living/spectrum.png")
+	if spectrum and spectrum.get_size()==Vector2i(1176,784):
+		sea.set_shader_parameter("spectrum",ImageTexture.create_from_image(spectrum))
+		sea.set_shader_parameter("spectral",true)
+	else:
+		spectrum = null
+	water.custom_aabb = AABB(Vector3(-26100,-9,-26100),Vector3(52200,18,52200))
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.material_override = sea
 	view.add_child(water)
+	make_spray()
 	view.add_child(cam)
 	cam.fov = 36
 	cam.near = .5
@@ -136,6 +143,59 @@ func load_airframe(id):
 	heli.add_child(body)
 	return body
 
+var spray = MultiMeshInstance3D.new()
+var mist_material = ShaderMaterial.new()
+
+func make_spray():
+	var batch = MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = QuadMesh.new()
+	batch.instance_count = 180
+	for j in batch.instance_count:
+		batch.set_instance_transform(j,Transform3D.IDENTITY)
+	spray.multimesh = batch
+	spray.custom_aabb = AABB(Vector3(-32,-5,-24),Vector3(42,16,48))
+	spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist_material.shader = load("res://living/spray.gdshader")
+	# Blend after the translucent sea.
+	mist_material.render_priority = 1
+	spray.material_override = mist_material
+	spray.visible = false
+	view.add_child(spray)
+
+func bow_spray(t,speed,light):
+	var ratio = .54 if cutter else 1.
+	var bow = 73.*ratio
+	var height = swell(bow,0,t)
+	var impact = clampf(height-model.position.y-model.rotation.z*bow,-1.,1.)
+	var force = smoothstep(3.,24.,speed)*(.75+.24*impact+.21*rain)
+	spray.visible = force>.01 and cam.position.length()<850.
+	if not spray.visible: return
+	spray.position = Vector3(bow,height+.15,0)
+	mist_material.set_shader_parameter("clock",t)
+	mist_material.set_shader_parameter("scale_m",ratio)
+	mist_material.set_shader_parameter("intensity",force)
+	mist_material.set_shader_parameter("light",.2+.8*light)
+
+var spectrum: Image
+
+# Frame tiles have wrapped one-texel borders. Match hardware linear filtering.
+func tile_height(grid:Vector2,frame:int):
+	var cell = Vector2i(grid)+Vector2i(frame%12*98+1,floori(frame/12.)*98+1)
+	var f = grid-grid.floor()
+	var a = lerpf(spectrum.get_pixelv(cell).r,spectrum.get_pixelv(cell+Vector2i.RIGHT).r,f.x)
+	cell.y+=1
+	var b = lerpf(spectrum.get_pixelv(cell).r,spectrum.get_pixelv(cell+Vector2i.RIGHT).r,f.x)
+	return (lerpf(a,b,f.y)-.5)*5.
+
+func spectral_height(q,t):
+	if not spectrum: return 0.
+	# Small negative coordinates can round to exactly 96 on float32.
+	var grid = (q*.25).posmod(96.).posmod(96.)
+	var frame = fposmod(t*4.,96.)
+	var i = floori(frame)
+	return lerpf(tile_height(grid,i),tile_height(grid,(i+1)%96),frame-i)
+
 var wave_origin = Vector2.ZERO
 var wave_angle = 0.
 func update_scene(t,dt,flying,menu):
@@ -178,7 +238,7 @@ func update_scene(t,dt,flying,menu):
 func swell(x,z,t):
 	var q = wave_origin+Vector2(x,z).rotated(wave_angle)
 	var long_wave = q.dot(Vector2(.032,.018))+t*.63
-	return (1.+rain*.86)*(1.12*sin(long_wave)-.13*cos(2.*long_wave)
+	return (1.+rain*.86)*(spectral_height(q,t)+.87*sin(long_wave)-.1*cos(2.*long_wave)
 		+.66*sin(q.dot(Vector2(.014,-.021))+t*.5)
-		+.52*sin(q.dot(Vector2(-.022,.083))-t*.94)
-		+.21*sin(q.dot(Vector2(.146,-.087))+t*1.29))
+		+.35*sin(q.dot(Vector2(-.022,.083))-t*.94)
+		+.13*sin(q.dot(Vector2(.146,-.087))+t*1.29))

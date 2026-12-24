@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## Spectral sea and vessel wakes
+
+All 25 Verify.ps1 checks passed. The new living/spectrum_test.gd stages a close merchant, turns and stops it, then uses player inputs to sail, freeze and stop. Inspected dispersing wash, bow spray, turning, menu and six-slot renders. The manual benchmark and limitations are in [SeaArt](docs/SeaArt.md). Keep living/spectrum.png with tools/bake_sea.py. No install step for players. The isolated renderer reported its usual shader cache warning. Thin horizon lines persist. No real-time compute, fluid coupling or saved wake history. See [Ocean](docs/Ocean.md).
+
 ## Ocean motion
 
 [Ocean notes](docs/Ocean.md) cover visual interpolation, shader and CPU wave agreement, contact wakes and limitations. Press V, zoom out and select a visible merchant. O shows its speed and range trend in optics. All 24 Verify.ps1 checks passed including the new staged relative motion replay. Inspected crossing, stopped, passing, horizon and squall frames. A separate eight-heading check confirmed consistent chart-relative sun direction and alignment with the water shader. Broadside shadows can still occur under side lighting. The regular wave pattern at distance and abrupt civilian wake rotations remain visible. No frame-time benchmark yet.

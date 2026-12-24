@@ -5,11 +5,46 @@ uniform bool mapped=false;
 uniform vec2 origin_nm;
 uniform vec2 east=vec2(1.,0.);
 uniform float clock;
+uniform sampler2D spectrum : filter_linear, repeat_disable;
+uniform bool spectral=false;
+vec3 sample_tile(vec2 grid,float frame){
+ vec2 tile=vec2(mod(frame,12.),floor(frame/12.));
+ return textureLod(spectrum,(tile*98.+grid+1.5)/vec2(1176.,784.),0.).rgb;
+}
+vec3 ocean_band(vec2 q){
+ if(!spectral) return vec3(0.);
+ vec2 grid=mod(mod(q*.25,96.),96.);
+ float time_index=mod(clock*4.,96.);
+ float i=floor(time_index);
+ return (mix(sample_tile(grid,i),sample_tile(grid,mod(i+1.,96.)),fract(time_index))-.5)*vec3(5.,.48,.48);
+}
 uniform vec2 wave_axis=vec2(1.,0.);
 uniform vec2 wave_origin;
 uniform vec4 vessels[6]; // local x,z and forward unit vector
 uniform vec2 dimensions[6]; // length and speed
 uniform int nearby=0;
+uniform vec4 streams[48]; // 8 stern samples per visible hull, packed in display order
+float residual(int slot,vec2 point,vec2 stern,float len,float power,float rough){
+ vec4 prev=vec4(stern,0.,power);
+ float best=1e8;
+ vec2 state=vec2(0.);
+ for(int j=0;j<8;j++){
+  vec4 past=streams[slot*8+j];
+  if(past.z<=0.) break;
+  vec2 leg=past.xy-prev.xy;
+  float u=clamp(dot(point-prev.xy,leg)/max(.001,dot(leg,leg)),0.,1.);
+  vec4 hit=mix(prev,past,u);
+  vec2 delta=point-hit.xy;
+  float r=dot(delta,delta);
+  if(r<best){ best=r; state=hit.zw; }
+  prev=past;
+ }
+ float width=.085*len+state.x*.44;
+ float spread=sqrt(best)/width+(rough-.5)*.65;
+ float churn=1.-smoothstep(.1,1.35,spread);
+ float edge=1.-smoothstep(.0,.48,abs(spread-1.-state.x*.018));
+ return state.y*(churn+.33*edge)*(1.-smoothstep(1.,48.,state.x));
+}
 vec2 ocean_point(vec2 point){
  return wave_origin+mat2(wave_axis,vec2(-wave_axis.y,wave_axis.x))*point;
 }
@@ -63,7 +98,7 @@ void vertex(){
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  vec2 q=ocean_point(p.xz);
  vec3 phase=phases(q);
- float h=(1.+.86*rain)*(dot(vec3(1.12,.52,.21),sin(phase))-.13*cos(2.*phase.x)+.66*sin(dot(q,vec2(.014,-.021))+clock*.5));
+ float h=(1.+.86*rain)*(ocean_band(q).x+dot(vec3(.87,.35,.13),sin(phase))-.1*cos(2.*phase.x)+.66*sin(dot(q,vec2(.014,-.021))+clock*.5));
  VERTEX.y+=h;p.y+=h;
 }
 void fragment(){
@@ -81,27 +116,31 @@ void fragment(){
  float chop=1.-smoothstep(105.,640.,d);
  vec3 phase=phases(q);
  float cross_sea=dot(q,vec2(.014,-.021))+clock*.5;
- vec3 weights=cos(phase)*vec3(1.12,.52,.21);
- weights.x+=.26*sin(2.*phase.x);
- vec2 g=-(.66*cos(cross_sea)*vec2(.014,-.021)+weights.x*vec2(.032,.018)+weights.y*vec2(-.022,.083)+weights.z*vec2(.146,-.087));
+ vec3 weights=cos(phase)*vec3(.87,.35,.13);
+ vec3 band=ocean_band(q);
+ weights.x+=.20*sin(2.*phase.x);
+ vec2 g=-band.yz-(.66*cos(cross_sea)*vec2(.014,-.021)+weights.x*vec2(.032,.018)+weights.y*vec2(-.022,.083)+weights.z*vec2(.146,-.087));
  float swell=n(q*.019+clock*.044);
- vec2 ripples=vec2(a-.5,swell-.5)*.14+vec2(b-.5,c-.5)*(.055+.13*chop);
- vec2 grad=g*(1.+rain*.86)+ripples;
+ vec2 ripples=vec2(a-.5,swell-.5)*.14+vec2(b-.5,c-.5)*(.036+.11*chop);
+ // Keep large swells legible while filtering small facets at grazing angles.
+ float facets=1.-smoothstep(180.,1600.,d/max(.32,abs(v.y)));
+ vec2 grad=g*(1.+rain*.86)+ripples*(.36+.64*facets);
  vec2 slope=vec2(dot(grad,wave_axis),dot(grad,vec2(-wave_axis.y,wave_axis.x)));
  vec3 normal=normalize(vec3(slope.x,1.,slope.y));
  float incidence=clamp(dot(v,normal),0.,1.);
  float fresnel=.035+.89*pow(1.-incidence,4.);
  float path=bed/max(.24,abs(v.y));
  float transmission=exp(-path*(.088+.28*rain));
- vec3 deep=mix(vec3(.025,.17,.265),vec3(.068,.32,.43),a*.35+swell*.5+b*.15);
+ vec3 deep=mix(vec3(.014,.125,.213),vec3(.05,.305,.396),a*.35+swell*.5+b*.15);
  vec3 turquoise=mix(vec3(.06,.62,.56),vec3(.04,.395,.49),smoothstep(1.,45.,bed));
  vec3 col=mix(turquoise,deep,smoothstep(12.,110.,bed));
  col=mix(col,vec3(.12,.22,.29),.69*rain);
  vec3 refl=reflect(-v,normal);
  col=mix(col,mix(mist,vec3(.19,.47,.72),smoothstep(0.,.86,refl.y)),fresnel);
- float crest=dot(sin(phase),vec3(.44,.28,.12))+.22*sin(cross_sea);
+ float crest=dot(sin(phase),vec3(.32,.18,.08))+.22*sin(cross_sea)+.46*band.x;
  float through=smoothstep(.12,.91,crest)*(.24+.76*max(0.,dot(-v,to_sun)))*(1.-rain*.62);
- col=mix(col,vec3(.09,.59,.59),through*.64);
+ col=mix(col,vec3(.075,.64,.60),through*.76);
+ col*=1.-.17*smoothstep(.08,.88,-crest)*(1.-fresnel);
  float s=max(0.,dot(refl,normalize(to_sun)));
  col+=vec3(1.,.89,.68)*(pow(s,920.)*1.8+.28*pow(s,115.)+.07*pow(s,12.))*(1.-rain);
  vec2 hull=p.xz/size_ratio;
@@ -122,13 +161,14 @@ void fragment(){
  foam+=.28*contact*smoothstep(.52,.82,c+.16*b)*(.35+underway);
  // Short wind streaks on crests give a fixed scale for judging motion.
 
- foam+=(.51+.32*rain)*smoothstep(.53-.18*rain,.93,crest+.37*(a-.5))*smoothstep(.48,.84,b+.18*c);
+ foam+=(.51+.32*rain)*smoothstep(.46-.16*rain,.94,crest+.45*(a-.5))*smoothstep(.42,.88,b+.18*c);
  float behind=75.*size_ratio-p.x;
  float shoulder=abs(abs(p.z)-min(behind*.47,6.*size_ratio+behind*.19)+(a-.5)*4.);
  foam+=underway*(1.-smoothstep(1.,6.,shoulder))*smoothstep(0.,16.,behind)*exp(-max(0.,behind)*.009)*(.13+.87*b);
  for(int i=0;i<6;i++){
   if(i>=nearby) break;
   vec2 diff=p.xz-vessels[i].xy;
+  if(dot(diff,diff)>640000.) continue;
   vec2 dir=vessels[i].zw;
   float len=dimensions[i].x;
   float speed=dimensions[i].y;
@@ -142,15 +182,19 @@ void fragment(){
   float wash=(1.-smoothstep(.018*len,.11*len+max(0.,aft)*.08,across))*smoothstep(-.05*len,.04*len,aft);
   float ridge=abs(across+max(bow*.42,-.05*len+bow*.19)+(a-.5)*len*.048);
   float side=(1.-smoothstep(0.,len*.055+max(0.,-bow)*.022,ridge))*smoothstep(0.,len*.12,-bow);
-  foam+=clamp(speed/14.,0.,1.)*(wash+.59*side)*(.44+.92*b)*exp(-max(0.,aft)/max(1.,speed*10.));
+  float power=clamp(speed/14.,0.,1.);
+  float history_foam=residual(i,p.xz,vessels[i].xy-dir*len*.48,len,power,a);
+  float fade=exp(-max(0.,aft)/max(1.,speed*3.));
+  float core=max(history_foam,wash*power*fade);
+  foam+=(core+.59*side*power*fade)*(.26+.68*b+.34*c);
  }
  foam+=rain*smoothstep(.68,.89,.45*a+.35*b+.2*c);
  if(mapped) foam+=(1.-smoothstep(.1,1.1,bed))*smoothstep(.24,.74,b)*.66;
  col=mix(col,vec3(.83,.96,.97),clamp(foam,0.,1.));
- float fog=smoothstep(450.,16000.-rain*12200.,d);
+ float fog=1.-exp(-max(0.,d-320.)*(.00032+.00052*rain));
  ALBEDO=mix(col,mist,fog)*(.22+.78*sunlight);
  ALPHA=1.-transmission*(1.-fresnel)*(1.-fog)*(1.-clamp(foam,0.,1.));
- ALPHA*=1.-smoothstep(18000.,24500.,d);
+ ALPHA*=(1.-smoothstep(18000.,24500.,d))*smoothstep(.0015,.008,abs(v.y));
 }
 
 // Preserve authored sky reflection and depth colour. Only the direct

@@ -140,6 +140,7 @@ var map_page = "brief"
 var atlas = {}
 var world
 var wake_samples = []
+var trails = {}
 var ocean = Ocean.new()
 var hulls = []
 var started = false
@@ -217,6 +218,7 @@ func begin(number):
 	ocean.lift = 0.0
 	auto_frame = true
 	wake_samples.clear()
+	trails.clear()
 	paper.setup(world)
 	if terrain:
 		ocean.view.remove_child(terrain)
@@ -264,6 +266,7 @@ func load_game():
 	kit = s.scout.kit
 	ocean.lift = 0.0 if s.sortie==-1 else 1.0
 	wake_samples.clear()
+	trails.clear()
 	paper.setup(world)
 	s.paused = true
 	last_alert = s.last_event
@@ -311,6 +314,19 @@ func record_stern():
 	var stern = s.own-Vector2.from_angle(s.course)*length_m/Sim.Map.METERS
 	wake_samples.push_front([stern,s.elapsed,s.speed])
 	if wake_samples.size()>16: wake_samples.pop_back()
+	# Never expose the track of a ship that has not been visually acquired.
+	for c in s.contacts:
+		if c.kind==7 or not c.known or not c.live:
+			trails.erase(c.id)
+			continue
+		var row = trails.get(c.id,[])
+		if row and row[0][0].distance_to(c.pos)>.45: row.clear()
+		var direction = c.vel.normalized()
+		if direction==Vector2.ZERO and row: direction = row[0][3]
+		var aft = c.pos-direction*Traffic.LENGTH[c.kind]*.48/Sim.Map.METERS
+		row.push_front([aft,s.elapsed,0. if c.held else c.vel.length(),direction])
+		if row.size()>8: row.pop_back()
+		trails[c.id] = row
 
 func wake_uniforms(showcase):
 	var points = PackedVector4Array()
@@ -408,6 +424,7 @@ func render_ocean(dt):
 		var near_air = (kite_cam and world.selected_uav().pos.distance_to(c.pos)<3) or s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
 		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
+			trails.erase(c.id)
 			continue
 		var pos = offset*Sim.Map.METERS
 		if c.vel.length_squared()>.001: h.set_meta("bearing",c.vel.angle())
@@ -424,15 +441,25 @@ func render_ocean(dt):
 		h.position = Vector3(pos.x,.5*wave(pos)+.25*(front+back),pos.y)
 		h.rotation.x = atan2(wave(pos-side)-wave(pos+side),side.length()*2.)
 		h.rotation.z = atan2(front-back,bow.length()*2.)
-		nearby.append([0. if c.id==s.selected else observer.distance_to(at),Vector4(pos.x,pos.y,axis.x,axis.y),Vector2(length_m,0. if c.held else c.vel.length())])
+		nearby.append([0. if c.id==s.selected else observer.distance_to(at),Vector4(pos.x,pos.y,axis.x,axis.y),Vector2(length_m,0. if c.held else c.vel.length()),c.id])
 	nearby.sort_custom(func(a,b):return a[0]<b[0])
 	var frames = PackedVector4Array()
 	var sizes = PackedVector2Array()
+	var streams = PackedVector4Array()
+	streams.resize(48)
 	frames.resize(6)
 	sizes.resize(6)
 	for j in mini(6,nearby.size()):
 		frames[j] = nearby[j][1]
 		sizes[j] = nearby[j][2]
+		var used = 0
+		for sample in trails.get(nearby[j][3],[]):
+			var age = s.elapsed-sample[1]
+			if age<=0 or age>=48: continue
+			var local = relative(sample[0])*Sim.Map.METERS
+			streams[j*8+used] = Vector4(local.x,local.y,age,clampf(sample[2]/14.,0.,1.))
+			used+=1
+	ocean.sea.set_shader_parameter("streams",streams)
 	ocean.sea.set_shader_parameter("nearby",mini(6,nearby.size()))
 	ocean.sea.set_shader_parameter("vessels",frames)
 	ocean.sea.set_shader_parameter("dimensions",sizes)
@@ -448,6 +475,8 @@ func render_ocean(dt):
 			ocean.cam.fov = clampf(rad_to_deg(2*atan(length_m*.58/aim.distance_to(ocean.cam.position))),.055,35.)
 			ocean.sky.set_shader_parameter("horizon",.5+ocean.cam.basis.z.y/(-2*tan(deg_to_rad(ocean.cam.fov)*.5)))
 			ocean.sky.set_shader_parameter("sun_pixel",Vector2(-4,-4))
+
+	ocean.bow_spray(scenery,21. if showcase else s.speed,light)
 
 func wave(point):
 	return ocean.swell(point.x,point.y,scenery)

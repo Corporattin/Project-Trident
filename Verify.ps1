@@ -39,4 +39,5 @@ Invoke-TridentCheck living/split_test 'Split map passed' 150 6
 Invoke-TridentCheck living/wake_test 'Wake replay passed' 160 6
 Invoke-TridentCheck living/depart_test 'Departure replay passed' 800 4
 Invoke-TridentCheck living/motion_test 'Relative motion passed' 160 6
+Invoke-TridentCheck living/spectrum_test 'Sea passage passed' 230 6
 Write-Output "All Trident checks passed."
