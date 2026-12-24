@@ -109,7 +109,7 @@ See [design](docs/Design.md), [roadmap](ROADMAP.md), [tasks](TASKS.md), [handoff
 
 ## Kite camera
 
-Choose a Kite loadout in Blue Current, select a surface track, then press **Q** to launch and **K** to follow the scout. Drag to orbit and scroll to zoom. **F4** hides the interface, **K** returns to your ship and **V** opens the chart. See [airframe sources and scale](docs/Kite.md).
+Choose a Kite loadout in Blue Current, select a surface track, then press **Q** to launch and **K** to follow the scout. The camera follows the flight direction until the assigned ship is in sight. It then turns toward the ship and widens the view as Kite closes. Drag to orbit and scroll to zoom, even when paused. **F4** hides the interface, **K** returns to your ship and **V** opens the chart. Press **K** again from ship view to restore the default framing. See [airframe sources and scale](docs/Kite.md).
 
 ## Lighting review
 

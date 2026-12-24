@@ -95,6 +95,9 @@
 
 ## Flight and ship motion
 
+- [x] Stabilize the Kite camera independently of body rotation. Check 5x orbit, 60x framing, pause, drag, zoom, reset and recall.
+- [ ] Review tracking through terrain occlusion, abrupt contact changes and simultaneous scout operations in rough weather.
+
 - [x] Reproduce 115 m helicopter jumps at the two-second simulation boundary. Interpolate flight and camera positions on the ship clock. Measure steady flight and pause in living/aviation_test.gd.
 - [x] Separate drone-only and mixed aircraft choices in the briefing, model, commands, camera and save. Verify a mixed rescue and two-scout recovery.
 - [x] Add damped heel driven by actual turn rate and speed. Check a DDG turn and settling after a stop in living/wake_test.gd.

@@ -1,5 +1,13 @@
 # Coastal Watch | alpha handoff
 
+## Kite camera
+
+The live case was a 5x watch on Port Bay. The repeatable input test uses seed 62123 and Port Skye. Select Kite + 1 spare, start, press Q and then K. Advance until the scout circles T01, then set 5x. The earlier camera followed the body yaw from tiny differences between rendered positions. It also faced along the orbit, so the ship could leave the screen.
+
+The body now reads the last complete flight leg. The camera independently follows the bearing to the assigned visible, live hull, with a limited turn rate and a wider view near the ship. It follows flight direction during search or return and never aims at a hidden contact. It computes orientation directly to avoid losing precision when the scout is kilometres away. The pivot stays attached to Kite so camera lag cannot carry the drone off screen.
+
+In living/kite_camera_test.gd the largest 5x yaw step at 30 fps fell from 0.727 to 0.237 degrees. The ship center stayed in the unobstructed rectangle for 240 of 240 sampled frames. The test also covers 60x, recall, paused input and K twice to reset. Sensor logic, flight paths and saves are unchanged. Manual orbit can intentionally move the ship off screen. Switching between separate Kites cuts directly to the selected aircraft.
+
 ## Aircraft, turns and equipment sounds
 
 All 29 Verify.ps1 checks passed on Godot 4.8. Reviewed airborne, drone-only, mixed fitting and turn captures. The isolated renderer still reports its shader cache warning.

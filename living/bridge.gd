@@ -86,10 +86,18 @@ var placing = false
 var other_kite
 var kite_body
 var props = []
-var az = .83
+var az = 0.
 var tilt = .28
 var zoom_k = 1.99
-var last_kite = Vector2.ZERO
+var tracking_kite = false
+var kite_subject = -1
+var kite_course = 0.
+var camera_course = 0.
+var camera_pan = 0.
+var camera_tilt = .28
+var camera_radius = 1.99
+var framing = 0.
+var camera_shift = .157
 
 func create_kite():
 	kite_body = ocean.load_airframe("kite")
@@ -109,7 +117,7 @@ func drone_position(u):
 	var before = previous_drones[1 if is_same(u,s.wing) else 0]
 	return before.lerp(u.pos,clampf(remainder*.5,0.,1.))
 
-func show_kite(dt,showcase):
+func show_kite(dt,showcase,input_dt):
 	var u = world.selected_uav()
 	var v = s.scout if s.active_b else s.wing
 	other_kite.visible = v.target!=-1 and not showcase
@@ -123,26 +131,62 @@ func show_kite(dt,showcase):
 	if not kite_body.visible:
 		if kite_cam: clean = false
 		kite_cam = false
-		last_kite = s.own
+		kite_subject = -1
 		return
-	var pos = relative(drone_position(u))*Sim.Map.METERS
-	var heading = drone_position(u)-last_kite
-	if heading.length()>.00001:
-		kite_body.rotation.y = lerp_angle(kite_body.rotation.y,rendered_course-heading.angle(),1.-exp(-dt*8.))
-	last_kite = drone_position(u)
+	var at = drone_position(u)
+	var pos = relative(at)*Sim.Map.METERS
+	var subject = int(s.active_b)
+	var changed = kite_subject!=subject
+	kite_subject = subject
+	# A whole simulation leg provides a stable tangent even at high render rates.
+	var leg = Vector2.ZERO if previous_drones.is_empty() else u.pos-previous_drones[subject]
+	if changed: kite_course = s.course
+	if leg.length_squared()>1.e-10:
+		kite_course = lerp_angle(kite_course,leg.angle(),1. if changed else 1.-exp(-dt*7.))
+	kite_body.rotation.y = rendered_course-kite_course
 	kite_body.rotation.z = -.07+.02*sin(scenery*3)
 	kite_body.rotation.x = .045*sin(scenery*2)
 	kite_body.position = Vector3(pos.x,(55 if s.active_b else 48)+.22*sin(scenery*2),pos.y)
 	for i in 4: props[i].rotation.y = scenery*55*[1,-1,-1,1][i]
-	if not kite_cam: return
+	if not kite_cam:
+		tracking_kite = false
+		return
+	changed = changed or not tracking_kite
+	tracking_kite = true
 	ocean.cam.near = .04
-	var angle = az+kite_body.rotation.y
-	var dir = Vector3(sin(angle)*cos(tilt),sin(tilt),cos(angle)*cos(tilt))
-	var center = kite_body.position+Vector3.UP*.22+Vector3(cos(angle),0,-sin(angle))*zoom_k*(0.0 if clean or compact else .157)
-	ocean.cam.position = center+dir*zoom_k
-	ocean.cam.look_at(center)
+	# Track in chart space so a turn by the distant parent ship cannot yaw the camera.
+	var desired = -PI/2-kite_course
+	var watch = 0.
+	if u.target>=0 and hulls[u.target].visible and s.contacts[u.target].live:
+		var hull = hulls[u.target].position
+		var line = Vector2(hull.x,hull.z)-pos
+		if line.length()>20.:
+			desired = -PI/2-line.angle()-rendered_course-.015
+			watch = 1.-smoothstep(1200.,2100.,line.length())
+	if changed:
+		camera_course = desired
+		framing = watch
+	else:
+		# Limit lag in compressed time without accelerating a sudden reversal.
+		var response = maxf(5.,Sim.RATES[s.rate]*.25)
+		var correction = angle_difference(camera_course,desired)*(1.-exp(-dt*response))
+		camera_course = wrapf(camera_course+clampf(correction,-2.4*dt,2.4*dt),-PI,PI)
+		framing = lerpf(framing,watch,1.-exp(-dt*3.))
+	# Manual input remains usable while the simulation is paused.
+	var ease = 1. if changed else 1.-exp(-input_dt*13.)
+	camera_pan = lerp_angle(camera_pan,az,ease)
+	camera_tilt = lerpf(camera_tilt,tilt-.10*framing,ease)
+	camera_radius = lerpf(camera_radius,zoom_k*(1.+1.55*framing),ease)
+	camera_shift = lerpf(camera_shift,0. if clean or compact else .157,ease)
+	var angle = rendered_course+camera_course+camera_pan
+	var dir = Vector3(sin(angle)*cos(camera_tilt),sin(camera_tilt),cos(angle)*cos(camera_tilt))
+	var center = kite_body.position+Vector3.UP*(.22+.07*framing*camera_radius)
+	center += Vector3(cos(angle),0,-sin(angle))*camera_radius*camera_shift
+	ocean.cam.position = center+dir*camera_radius
+	# Avoid subtracting two nearly equal coordinates kilometres from the ship.
+	ocean.cam.basis = Basis.from_euler(Vector3(-camera_tilt,angle,0.))
 	ocean.water.position = Vector3(pos.x,0,pos.y)
-	ocean.sky.set_shader_parameter("horizon",.5-tan(tilt)/.65)
+	ocean.sky.set_shader_parameter("horizon",.5-tan(camera_tilt)/.65)
 	ocean.sky.set_shader_parameter("sun_pixel",Vector2(-4,-4))
 
 var hull = 0
@@ -276,6 +320,7 @@ func begin(number):
 	remainder = 0
 	prior_contacts.clear()
 	previous_drones.clear()
+	kite_subject = -1
 	kite_cam = false
 	chart = true
 	ocean.follow = false
@@ -538,7 +583,7 @@ func render_ocean(dt):
 	ocean.sea.set_shader_parameter("vessels",frames)
 	ocean.sea.set_shader_parameter("dimensions",sizes)
 
-	show_kite(delta,showcase)
+	show_kite(delta,showcase,dt)
 	var scope = optics and not chart and not showcase and not ocean.follow and hulls[s.selected].visible
 	if not scope: lens_id = -1
 	ocean.sea.set_shader_parameter("optical",scope)
@@ -629,17 +674,22 @@ func act(action):
 				say("Launch Kite with Q first")
 				return
 			kite_cam = not kite_cam
+			tracking_kite = false
+			if kite_cam:
+				az = 0.
+				tilt = .28
+				zoom_k = 1.99
 			chart = false
 			optics = false
 			ocean.follow = false
 			clean = false
 		"select_a","select_b":
 			s.active_b = action=="select_b"
-			last_kite = world.selected_uav().pos
+			kite_subject = -1
 		"switch_uav":
 			if s.wing.kit:
 				s.active_b = not s.active_b
-				last_kite = world.selected_uav().pos
+				kite_subject = -1
 		"patrol":
 			if not world.selected_uav().kit: return
 			placing = not placing
