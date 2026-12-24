@@ -67,6 +67,7 @@
 - [x] Balance sun and ambient light, enable directional shadows on the ocean, vary cloud and reflection detail. Add repeatable camera views.
 - [x] First Gravely geometry pass, Navy dimensions, bridge, fittings and material groups. See docs/Gravely.md.
 - [x] Resizable geographic chart with simultaneous ship orbit and map controls.
-- [ ] Validate aft details against additional photographs, add hull numbers and finish paint and glass. Apply workflow to Thetis.
-- [ ] Improve wake persistence, horizon seam and ship reflections. Profile frame times.
+- [x] Reference aft details, add hull identification and apply a first paint and glass pass to Gravely and Thetis.
+- [x] Blue Current player wake follows turns and fades after stopping. Fade the outer sea mesh.
+- [ ] Profile frame times, investigate remaining horizon artifacts, add ship reflections, bow spray and wakes for other traffic.
 - [ ] Finish atmospheric perspective, night lights and restrained interface glow.

@@ -96,3 +96,9 @@ All 20 Verify.ps1 checks passed including a new input replay for camera zoom and
 Read docs/Gravely.md for geometry sources and approximations. The geographic chart stays anchored top left. Use minus or Split map, then the diagonal grip. The chart retains its projection and maps input through chart_local. Scale is session-only. An enlarged chart can obscure the ship at some angles. Zoom out or orbit on the exposed sea. Legacy charts are unchanged.
 
 All 21 Verify.ps1 checks passed with APPDATA redirected for the test process to a writable cache after a shader-cache write failure. Reviewed menu, bridge, resized and orbit captures. living/split_test.gd replays selection, waypoint placement, independent zoom, resize, orbit and full chart restore. Thetis is still the prior model.
+
+## M6B hull finishes and stern wash
+
+Gravely and Thetis now have original mesh markings, revised fittings and a shared marine_finish shader. See docs/Gravely.md and docs/Thetis.md. Blue Current tracks up to 16 stern samples at six simulated seconds apart. Wake history is cosmetic and clears on load. Other traffic does not yet keep wake history. Outside Blue Current the original straight wake remains. Distant sea fades into the background, but a thin horizon line can still show. Reflections, actual spray and GPU profiling remain open.
+
+All 22 Verify.ps1 checks passed with a writable process-local APPDATA cache. Reviewed the broadside, stern, turn and stop captures. The new living/wake_test.gd accelerates, changes heading, tests pause, stops, waits for foam expiry and switches scenarios to inspect Thetis. It writes no player saves. See README for controls.

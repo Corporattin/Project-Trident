@@ -36,4 +36,5 @@ Invoke-TridentCheck living/kite_test 'Kite patrol passed' 1250 4
 Invoke-TridentCheck living/patrol_pair 'Pair patrol passed' 900 4
 Invoke-TridentCheck living/lighting_test 'Lighting views passed' 150 6
 Invoke-TridentCheck living/split_test 'Split map passed' 150 6
+Invoke-TridentCheck living/wake_test 'Wake replay passed' 160 6
 Write-Output "All Trident checks passed."

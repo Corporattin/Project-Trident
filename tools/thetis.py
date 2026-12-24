@@ -22,7 +22,7 @@ for s in [-1,1]:
         verts=[(offset+dx+rise*1.7,s*(5.87-.64*(1-rise)),.36+rise*(3.18+(offset+dx-14)*.054)) for dx,rise in [(0,0),(width,0),(width,1),(0,1)]]
         mesh('Service stripe',verts,[(0,1,2,3) if s==-1 else (3,2,1,0)],m)
     cube(-30,4.54*s,3.57,19,.11,.03)
-    for x in range(-14,14,2):
+    for x in [-15,-14,13,14]:
         cube(x,5.848*s,2.56,.45,.05,.3,glaze)
     for x in range(7,16):
         cube(x,4.621*s,10.4,.81,.11,1.02,glaze)
@@ -61,4 +61,52 @@ cube(26,0,4.3,3,3,1.15,metal)
 globe(26,0,5.47,1.65,white)
 beam((26,0,5.8),(31,0,6.4),.12,deck)
 beam((38,0,5.5),(38,0,7.6),.06,metal)
+# Project original lettering onto the flared hull, clear of the service stripe.
+def stencil(text,x,z,width,height,side):
+    b.ops.object.text_add()
+    ob=b.context.object
+    ob.data.body=text
+    ob.data.align_x='CENTER'
+    ob.data.align_y='CENTER'
+    ob.data.offset=.009
+    ob.data.space_character=1.11
+    ob.data.materials.append(black)
+    b.ops.object.convert(target='MESH')
+    ob=b.context.object
+    sx,sy=ob.dimensions.x,ob.dimensions.y
+    for vert in ob.data.vertices:
+        xx=x-side*vert.co.x*width/sx
+        zz=z+vert.co.y*height/sy
+        t=max(0.,(xx-25)/7)
+        radius=5.85-1.35*t
+        top=4.2+.6*t if xx>=25 else 3.55
+        yy=radius*(.89+.11*(zz-.34)/(top-.34))+.10
+        vert.co=(xx,side*yy,zz)
+    ob.data.update()
+
+for side in [-1,1]:
+    stencil("910",28.6,2.91,4.35,1.46,side)
+    stencil("U.S. COAST GUARD",1,2.28,19,1.02,side)
+    for x in [-19,-16,-13,-10]:
+        cube(x,side*4.53,6.5,1.5,.09,1.27,metal)
+        for i in range(5):cube(x,side*4.6,6.65+i*.23,1.2,.09,.07,deck)
+    for x in [6.1,9,12,15.9]:
+        beam((x,4.84*side,9.86),(x,4.84*side,10.77),.048)
+        beam((x,4.47*side,8.6),(x,4.89*side,9.86),.07,metal)
+    cube(11,side*4.78,9.76,10.4,.65,.16,metal)
+    for z in [10.31,10.77]:
+        beam((6.1,side*4.84,z),(15.9,side*4.84,z),.035)
+    for z in [16,19]:
+        beam((8,0,z-1.87),(8,side*2.9,z),.095,black)
+        beam((8,2.52*side,z),(8,side*2.52,z+1.62),.05,black)
+    for x in [-36,-24,20,33]:
+        for delta in [-.24,.24]:
+            bottom=3.55 if x<0 else (3.92 if x==20 else 4.94)
+            beam((x+delta,side*3,bottom),(x+delta,side*3,bottom+.51),.145,black)
+    beam((-17,side*3.7,8.7),(-17,side*3.7,16),.052,black)
+    beam((-5,side*2.5,6.9),(-5,side*2.5,17),.05,black)
+    for x in [-2,0]:beam((x,side*1.1,14.6),(x,side*1.1,15.1),.59,deck)
+cube(12,0,12.2,3,1.7,.27,metal)
+globe(12,0,13.26,.96,white)
+for z in [16.7,20,22.5]:cube(8,0,z,1,3.2,.26,black)
 export('thetis.glb')

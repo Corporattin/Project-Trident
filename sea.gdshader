@@ -8,6 +8,9 @@ uniform float clock;
 uniform float rain=0.;
 uniform float size_ratio=1.;
 uniform float sunlight=1.;
+uniform vec4 history[16];
+uniform int samples_used=0;
+uniform bool patrol_wake=false;
 uniform float underway=1.;
 uniform vec3 to_sun = vec3(.4,.35,-.8);
 uniform vec3 mist = vec3(.76,.86,.91);
@@ -16,6 +19,32 @@ float hash(vec2 u){vec3 q=fract(u.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract(
 float n(vec2 u){
  vec2 i=floor(u),f=fract(u); f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+// XY is a stern position in ship-local metres, Z seconds old, W wash strength.
+float prop_wash(vec2 point,float eddy,float spray){
+ if(samples_used==0 || length(point)>1650.) return 0.;
+ vec4 prev=vec4(-76.*size_ratio,0.,0.,min(1.,underway*1.14));
+ float best=10000000.;
+ vec2 state=vec2(0.);
+ for(int i=0;i<16;i++){
+  if(i>=samples_used) break;
+  vec4 past=history[i];
+  vec2 leg=past.xy-prev.xy;
+  float t=clamp(dot(point-prev.xy,leg)/max(.001,dot(leg,leg)),0.,1.);
+  vec4 nearest=mix(prev,past,t);
+  vec2 delta=point-nearest.xy;
+  float dist2=dot(delta,delta);
+  if(dist2<best){best=dist2;state=nearest.zw;}
+  prev=past;
+ }
+ float age=state.x;
+ float width=size_ratio*7.+age*.29;
+ float radius=sqrt(best)+(eddy-.5)*width*.65;
+ float core=1.-smoothstep(width*.28,width*1.45,radius);
+ float wave=1.-smoothstep(0.,width*.47,abs(radius-width-age*.68));
+ float jets=1.-smoothstep(.3,3.7,abs(radius-3.8*size_ratio));
+ return state.y*(1.-smoothstep(2.,94.,age))*
+   (core*(.24+.68*spray)+.54*wave*eddy+.43*jets*exp(-age*.12));
 }
 void vertex(){
  vec2 a=VERTEX.xz/900.;
@@ -65,6 +94,10 @@ void fragment(){
  foam+=smoothstep(61.,85.,-hull.x)*(1.-smoothstep(3.,16.,abs(hull.y)))*c;
  foam+=smoothstep(41.,72.,hull.x)*(1.-smoothstep(0.,5.,abs(abs(hull.y)-max(0.,78.-hull.x)*.38)))*(1.-smoothstep(77.,84.,hull.x));
  foam=underway*foam*exp(-abs(hull.x+36.)*.005);
+ if(patrol_wake){
+  foam*=smoothstep(-85.,-52.,hull.x);
+  foam+=prop_wash(p.xz,a,.55*b+.45*c);
+ }
  foam+=.28*contact*smoothstep(.52,.82,c+.16*b)*(.35+underway);
  foam+=rain*smoothstep(.68,.89,.45*a+.35*b+.2*c);
  if(mapped) foam+=(1.-smoothstep(.1,1.1,bed))*smoothstep(.24,.74,b)*.66;
@@ -72,6 +105,7 @@ void fragment(){
  float fog=smoothstep(450.,16000.-rain*12200.,d);
  ALBEDO=mix(col,mist,fog)*(.22+.78*sunlight);
  ALPHA=1.-transmission*(1.-fresnel)*(1.-fog)*(1.-clamp(foam,0.,1.));
+ ALPHA*=1.-smoothstep(18000.,24500.,d);
 }
 
 // Preserve authored sky reflection and depth colour. Only the direct

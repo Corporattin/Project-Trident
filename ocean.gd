@@ -28,6 +28,7 @@ func equip(is_cutter):
 		if doc.append_from_file("res://thetis.glb",data)!=OK: return
 		wmec = doc.generate_scene(data)
 		view.add_child(wmec)
+		finish_ship(wmec)
 	ddg.visible = not cutter
 	wmec.visible = cutter
 	model = wmec if cutter else ddg
@@ -38,6 +39,17 @@ func equip(is_cutter):
 	rotor.scale = Vector3.ONE*(.81 if cutter else 1.0)
 	sea.set_shader_parameter("size_ratio",.54 if cutter else 1.0)
 
+
+func finish_ship(ship):
+	for piece in ship.find_children("*","MeshInstance3D",true,false):
+		for i in piece.mesh.get_surface_count():
+			var base = piece.mesh.surface_get_material(i)
+			if not base or base.resource_name not in ["Haze","White enamel","Bridge glazing","Smoked glass"]: continue
+			var finish = ShaderMaterial.new()
+			finish.shader = preload("res://marine_finish.gdshader")
+			finish.set_shader_parameter("glazing",base.resource_name in ["Bridge glazing","Smoked glass"])
+			finish.set_shader_parameter("paint",base.albedo_color.darkened(.1) if base.resource_name=="White enamel" else base.albedo_color)
+			piece.set_surface_override_material(i,finish)
 
 func part(parent,pos,size,col):
 	var piece = MeshInstance3D.new()
@@ -67,6 +79,7 @@ func _ready():
 		model = doc.generate_scene(data)
 		view.add_child(model)
 		ddg = model
+		finish_ship(ddg)
 	water.mesh = PlaneMesh.new()
 	water.mesh.size = Vector2(1800,1800)
 	water.mesh.subdivide_width = 500

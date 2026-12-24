@@ -112,3 +112,7 @@ In Blue Current press V for the ship camera and F4 for a clean view. Drag up to 
 In a geographic Blue Current patrol, click Split map in the Case Desk or press **-**. Drag the striped lower-right corner between 42% and 100%. Drag or scroll inside to pan or zoom the chart. Right-click open water to plot a course. Drag or scroll over the exposed sea to orbit or zoom the ship. Press **-** again for the full chart, or **V** for deck view. Full chart tools remain on Z, D, Home and M while reduced. Map size lasts for the current session.
 
 See [Gravely model references](docs/Gravely.md) for dimensions, source notes and rebuild instructions.
+
+## Ship finishes and wake
+
+See [Gravely](docs/Gravely.md) and [Thetis](docs/Thetis.md) for photographs and export notes. In Blue Current, set a course and give the ship time to accelerate. Change heading, press V and drag toward the stern to see the old course in the foam. F4 toggles the HUD. Press X to stop. Existing wash fades over roughly 94 simulated seconds. Pausing freezes the wake. Starting or restoring a patrol clears its visual history.

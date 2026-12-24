@@ -100,6 +100,7 @@ var area_texture
 var map_page = "brief"
 var atlas = {}
 var world
+var wake_samples = []
 var ocean = Ocean.new()
 var hulls = []
 var started = false
@@ -172,6 +173,7 @@ func begin(number):
 	ocean.equip(hull==1)
 	ocean.lift = 0.0
 	auto_frame = true
+	wake_samples.clear()
 	paper.setup(world)
 	if terrain:
 		ocean.view.remove_child(terrain)
@@ -217,6 +219,7 @@ func load_game():
 	world = restored
 	kit = s.scout.kit
 	ocean.lift = 0.0 if s.sortie==-1 else 1.0
+	wake_samples.clear()
 	paper.setup(world)
 	s.paused = true
 	last_alert = s.last_event
@@ -229,6 +232,7 @@ func _process(dt):
 		remainder += minf(dt,.25)*Sim.RATES[s.rate]
 		while remainder>=2:
 			world.step()
+			if s.elapsed%6==0: record_stern()
 			remainder -= 2
 			if world.alert or s.result:
 				world.alert = false
@@ -254,9 +258,32 @@ func _process(dt):
 func relative(v):
 	return (v-s.own).rotated(-rendered_course)
 
+# Sample at simulation boundaries, including every step crossed at 60x.
+func record_stern():
+	var length_m = 41. if ocean.cutter else 76.
+	var stern = s.own-Vector2.from_angle(s.course)*length_m/Sim.Map.METERS
+	wake_samples.push_front([stern,s.elapsed,s.speed])
+	if wake_samples.size()>16: wake_samples.pop_back()
+
+func wake_uniforms(showcase):
+	var points = PackedVector4Array()
+	points.resize(16)
+	var count = 0
+	if not showcase and wake_samples.any(func(row):return row[2]>.01):
+		for sample in wake_samples:
+			var local = relative(sample[0])*Sim.Map.METERS
+			var age = s.elapsed-sample[1]
+			if age<=0: continue
+			points[count] = Vector4(local.x,local.y,age,clampf(sample[2]/22.,0.,1.))
+			count+=1
+	ocean.sea.set_shader_parameter("history",points)
+	ocean.sea.set_shader_parameter("samples_used",count)
+	ocean.sea.set_shader_parameter("patrol_wake",not showcase)
+
 func render_ocean(dt):
 	var showcase = not started or page in ["home","brief","restart"]
 	var delta = dt if showcase or not s.paused else 0.0
+	wake_uniforms(showcase)
 	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(s.speed/25,0,1))
 	daylight = 1.0 if showcase else clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
 	var observer = s.air if ocean.follow and s.sortie!=-1 else s.own

@@ -2,6 +2,7 @@ import bpy as b,math
 b.ops.wm.read_factory_settings(use_empty=True)
 def mat(name,rgb):
  m=b.data.materials.new(name);m.diffuse_color=(*rgb,1);m.use_nodes=True;m.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(*rgb,1);return m
+window=mat("Bridge glazing",(.018,.057,.086))
 grey=mat('Haze',(.36,.44,.5));deck=mat('Deck',(.12,.16,.19));dark=mat('Glass',(.015,.04,.06));white=mat('Line',(.85,.87,.88))
 def mesh(name,v,f,m):
  d=b.data.meshes.new(name);d.from_pydata(v,[],f);o=b.data.objects.new(name,d);b.context.collection.objects.link(o);d.materials.append(m)
@@ -15,10 +16,8 @@ block(-29,0,5,28,18,7,t=.94)
 for s in [-1,1]:
  block(-43,s*4.3,5,1,7,5,deck)
  block(-58,s*7.4,5.04,33,.22,.05,white)
- for x in range(13,32,2):block(x,8.25*s,16.35,1.6,.42,.92,dark)
-for i in range(64):
- a=i*math.pi/32
- block(-60+6*math.cos(a),6*math.sin(a),5.08,.45,.45,.05,white)
+ for x in range(13,32,2):block(x,8.25*s,16.35,1.6,.42,.92,window)
+
 for x in [-9,7]:
  block(x,0,5,11,13,12,t=.69);block(x,0,17,8,9,1.5,dark)
 # Six-sided forward deckhouse with raked corner faces.
@@ -26,7 +25,7 @@ outline=[(10,-8.9),(30,-8.9),(36,-3),(36,3),(30,8.9),(10,8.9)]
 mesh("Deckhouse",[(23+(x-23)*k,y*k,z) for z,k in [(5,1),(16,.82)] for x,y in outline],
      [tuple(reversed(range(6))),tuple(range(6,12))]+[(i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6)],grey)
 block(23,0,16,21,16,2,t=1.05)
-for i in range(-5,6):block(33.65,i*1.32,16.35,.5,1.17,.92,dark)
+for i in range(-5,6):block(33.65,i*1.32,16.35,.5,1.17,.92,window)
 block(18,0,18,4,5,14,t=.14)
 for z in [23,27,31]:block(18,0,z,2,36-z,.5,deck)
 for x,z,n in [(44,5,4),(-26,12,8)]:
@@ -45,8 +44,7 @@ for x in [-39,-17,12,33]:
  b.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=1.14,location=(x,0,16 if x<0 else 20))
  b.context.object.data.materials.append(white)
 for s in [-1,1]:
- for x in range(-75,-43,3):block(x,s*7.85,5,.09,.09,.8,grey)
- block(-60,s*7.85,5.8,32,.08,.08,grey)
+
  for x in range(-39,-23,3):block(x,s*8.98,7,.9,.24,.6,dark)
 block(18,0,32,.18,.18,6,deck)
 block(18,0,36,.24,5,.35,grey)
@@ -83,7 +81,7 @@ rod((60,0,7.1),(68,0,7.9),.23,steel)
 rod((68,0,7.9),(70,0,8.1),.16,dark)
 for side in (-1,1):
  for (x,y),(xx,yy) in zip(p[:5],p[1:6]):
-  guard((x,y*side,5),(xx,yy*side,5))
+  if x>=-43: guard((x,y*side,5),(xx,yy*side,5))
   rod((x,y*side,4.86),(xx,yy*side,4.86),.115,steel)
   rod((x*.943,y*side*.943,.57),(xx*.943,yy*side*.943,.57),.28,dark)
  for x,y in [(66,2),(54,6),(41,6),(-71,6)]:
@@ -140,9 +138,45 @@ for z in [20,24,28,32]:
  block(18,0,z,3.1,4.2,.24,steel)
 for x in [12,34]:
  guard((x,-8,18),(x,8,18))
-for y in [-6,6]:
- block(-59,y,5.04,26,.14,.04,amber)
-for x in range(-74,-44,3):block(x,0,5.04,1.55,.17,.04,white)
+# HSM-74 flight deck reference. White landing circle, crossbar and approach ticks.
+for i in range(96):
+ angle=tau*i/96
+ def ring(k):
+  return (-60+5.65*cos(k),5.65*sin(k),5.105)
+ rod(ring(angle),ring(angle+tau/96),.125,white,6)
+block(-60,0,5.09,32,.23,.04,white)
+for x in [-74,-46]:block(x,0,5.09,.25,14.8,.04,white)
+for side in [-1,1]:
+ for i in range(1,6):
+  block(-60,side*1.27*i,5.1,.33,.78,.045,white)
+ for x in range(-72,-45,3):
+  block(x,side*6.95,5.09,.21,.87,.05,white)
+  block(x,side*7.39,5.12,.48,.18,.07,amber)
+ for x in [-71,-65,-55,-49]:
+  block(x,side*4.55,5.09,.31,.31,.05,rim)
+ # Stern recessed fittings, vertical hangar jambs and service ladder.
+ for y in (1.3,5.9):
+  block(-76.24,side*y,3.97,1.2,1.55,.59,dark)
+ for y in (1,7.67): block(-43.59,side*y,5,.25,.23,5.47,rim)
+ for dy in (-.34,.34):rod((-43.66,side*8.03+dy,5),(-43.66,side*8.03+dy,12.5),.046,steel)
+ for i in range(20):rod((-43.69,side*8.03-.34,5.24+.36*i),(-43.69,side*8.03+.34,5.24+.36*i),.035,rim)
+ # The bow station between 51 and 67 tapers with height as well as length.
+ for idx,segments in enumerate(["bc","abcdef","abc"]):
+  for letter,(u,z,w,h) in zip("abcdef",[(0,1.09,1.39,.31),(.54,.55,.31,1.1),(.54,-.55,.31,1.1),(0,-1.09,1.39,.31),(-.54,-.55,.31,1.1),(-.54,.55,.31,1.1)]):
+   if letter not in segments:continue
+   for offset,m in [(.042,dark),(0,white)]:
+    face=[]
+    for dx,dz in [(-1,-1),(1,-1),(1,1),(-1,1)]:
+     height=2.96+z+h*dz/2-offset*3
+     x=59-side*((idx-1)*1.88+u+dx*w/2+offset*3)
+     k=.91+.09*(height+2)/7
+     y=(7.8+51*3.5/16)*k-x*3.5/16+.075-offset
+     face.append((x,side*y,height))
+    mesh("Pennant",face,[(0,1,2,3)],m)
+for m,rough,metal in [(window,.14,.38),(steel,.34,.56),(grey,.63,.09),(deck,.84,.05),(rim,.41,.22)]:
+ shader=m.node_tree.nodes.get("Principled BSDF")
+ shader.inputs["Roughness"].default_value=rough
+ shader.inputs["Metallic"].default_value=metal
 # Batch by material to keep runtime node and draw counts small.
 b.ops.object.select_all(action='SELECT')
 b.context.view_layer.objects.active=b.context.scene.objects[0]
