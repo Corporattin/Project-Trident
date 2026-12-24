@@ -85,7 +85,7 @@ func _ready():
 	water.mesh.subdivide_width = 500
 	water.mesh.subdivide_depth = 500
 	sea.shader = load("res://sea.gdshader")
-	water.custom_aabb = AABB(Vector3(-26100,-3,-26100),Vector3(52200,6,52200))
+	water.custom_aabb = AABB(Vector3(-26100,-6,-26100),Vector3(52200,12,52200))
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.material_override = sea
 	view.add_child(water)
@@ -103,7 +103,7 @@ func _ready():
 	sun.directional_shadow_split_2 = .31
 	sun.directional_shadow_split_3 = .56
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_normal_bias = 1.35
+	sun.shadow_normal_bias = .85
 	sun.shadow_bias = .12
 	sun.light_energy = .81
 	var env = Environment.new()
@@ -136,14 +136,18 @@ func load_airframe(id):
 	heli.add_child(body)
 	return body
 
+var wave_origin = Vector2.ZERO
+var wave_angle = 0.
 func update_scene(t,dt,flying,menu):
+	sea.set_shader_parameter("wave_origin",wave_origin)
+	sea.set_shader_parameter("wave_axis",Vector2.from_angle(wave_angle))
 	sea.set_shader_parameter("clock",t)
 	sky.set_shader_parameter("clock",t)
 	sea.set_shader_parameter("rain",rain)
 	sky.set_shader_parameter("rain",rain)
 	var half_length = 35.0 if cutter else 68.0
 	var beam = 5.0 if cutter else 9.0
-	var response = .85 if cutter else .60
+	var response = .92 if cutter else .76
 	model.rotation.x = response*atan2(swell(0,-beam,t)-swell(0,beam,t),2*beam)
 	model.rotation.z = response*atan2(swell(half_length,0,t)-swell(-half_length,0,t),2*half_length)
 	model.position.y = response*(swell(0,0,t)*.5+.25*(swell(-half_length,0,t)+swell(half_length,0,t)))
@@ -170,5 +174,11 @@ func update_scene(t,dt,flying,menu):
 	cam.look_at(focus)
 	sky.set_shader_parameter("horizon",.5-tan(tilt)/.65)
 
+# Same phases as sea.gdshader. Coordinates are in metres east and south.
 func swell(x,z,t):
-	return (1.0+rain*1.4)*(.44*sin(x*.057+z*.044+t*1.02)+.22*sin(z*.136-x*.022-t*1.35))
+	var q = wave_origin+Vector2(x,z).rotated(wave_angle)
+	var long_wave = q.dot(Vector2(.032,.018))+t*.63
+	return (1.+rain*.86)*(1.12*sin(long_wave)-.13*cos(2.*long_wave)
+		+.66*sin(q.dot(Vector2(.014,-.021))+t*.5)
+		+.52*sin(q.dot(Vector2(-.022,.083))-t*.94)
+		+.21*sin(q.dot(Vector2(.146,-.087))+t*1.29))

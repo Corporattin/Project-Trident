@@ -146,6 +146,9 @@ var started = false
 var page = "home"
 var chart = true
 var remainder = 0.0
+var prior_contacts = PackedVector2Array()
+var prior_own = Sim.HOME
+var drawn_own = Sim.HOME
 var scenery = 0.0
 var buttons = []
 var pointer = Vector2(-50,-50)
@@ -234,6 +237,7 @@ func begin(number):
 	hulls.clear()
 	build_models()
 	remainder = 0
+	prior_contacts.clear()
 	chart = true
 	ocean.follow = false
 	ocean.yaw = -1.29
@@ -271,6 +275,9 @@ func _process(dt):
 	if started and not s.paused and not s.result:
 		remainder += minf(dt,.25)*Sim.RATES[s.rate]
 		while remainder>=2:
+			prior_own = s.own
+			prior_contacts.resize(s.contacts.size())
+			for c in s.contacts: prior_contacts[c.id] = c.pos
 			world.step()
 			if s.elapsed%6==0: record_stern()
 			remainder -= 2
@@ -296,7 +303,7 @@ func _process(dt):
 	queue_redraw()
 
 func relative(v):
-	return (v-s.own).rotated(-rendered_course)
+	return (v-drawn_own).rotated(-rendered_course)
 
 # Sample at simulation boundaries, including every step crossed at 60x.
 func record_stern():
@@ -323,6 +330,10 @@ func wake_uniforms(showcase):
 func render_ocean(dt):
 	var showcase = not started or page in ["home","brief","restart"]
 	var delta = dt if showcase or not s.paused else 0.0
+	var fraction = clampf(remainder*.5,0.,1.)
+	drawn_own = s.own if prior_contacts.is_empty() else prior_own.lerp(s.own,fraction)
+	ocean.wave_angle = 0. if showcase else rendered_course
+	ocean.wave_origin = Vector2(scenery*9.,0.) if showcase else (drawn_own-Sim.HOME)*Sim.Map.METERS
 	wake_uniforms(showcase)
 	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(s.speed/25,0,1))
 	daylight = 1.0 if showcase else clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
@@ -333,10 +344,10 @@ func render_ocean(dt):
 	var light = daylight*(1.0-.32*ocean.rain)
 	if terrain:
 		terrain.visible = started and not showcase
-		terrain.locate(s.own,rendered_course,light,ocean.rain)
+		terrain.locate(drawn_own,rendered_course,light,ocean.rain)
 	var nautical = world.geo!=null and not showcase
 	ocean.sea.set_shader_parameter("mapped",nautical)
-	ocean.sea.set_shader_parameter("origin_nm",s.own)
+	ocean.sea.set_shader_parameter("origin_nm",drawn_own)
 	ocean.sea.set_shader_parameter("east",Vector2.from_angle(rendered_course))
 	var sun_alt = .27 if showcase else .58*daylight
 	var sun_az = -.9-float(s.elapsed)/Sim.LIMIT*1.1-rendered_course
@@ -387,17 +398,44 @@ func render_ocean(dt):
 			ocean.water.position = diff
 	else:
 		ocean.heli.rotation.y = 0
+	var nearby = []
 	for c in s.contacts:
 		var h = hulls[c.id]
-		var offset = relative(c.pos)
+		var at = c.pos
+		if prior_contacts.size() and prior_contacts[c.id].distance_to(at)<1.:
+			at = prior_contacts[c.id].lerp(at,fraction)
+		var offset = relative(at)
 		var near_air = (kite_cam and world.selected_uav().pos.distance_to(c.pos)<3) or s.sortie!=-1 and s.air.distance_to(c.pos)<3 and ocean.follow
 		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			continue
 		var pos = offset*Sim.Map.METERS
-		h.position = Vector3(pos.x,72 if c.kind==7 else .4*sin(scenery+c.id),pos.y)
-		h.rotation.y = rendered_course-c.vel.angle()
-		h.rotation.x = .03*sin(scenery+c.id)
+		if c.vel.length_squared()>.001: h.set_meta("bearing",c.vel.angle())
+		h.rotation.y = rendered_course-h.get_meta("bearing",0.)
+		if c.kind==7:
+			h.position = Vector3(pos.x,72,pos.y)
+			continue
+		var axis = Vector2.from_angle(-h.rotation.y)
+		var length_m = Traffic.LENGTH[c.kind]
+		var bow = axis*length_m*.42
+		var side = axis.orthogonal()*length_m*.085
+		var front = wave(pos+bow)
+		var back = wave(pos-bow)
+		h.position = Vector3(pos.x,.5*wave(pos)+.25*(front+back),pos.y)
+		h.rotation.x = atan2(wave(pos-side)-wave(pos+side),side.length()*2.)
+		h.rotation.z = atan2(front-back,bow.length()*2.)
+		nearby.append([0. if c.id==s.selected else observer.distance_to(at),Vector4(pos.x,pos.y,axis.x,axis.y),Vector2(length_m,0. if c.held else c.vel.length())])
+	nearby.sort_custom(func(a,b):return a[0]<b[0])
+	var frames = PackedVector4Array()
+	var sizes = PackedVector2Array()
+	frames.resize(6)
+	sizes.resize(6)
+	for j in mini(6,nearby.size()):
+		frames[j] = nearby[j][1]
+		sizes[j] = nearby[j][2]
+	ocean.sea.set_shader_parameter("nearby",mini(6,nearby.size()))
+	ocean.sea.set_shader_parameter("vessels",frames)
+	ocean.sea.set_shader_parameter("dimensions",sizes)
 
 	show_kite(delta,showcase)
 	if optics and not chart and not showcase and not ocean.follow and hulls[s.selected].visible:
@@ -410,6 +448,16 @@ func render_ocean(dt):
 			ocean.cam.fov = clampf(rad_to_deg(2*atan(length_m*.58/aim.distance_to(ocean.cam.position))),.055,35.)
 			ocean.sky.set_shader_parameter("horizon",.5+ocean.cam.basis.z.y/(-2*tan(deg_to_rad(ocean.cam.fov)*.5)))
 			ocean.sky.set_shader_parameter("sun_pixel",Vector2(-4,-4))
+
+func wave(point):
+	return ocean.swell(point.x,point.y,scenery)
+
+func motion_line():
+	var c = selected()
+	var velocity = Vector2.ZERO if c.held else c.vel
+	var approach = s.own.direction_to(c.pos).dot(Vector2.from_angle(s.course)*s.speed-velocity)
+	var trend = "Steady range" if absf(approach)<.15 else ("Closing" if approach>0 else "Opening")+" %.1f kn"%absf(approach)
+	return "%.1f kn   /   "%velocity.length()+trend
 
 func selected():
 	return s.contacts[s.selected]
@@ -1072,7 +1120,8 @@ func deck_tags():
 		label(38,125,"KITE    /    "+world.scout_status()+"     K   Ship",16,AQUA)
 		return
 	if optics and not ocean.follow and hulls[s.selected].visible:
-		box(26,100,350,37,Color("08112ade"))
+		box(26,100,350,62,Color("08112ade"))
+		label(38,149,motion_line(),15,WHITE)
 		label(38,125,"OPTICS    /    "+world.code(s.selected)+"     O   Return",16,AQUA)
 		return
 	elif ocean.follow:
@@ -1085,8 +1134,9 @@ func deck_tags():
 			var title = world.code(s.selected)+"  •  "+selected().name
 			var left = clampf(spot.x-93,28,663)
 			draw_line(spot-Vector2(0,12),spot-Vector2(0,36),GOLD,1.5)
-			box(left,spot.y-61,200,25,Color("07122ee6"))
-			label(left+8,spot.y-43,title,14,GOLD,186)
+			box(left,spot.y-81,206,45,Color("07122ee6"))
+			label(left+8,spot.y-43,motion_line(),13,WHITE)
+			label(left+8,spot.y-63,title,14,GOLD,186)
 	elif not ocean.follow:
 		box(26,100,376,37,Color("08112ade"))
 		label(38,125,"Track outside camera view   /   O   Optics" if obj.visible else "Selected track outside visual contact",16,MUTED)

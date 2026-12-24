@@ -5,6 +5,17 @@ uniform bool mapped=false;
 uniform vec2 origin_nm;
 uniform vec2 east=vec2(1.,0.);
 uniform float clock;
+uniform vec2 wave_axis=vec2(1.,0.);
+uniform vec2 wave_origin;
+uniform vec4 vessels[6]; // local x,z and forward unit vector
+uniform vec2 dimensions[6]; // length and speed
+uniform int nearby=0;
+vec2 ocean_point(vec2 point){
+ return wave_origin+mat2(wave_axis,vec2(-wave_axis.y,wave_axis.x))*point;
+}
+vec3 phases(vec2 q){
+ return vec3(dot(q,vec2(.032,.018))+clock*.63,dot(q,vec2(-.022,.083))-clock*.94,dot(q,vec2(.146,-.087))+clock*1.29);
+}
 uniform float rain=0.;
 uniform float size_ratio=1.;
 uniform float sunlight=1.;
@@ -50,7 +61,9 @@ void vertex(){
  vec2 a=VERTEX.xz/900.;
  VERTEX.xz*=1.+28.*a*a*a*a;
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
- float h=(1.+1.4*rain)*(.44*sin(p.x*.057+p.z*.044+clock*1.02)+.22*sin(p.z*.136-p.x*.022-clock*1.35));
+ vec2 q=ocean_point(p.xz);
+ vec3 phase=phases(q);
+ float h=(1.+.86*rain)*(dot(vec3(1.12,.52,.21),sin(phase))-.13*cos(2.*phase.x)+.66*sin(dot(q,vec2(.014,-.021))+clock*.5));
  VERTEX.y+=h;p.y+=h;
 }
 void fragment(){
@@ -60,17 +73,22 @@ void fragment(){
  vec2 uv=(origin_nm+mat2(east,vec2(-east.y,east.x))*p.xz/1852.)/vec2(72.,48.);
  float bed=640.;
  if(mapped && all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))) bed=max(.1,texture(seabed,uv).r);
- vec2 u=p.xz+vec2(clock*1.3,0.);
+ vec2 q=ocean_point(p.xz);
+ vec2 u=q+vec2(clock*.63,clock*.27);
  float a=n(u*vec2(.052,.15)+clock*.12);
  float b=n(mat2(vec2(.8,.6),vec2(-.6,.8))*u*vec2(.16,.51)+a-clock*.22);
  float c=n(u*vec2(.64,1.32)+a*1.7);
- // Cross swell slopes follow the same two wave phases as the moving hull.
  float chop=1.-smoothstep(105.,640.,d);
- vec2 slope=-vec2(.057,.044)*.44*cos(p.x*.057+p.z*.044+clock*1.02)
-            -vec2(-.022,.136)*.22*cos(p.z*.136-p.x*.022-clock*1.35);
- float swell=n(p.xz*.019+clock*.044);
- vec2 ripples=vec2(a-.5,swell-.5)*.19+vec2(b-.5,c-.5)*(.065+.18*chop);
- vec3 normal=normalize(vec3(0.,1.,0.)+vec3((slope*(1.+rain*1.4)+ripples).xy,0.).xzy);
+ vec3 phase=phases(q);
+ float cross_sea=dot(q,vec2(.014,-.021))+clock*.5;
+ vec3 weights=cos(phase)*vec3(1.12,.52,.21);
+ weights.x+=.26*sin(2.*phase.x);
+ vec2 g=-(.66*cos(cross_sea)*vec2(.014,-.021)+weights.x*vec2(.032,.018)+weights.y*vec2(-.022,.083)+weights.z*vec2(.146,-.087));
+ float swell=n(q*.019+clock*.044);
+ vec2 ripples=vec2(a-.5,swell-.5)*.14+vec2(b-.5,c-.5)*(.055+.13*chop);
+ vec2 grad=g*(1.+rain*.86)+ripples;
+ vec2 slope=vec2(dot(grad,wave_axis),dot(grad,vec2(-wave_axis.y,wave_axis.x)));
+ vec3 normal=normalize(vec3(slope.x,1.,slope.y));
  float incidence=clamp(dot(v,normal),0.,1.);
  float fresnel=.035+.89*pow(1.-incidence,4.);
  float path=bed/max(.24,abs(v.y));
@@ -81,6 +99,9 @@ void fragment(){
  col=mix(col,vec3(.12,.22,.29),.69*rain);
  vec3 refl=reflect(-v,normal);
  col=mix(col,mix(mist,vec3(.19,.47,.72),smoothstep(0.,.86,refl.y)),fresnel);
+ float crest=dot(sin(phase),vec3(.44,.28,.12))+.22*sin(cross_sea);
+ float through=smoothstep(.12,.91,crest)*(.24+.76*max(0.,dot(-v,to_sun)))*(1.-rain*.62);
+ col=mix(col,vec3(.09,.59,.59),through*.64);
  float s=max(0.,dot(refl,normalize(to_sun)));
  col+=vec3(1.,.89,.68)*(pow(s,920.)*1.8+.28*pow(s,115.)+.07*pow(s,12.))*(1.-rain);
  vec2 hull=p.xz/size_ratio;
@@ -88,7 +109,7 @@ void fragment(){
  float beam=mix(9.8,0.,pow(smoothstep(30.,78.,hull.x),1.35));
  float edge=length(max(vec2(abs(hull.y)-beam,abs(hull.x)-77.),vec2(0.)));
  float contact=exp(-.29*edge);
- col*=1.-.56*contact;
+ col*=1.-.42*contact;
  float trail=abs(abs(hull.y)-9.-max(0.,-hull.x-38.)*.205);
  float foam=(1.-smoothstep(.0,7.,trail))*smoothstep(.18,.72,b)*smoothstep(10.,65.,-hull.x);
  foam+=smoothstep(61.,85.,-hull.x)*(1.-smoothstep(3.,16.,abs(hull.y)))*c;
@@ -99,6 +120,30 @@ void fragment(){
   foam+=prop_wash(p.xz,a,.55*b+.45*c);
  }
  foam+=.28*contact*smoothstep(.52,.82,c+.16*b)*(.35+underway);
+ // Short wind streaks on crests give a fixed scale for judging motion.
+
+ foam+=(.51+.32*rain)*smoothstep(.53-.18*rain,.93,crest+.37*(a-.5))*smoothstep(.48,.84,b+.18*c);
+ float behind=75.*size_ratio-p.x;
+ float shoulder=abs(abs(p.z)-min(behind*.47,6.*size_ratio+behind*.19)+(a-.5)*4.);
+ foam+=underway*(1.-smoothstep(1.,6.,shoulder))*smoothstep(0.,16.,behind)*exp(-max(0.,behind)*.009)*(.13+.87*b);
+ for(int i=0;i<6;i++){
+  if(i>=nearby) break;
+  vec2 diff=p.xz-vessels[i].xy;
+  vec2 dir=vessels[i].zw;
+  float len=dimensions[i].x;
+  float speed=dimensions[i].y;
+  float along=dot(diff,dir);
+  float across=abs(dot(diff,vec2(-dir.y,dir.x)));
+  float aft=-along-.48*len;
+  float bow=along-.5*len;
+  float beam2=.09*len*(1.-smoothstep(.26,.52,along/len));
+  float rim=length(max(vec2(across-beam2,abs(along)-.49*len),vec2(0.)));
+  col*=1.-.38*exp(-rim*30./len);
+  float wash=(1.-smoothstep(.018*len,.11*len+max(0.,aft)*.08,across))*smoothstep(-.05*len,.04*len,aft);
+  float ridge=abs(across+max(bow*.42,-.05*len+bow*.19)+(a-.5)*len*.048);
+  float side=(1.-smoothstep(0.,len*.055+max(0.,-bow)*.022,ridge))*smoothstep(0.,len*.12,-bow);
+  foam+=clamp(speed/14.,0.,1.)*(wash+.59*side)*(.44+.92*b)*exp(-max(0.,aft)/max(1.,speed*10.));
+ }
  foam+=rain*smoothstep(.68,.89,.45*a+.35*b+.2*c);
  if(mapped) foam+=(1.-smoothstep(.1,1.1,bed))*smoothstep(.24,.74,b)*.66;
  col=mix(col,vec3(.83,.96,.97),clamp(foam,0.,1.));
@@ -112,7 +157,7 @@ void fragment(){
 // fraction is occluded by the shared directional shadow map.
 void light(){
  if(LIGHT_IS_DIRECTIONAL){
-  float direct=.48*(1.-.78*rain);
+  float direct=.22*(1.-.78*rain);
   DIFFUSE_LIGHT+=vec3(1.-direct*(1.-ATTENUATION));
  }
 }

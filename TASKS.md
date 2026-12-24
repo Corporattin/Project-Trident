@@ -79,7 +79,8 @@
 - [x] Resizable geographic chart with simultaneous ship orbit and map controls.
 - [x] Reference aft details, add hull identification and apply a first paint and glass pass to Gravely and Thetis.
 - [x] Blue Current player wake follows turns and fades after stopping. Fade the outer sea mesh.
-- [ ] Profile frame times, investigate remaining horizon artifacts, add ship reflections, bow spray and wakes for other traffic.
+- [x] Interpolate positions, share chart-fixed swells across ships, show relative motion and add wakes to up to six nearby surface contacts.
+- [ ] Profile frame times, investigate remaining horizon and shadow artifacts, add ship reflections, bow spray and persistent turn histories for other traffic. See docs/Ocean.md.
 - [ ] Finish atmospheric perspective, night lights and restrained interface glow.
 
 ## Audio foundation

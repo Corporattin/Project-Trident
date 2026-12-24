@@ -1,5 +1,9 @@
 # Project Trident roadmap
 
+## High priority | Ocean and motion
+
+[Ocean design and test plan](docs/Ocean.md) covers wind-driven spectra, wake persistence for civilian traffic, reflections, spray, hull damping and shadow transitions. Benchmark the current surface before choosing a spectral renderer.
+
 ## High priority | Navigation, AIS and regional notices
 
 [Departure controls, source data, analysis protocol and acceptance cases](docs/Navigation.md)

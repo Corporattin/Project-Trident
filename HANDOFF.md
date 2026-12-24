@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## Ocean motion
+
+[Ocean notes](docs/Ocean.md) cover visual interpolation, shader and CPU wave agreement, contact wakes and limitations. Press V, zoom out and select a visible merchant. O shows its speed and range trend in optics. All 24 Verify.ps1 checks passed including the new staged relative motion replay. Inspected crossing, stopped, passing, horizon and squall frames. A separate eight-heading check confirmed consistent chart-relative sun direction and alignment with the water shader. Broadside shadows can still occur under side lighting. The regular wave pattern at distance and abrupt civilian wake rotations remain visible. No frame-time benchmark yet.
+
 ## Port departures
 
 See [Navigation](docs/Navigation.md) for controls, historical inputs, live AIS and advisory plans. The planner uses the same raster and pathfinder as the watch. The six-hour mission includes transit. Saves without departure keys default to the central station. Port-linked traffic remains synthetic. No external services are required.
