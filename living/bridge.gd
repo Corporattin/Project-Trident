@@ -166,10 +166,30 @@ var auto_frame = true
 var compact = false
 var clean = false
 var optics = false
+var lens_id = -1
+var lens_fov = 0.
+var previous_heading = 0.
+var sailing_speed = 0.
+var track_camera = false
 
 var last_alert = ""
 var s:
 	get: return world.s
+
+func _enter_tree():
+	# Apply a local preference once. Never move the window again after the player drags it.
+	var window = get_window()
+	if window.has_meta("display_chosen") or DisplayServer.get_name()=="headless": return
+	window.set_meta("display_chosen",true)
+	if not ProjectSettings.get_setting("trident/secondary_display",false): return
+	if "--screen" in OS.get_cmdline_args() or "--position" in OS.get_cmdline_args(): return
+	var primary = DisplayServer.get_primary_screen()
+	for i in DisplayServer.get_screen_count():
+		if i==primary: continue
+		var available = DisplayServer.screen_get_usable_rect(i)
+		window.current_screen = i
+		window.position = available.position+(available.size-window.size).max(Vector2i.ZERO)/2
+		break
 
 func _ready():
 	plan_sector(zone)
@@ -215,6 +235,7 @@ func begin(number):
 	world = Sim.new(number,zone,hull,departure,destination)
 	world.fit_scout(kit)
 	ocean.equip(hull==1)
+	ocean.reset_motion()
 	ocean.lift = 0.0
 	auto_frame = true
 	wake_samples.clear()
@@ -273,12 +294,12 @@ func load_game():
 	say("Watch restored • Space to resume")
 
 func _process(dt):
-	rendered_course = lerp_angle(rendered_course,s.course,1.0-exp(-11.0*dt)) if not s.paused else s.course
 	fade = maxf(0,fade-dt)
 	if started and not s.paused and not s.result:
 		remainder += minf(dt,.25)*Sim.RATES[s.rate]
 		while remainder>=2:
 			prior_own = s.own
+			previous_heading = s.course
 			prior_contacts.resize(s.contacts.size())
 			for c in s.contacts: prior_contacts[c.id] = c.pos
 			world.step()
@@ -312,7 +333,7 @@ func relative(v):
 func record_stern():
 	var length_m = 41. if ocean.cutter else 76.
 	var stern = s.own-Vector2.from_angle(s.course)*length_m/Sim.Map.METERS
-	wake_samples.push_front([stern,s.elapsed,s.speed])
+	wake_samples.push_front([stern,s.elapsed,prior_own.distance_to(s.own)*1800.])
 	if wake_samples.size()>16: wake_samples.pop_back()
 	# Never expose the track of a ship that has not been visually acquired.
 	for c in s.contacts:
@@ -347,16 +368,25 @@ func render_ocean(dt):
 	var showcase = not started or page in ["home","brief","restart"]
 	var delta = dt if showcase or not s.paused else 0.0
 	var fraction = clampf(remainder*.5,0.,1.)
+	# Render course and translation on the same clock. A turn in place
+	# must not throw a cruising wake while the helm is still slowing.
 	drawn_own = s.own if prior_contacts.is_empty() else prior_own.lerp(s.own,fraction)
+	rendered_course = s.course if prior_contacts.is_empty() else lerp_angle(previous_heading,s.course,fraction)
+	sailing_speed = s.speed if prior_contacts.is_empty() else prior_own.distance_to(s.own)*1800.
 	ocean.wave_angle = 0. if showcase else rendered_course
 	ocean.wave_origin = Vector2(scenery*9.,0.) if showcase else (drawn_own-Sim.HOME)*Sim.Map.METERS
 	wake_uniforms(showcase)
-	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(s.speed/25,0,1))
+	ocean.sea.set_shader_parameter("underway",.85 if showcase else clampf(sailing_speed/25,0,1))
 	daylight = 1.0 if showcase else clampf(1.0-(s.elapsed-12600)/5400.0,.13,1.0)
 	var observer = s.air if ocean.follow and s.sortie!=-1 else s.own
 	if kite_cam: observer = world.selected_uav().pos
 	var storm = world.in_squall(observer) and not showcase
 	ocean.rain = move_toward(ocean.rain,1.0 if storm else 0.0,dt*.9)
+	var protection = 0.
+	if world.geo and not showcase:
+		var port = world.geo.ports[world.geo.nearest_port(drawn_own)]
+		protection = 1.-smoothstep(.6,4.,drawn_own.distance_to(port.mooring))
+	ocean.conditions(protection,1. if world.in_squall(s.own) and not showcase else 0.,delta,showcase)
 	var light = daylight*(1.0-.32*ocean.rain)
 	if terrain:
 		terrain.visible = started and not showcase
@@ -382,9 +412,18 @@ func render_ocean(dt):
 	var env = ocean.cam.environment
 	env.ambient_light_color = Color("a0c1e3").lerp(Color("8685d2"),warm).lerp(Color("9eb5ce"),ocean.rain)
 	env.ambient_light_energy = .21+.25*daylight+.16*ocean.rain
+	track_camera = auto_frame and not showcase and not ocean.follow and not kite_cam and s.follow==s.selected and selected().live and selected().known
 	if auto_frame and not showcase and not ocean.follow:
-		ocean.yaw = -PI/2-relative(selected().fix).angle()+.24
+		var track_pos = selected().fix
+		if track_camera and prior_contacts.size() and prior_contacts[s.selected].distance_to(track_pos)<1.:
+			track_pos = prior_contacts[s.selected].lerp(track_pos,fraction)
+		var desired = -PI/2-relative(track_pos).angle()+(-.24 if track_camera else .24)
+		ocean.yaw = desired
+		if track_camera: ocean.pitch = .154
 	ocean.update_scene(scenery,delta,s.sortie!=-1 and not showcase,showcase)
+	if track_camera:
+		# Move the destroyer into the lower third. Leave clear sky for the track label.
+		ocean.cam.position += ocean.cam.basis.y*.085*ocean.distance*(.60 if ocean.cutter else 1.)
 	if page=="brief":
 		# The preview stays in the opening between the area chart and unit card.
 		var a = -.62 + .15*sin(scenery*.16)
@@ -425,6 +464,7 @@ func render_ocean(dt):
 		h.visible = not showcase and c.live and (offset.length()<world.visual_range()+3 or near_air) and c.known
 		if not h.visible:
 			trails.erase(c.id)
+			ocean.poses.erase(h)
 			continue
 		var pos = offset*Sim.Map.METERS
 		if c.vel.length_squared()>.001: h.set_meta("bearing",c.vel.angle())
@@ -438,9 +478,11 @@ func render_ocean(dt):
 		var side = axis.orthogonal()*length_m*.085
 		var front = wave(pos+bow)
 		var back = wave(pos-bow)
-		h.position = Vector3(pos.x,.5*wave(pos)+.25*(front+back),pos.y)
-		h.rotation.x = atan2(wave(pos-side)-wave(pos+side),side.length()*2.)
-		h.rotation.z = atan2(front-back,bow.length()*2.)
+		h.position = Vector3(pos.x,0,pos.y)
+		var heave = .5*wave(pos)+.25*(front+back)
+		var roll = atan2(wave(pos-side)-wave(pos+side),side.length()*2.)
+		var pitch_target = atan2(front-back,bow.length()*2.)
+		ocean.ride(h,Vector3(heave,roll,pitch_target),length_m,delta)
 		nearby.append([0. if c.id==s.selected else observer.distance_to(at),Vector4(pos.x,pos.y,axis.x,axis.y),Vector2(length_m,0. if c.held else c.vel.length()),c.id])
 	nearby.sort_custom(func(a,b):return a[0]<b[0])
 	var frames = PackedVector4Array()
@@ -465,18 +507,31 @@ func render_ocean(dt):
 	ocean.sea.set_shader_parameter("dimensions",sizes)
 
 	show_kite(delta,showcase)
-	if optics and not chart and not showcase and not ocean.follow and hulls[s.selected].visible:
+	var scope = optics and not chart and not showcase and not ocean.follow and hulls[s.selected].visible
+	if not scope: lens_id = -1
+	ocean.sea.set_shader_parameter("optical",scope)
+	if scope:
 		var length_m = Traffic.LENGTH[selected().kind]
 		var aim = hulls[s.selected].position+Vector3.UP*length_m*.08
 		ocean.cam.position = Vector3(30,25,0)
 		if aim.distance_to(ocean.cam.position)>30:
+			# Keep fine mesh spacing under the observed hull. A fixed lens
+			# allows its angular size to grow naturally during an approach.
+			ocean.water.position = Vector3(aim.x,0.,aim.z)
+			ocean.cam.near = clampf(aim.distance_to(ocean.cam.position)*.05,.5,150.)
+			var distance = aim.distance_to(ocean.cam.position)
+			var minimum = rad_to_deg(2*atan(length_m*.56/distance))
+			if lens_id!=s.selected:
+				lens_id = s.selected
+				lens_fov = clampf(minimum*1.68,.055,35.)
+			ocean.cam.fov = clampf(maxf(minimum,lens_fov),.055,45.)
 			ocean.cam.look_at(aim)
-			ocean.cam.look_at(aim+ocean.cam.basis.x*length_m*.28)
-			ocean.cam.fov = clampf(rad_to_deg(2*atan(length_m*.58/aim.distance_to(ocean.cam.position))),.055,35.)
+			ocean.cam.look_at(aim+ocean.cam.basis.x*distance*tan(deg_to_rad(ocean.cam.fov*.5))*.49)
 			ocean.sky.set_shader_parameter("horizon",.5+ocean.cam.basis.z.y/(-2*tan(deg_to_rad(ocean.cam.fov)*.5)))
 			ocean.sky.set_shader_parameter("sun_pixel",Vector2(-4,-4))
 
-	ocean.bow_spray(scenery,21. if showcase else s.speed,light)
+	ocean.passing_spray(frames,sizes,scenery,light,scope)
+	ocean.bow_spray(scenery,21. if showcase else sailing_speed,light)
 
 func wave(point):
 	return ocean.swell(point.x,point.y,scenery)
@@ -484,7 +539,7 @@ func wave(point):
 func motion_line():
 	var c = selected()
 	var velocity = Vector2.ZERO if c.held else c.vel
-	var approach = s.own.direction_to(c.pos).dot(Vector2.from_angle(s.course)*s.speed-velocity)
+	var approach = s.own.direction_to(c.pos).dot(Vector2.from_angle(rendered_course)*sailing_speed-velocity)
 	var trend = "Steady range" if absf(approach)<.15 else ("Closing" if approach>0 else "Opening")+" %.1f kn"%absf(approach)
 	return "%.1f kn   /   "%velocity.length()+trend
 
@@ -769,6 +824,9 @@ func _input(e):
 		if not chart or (chart_scale()<1. and not chart_rect().has_point(p)):
 			if chart and (p.x>=888 or p.y<85 or p.y>678): return
 			if e.button_index in [4,5]:
+				if optics and lens_id>=0:
+					lens_fov = clampf(ocean.cam.fov*(1.16 if e.button_index==5 else .86),.055,45.)
+					return
 				if kite_cam:
 					zoom_k = clampf(zoom_k*(1.16 if e.button_index==5 else .86),.92,10.)
 					return
@@ -1207,7 +1265,7 @@ func hud():
 	label(65,39,"TRIDENT",23,PINK)
 	label(66,61,"BLUE CURRENT",14,AQUA)
 	label(202,36,world.stamp()+"  /  20:00",22)
-	label(202,62,("SQUALL" if world.in_squall(s.own) else ("DUSK" if s.sunset else "FAIR"))+"   •   ID %.1f NM"%world.visual_range(),14,MUTED)
+	label(202,62,("SQUALL" if world.in_squall(s.own) else ("DUSK" if s.sunset else ("PORT" if ocean.shelter>.55 else "FAIR")))+"   •   ID %.1f NM"%world.visual_range(),14,MUTED)
 	btn(428,23,117,"V   "+("Deck" if chart else "Chart"),"chart",3)
 	btn(556,23,112,"C   Helo","cam")
 	btn(680,23,109,"J   Log","log")
@@ -1259,7 +1317,7 @@ func hud():
 	for x in [281,439,586,1024]: box(x,694,1,61,EDGE)
 	meter(454,715,113,s.fuel/100.,GOLD if s.fuel<20 else AQUA)
 	meter(454,751,113,s.air_left/float(world.unit.reserve),BLUE)
-	label(21,706,"SHIP   %03d°    %.1f kn"%[world.bearing(Vector2.from_angle(s.course)),s.speed],16,AQUA)
+	label(21,706,"SHIP   %03d°    %.1f kn"%[world.bearing(Vector2.from_angle(s.course)),sailing_speed],16,AQUA)
 	btn(21,719,40,"−","slower")
 	label(74,743,"%02d kn"%s.set_speed,17)
 	btn(141,719,40,"+","faster")

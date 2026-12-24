@@ -32,6 +32,7 @@ func run():
 	await RenderingServer.frame_post_draw
 	if not s.paused: key(KEY_SPACE)
 	assert(s.own.distance_to(s.departure)<.01 and s.path)
+	assert(p.ocean.wave_gain<.45)
 	var linked = s.contacts.filter(func(c):return c.has("lane"))
 	assert(linked.size()==14)
 	var loc = linked[0].pos
@@ -50,5 +51,6 @@ func run():
 		fast()
 		await process_frame
 	assert(s.own.distance_to(p.world.HOME)<.1 and s.collisions==0)
+	assert(p.ocean.shelter<.01)
 	print("Departure replay passed")
 	quit()

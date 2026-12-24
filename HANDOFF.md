@@ -1,6 +1,12 @@
 # Coastal Watch | alpha handoff
 
-## Spectral sea and vessel wakes
+## Blue Current crossing replay
+
+All 28 Verify.ps1 checks passed on Godot 4.8. The isolated OpenGL run still warns that shader caching is unavailable. In living/approach_test.gd the player clicks Close, opens the deck camera, switches to optics and adjusts zoom. The crossing merchant stayed in frame and grew as range fell from 1.51 to 1.03 nm. The DDG settled at 0.924 nm doing 9.05 kn alongside a 9.22 kn leader. The helm now blends the leader's velocity into its final approach. The previous dead zone could freeze movement with positive indicated speed. Check an existing save on a follow order for changed timing.
+
+Inspected deck, optics, low horizon and five civilian profiles. Read [Ocean](docs/Ocean.md) for clipping limits, spring motion and steering changes. [SeaArt](docs/SeaArt.md) records benchmark conditions and next steps. Keep the live CPU wind band and RGBA foam bake together. No save schema or install changes. A local override can select the secondary display. Remaining risks include accelerated turns, visibility in rough weather, and blind recognition of motion with the HUD off.
+
+## Spectral sea and vessel wakes (previous build)
 
 All 25 Verify.ps1 checks passed. The new living/spectrum_test.gd stages a close merchant, turns and stops it, then uses player inputs to sail, freeze and stop. Inspected dispersing wash, bow spray, turning, menu and six-slot renders. The manual benchmark and limitations are in [SeaArt](docs/SeaArt.md). Keep living/spectrum.png with tools/bake_sea.py. No install step for players. The isolated renderer reported its usual shader cache warning. Thin horizon lines persist. No real-time compute, fluid coupling or saved wake history. See [Ocean](docs/Ocean.md).
 

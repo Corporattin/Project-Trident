@@ -4,8 +4,11 @@
 
 - [x] Bake a shared FFT field, sample across tile boundaries and test periodicity.
 - [x] Retain visible civilian stern paths through stops, add player bow spray and benchmark 0, 1 and 6 contact slots.
-- [ ] Inspect horizon seams, run blind passing tests, evaluate a shared civilian finish and measure GPU parity.
-- [ ] Prototype damped hull response and wind profiles before changing navigation or deck limits.
+- [x] Recheck the low horizon, revise civilian silhouettes and measure CPU and shader height agreement.
+- [x] Add inertial hull motion, harbor and squall profiles, live wind, crest memory and local reflections.
+- [x] Test closing on a crossing vessel, fixed magnification, speed matching and continued travel at station.
+- [ ] Run blind crossing trials at 1x and 5x with labels hidden. Include head-on, overtaking and loss of contact.
+- [ ] Test GPU frame times in an active watch and measure interpolation error across the actual rendered triangles.
 
 ## Navigation and civilian traffic
 

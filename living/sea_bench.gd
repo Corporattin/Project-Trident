@@ -28,6 +28,7 @@ func run():
 			c.vel = Vector2(0,-14)
 		for i in 16:
 			s.elapsed+=6
+			p.prior_own = s.own+Vector2(0,s.speed/1800.)
 			p.record_stern()
 			s.own.y-=.018
 			for c in s.contacts:
@@ -35,16 +36,21 @@ func run():
 		for i in 32: await RenderingServer.frame_post_draw
 		assert(p.ocean.sea.get_shader_parameter("nearby")==count)
 		var times = []
+		var solves = []
 		var last = Time.get_ticks_usec()
 		for i in 60:
 			for frame in 5:
+				var tick = p.ocean.wind.tick
 				p.scenery+=1./60.
 				await RenderingServer.frame_post_draw
+				if tick!=p.ocean.wind.tick: solves.append(p.ocean.wind.last_cost_us)
 			p.ocean.view.get_texture().get_image()
 			var now = Time.get_ticks_usec()
 			times.append((now-last)*.0002)
 			last = now
 		times.sort()
+		solves.sort()
+		print("FFT update median us ",solves[solves.size()/2]," max ",solves.back())
 		print("contacts %d median %.2f ms p95 %.2f ms"%[count,times[30],times[56]])
 		await snap("bench-"+str(count))
 	quit()

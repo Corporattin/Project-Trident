@@ -40,4 +40,7 @@ Invoke-TridentCheck living/wake_test 'Wake replay passed' 160 6
 Invoke-TridentCheck living/depart_test 'Departure replay passed' 800 4
 Invoke-TridentCheck living/motion_test 'Relative motion passed' 160 6
 Invoke-TridentCheck living/spectrum_test 'Sea passage passed' 230 6
+Invoke-TridentCheck living/sea_state_test 'Sea state profiles passed' 180 6
+Invoke-TridentCheck living/wave_parity 'Wave parity passed' 230 6
+Invoke-TridentCheck living/approach_test 'Approach passed' 380 12
 Write-Output "All Trident checks passed."

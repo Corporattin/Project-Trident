@@ -41,6 +41,16 @@ Baseline is 6ca0105 with the benchmark script added. After 32 warmup frames each
 
 **Proposed gate.** Keep the six-slot median increase below 0.5 ms here and profile normal gameplay separately against 16.7 ms total for 60 fps. Repeat three times with a randomized case order, including a full watch, 60×, squalls, drone optics, both hulls and a lower-end GPU. Capture per-frame p95 and p99 and peak texture memory. Test at 1080p and 1440p only after confirming the internal viewport really changed. Lower contact trail count, secondary spray and distant foam before reducing wave alignment or tactical readability.
 
-## Order of work
+## Crossing and wind pass
 
-First fix horizon seams and validate the new sea in motion. Then run one civilian hull through the silhouette, paint and lighting process and compare it beside the destroyer. Next introduce weather profiles and damped hull response. Evaluate reflected hulls and persistent foam buffers independently. Keep real-time FFT as a separate experiment, gated by visible benefit. See [spectral ocean](SpectralOcean.md) and [wake effects](WakeEffects.md).
+The same benchmark on the RTX 3070 Ti at 1280 x 800 gave these batch timings in milliseconds. The previous comparison above remains the baseline for this pass.
+
+| Visible slots | Median | p95 | Median change |
+| --- | ---: | ---: | ---: |
+| 0 | 1.07 | 1.27 | +0.07 |
+| 1 | 1.13 | 1.28 | +0.09 |
+| 6 | 1.62 | 1.78 | +0.14 |
+
+The CPU wind solve took 347 to 358 microseconds at the median across cases, four solves per second. A patrol test ran concurrently, so repeat in isolation before making an optimization decision. The zero-contact p95 varied considerably across runs.
+
+Container ships, tankers, fishing boats, yachts and freighters now share a raked waterline, painted strakes and wet lower plating. Deck silhouettes use cranes, rigging or a raised walkway where appropriate. The water reflects an approximate envelope. Inspect near and far ship edges in optics before expanding the material set. Next test motion recognition without the HUD and check graphics costs under real steering and weather changes.

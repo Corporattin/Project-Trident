@@ -1,22 +1,24 @@
 shader_type spatial;
-render_mode ambient_light_disabled,specular_disabled,cull_disabled;
+render_mode ambient_light_disabled,specular_disabled,cull_back;
 uniform sampler2D seabed : filter_linear,repeat_disable;
 uniform bool mapped=false;
+uniform bool optical=false;
 uniform vec2 origin_nm;
 uniform vec2 east=vec2(1.,0.);
 uniform float clock;
 uniform sampler2D spectrum : filter_linear, repeat_disable;
 uniform bool spectral=false;
-vec3 sample_tile(vec2 grid,float frame){
+vec4 sample_tile(vec2 grid,float frame){
  vec2 tile=vec2(mod(frame,12.),floor(frame/12.));
- return textureLod(spectrum,(tile*98.+grid+1.5)/vec2(1176.,784.),0.).rgb;
+ return textureLod(spectrum,(tile*98.+grid+1.5)/vec2(1176.,784.),0.);
 }
-vec3 ocean_band(vec2 q){
- if(!spectral) return vec3(0.);
+vec4 ocean_band(vec2 q){
+ if(!spectral) return vec4(0.);
  vec2 grid=mod(mod(q*.25,96.),96.);
  float time_index=mod(clock*4.,96.);
  float i=floor(time_index);
- return (mix(sample_tile(grid,i),sample_tile(grid,mod(i+1.,96.)),fract(time_index))-.5)*vec3(5.,.48,.48);
+ vec4 data=mix(sample_tile(grid,i),sample_tile(grid,mod(i+1.,96.)),fract(time_index));
+ return vec4((data.rgb-.5)*vec3(5.,.48,.48),data.a);
 }
 uniform vec2 wave_axis=vec2(1.,0.);
 uniform vec2 wave_origin;
@@ -52,6 +54,12 @@ vec3 phases(vec2 q){
  return vec3(dot(q,vec2(.032,.018))+clock*.63,dot(q,vec2(-.022,.083))-clock*.94,dot(q,vec2(.146,-.087))+clock*1.29);
 }
 uniform float rain=0.;
+uniform sampler2D wind_a : filter_linear, repeat_enable;
+uniform sampler2D wind_b : filter_linear, repeat_enable;
+uniform float wind_mix;
+varying vec3 wind_wave;
+uniform float wave_gain=1.;
+uniform float chop_gain=1.;
 uniform float size_ratio=1.;
 uniform float sunlight=1.;
 uniform vec4 history[16];
@@ -98,8 +106,27 @@ void vertex(){
  p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
  vec2 q=ocean_point(p.xz);
  vec3 phase=phases(q);
- float h=(1.+.86*rain)*(ocean_band(q).x+dot(vec3(.87,.35,.13),sin(phase))-.1*cos(2.*phase.x)+.66*sin(dot(q,vec2(.014,-.021))+clock*.5));
+ vec2 wind_uv=q/320.+vec2(.5/16.);
+ wind_wave=mix(textureLod(wind_a,wind_uv,0.).rgb,textureLod(wind_b,wind_uv,0.).rgb,wind_mix);
+ float h=wave_gain*(wind_wave.x+chop_gain*ocean_band(q).x+dot(vec3(.69,.35,.13),sin(phase))-.1*cos(2.*phase.x)+.66*sin(dot(q,vec2(.014,-.021))+clock*.5));
  VERTEX.y+=h;p.y+=h;
+}
+// Trace the perturbed reflection into a low-cost hull envelope.
+// A soft fade hides the approximation as the view becomes overhead.
+float reflected_hull(vec2 point,vec2 ray,float up,float len,float half_beam){
+ vec2 extent=vec2(.475*len,half_beam);
+ vec2 inv=1./(mix(vec2(-1.),vec2(1.),step(vec2(0.),ray))*max(abs(ray),vec2(.001)));
+ vec2 lo=(-extent-point)*inv;
+ vec2 hi=(extent-point)*inv;
+ vec2 entry=min(lo,hi);
+ float hit=max(0.,max(entry.x,entry.y));
+ if(hit>min(max(lo.x,hi.x),max(lo.y,hi.y))) return 0.;
+ vec2 spot=point+ray*hit;
+ float side=abs(spot.y)/half_beam;
+ float taper=smoothstep(.21,.49,spot.x/len);
+ float height=len*(.055+.082*(1.-smoothstep(.06,.26,abs(spot.x/len+.09))));
+ return (1.-smoothstep(.65,1.24,side+taper))*(1.-smoothstep(.4,1.2,hit*up/height))*
+   smoothstep(.02,.19,up)*(1.-smoothstep(.48,.92,hit/len));
 }
 void fragment(){
  vec3 ray=CAMERA_POSITION_WORLD-p;
@@ -116,15 +143,15 @@ void fragment(){
  float chop=1.-smoothstep(105.,640.,d);
  vec3 phase=phases(q);
  float cross_sea=dot(q,vec2(.014,-.021))+clock*.5;
- vec3 weights=cos(phase)*vec3(.87,.35,.13);
- vec3 band=ocean_band(q);
+ vec3 weights=cos(phase)*vec3(.69,.35,.13);
+ vec4 band=ocean_band(q);
  weights.x+=.20*sin(2.*phase.x);
- vec2 g=-band.yz-(.66*cos(cross_sea)*vec2(.014,-.021)+weights.x*vec2(.032,.018)+weights.y*vec2(-.022,.083)+weights.z*vec2(.146,-.087));
+ vec2 g=-wind_wave.yz-chop_gain*band.yz-(.66*cos(cross_sea)*vec2(.014,-.021)+weights.x*vec2(.032,.018)+weights.y*vec2(-.022,.083)+weights.z*vec2(.146,-.087));
  float swell=n(q*.019+clock*.044);
  vec2 ripples=vec2(a-.5,swell-.5)*.14+vec2(b-.5,c-.5)*(.036+.11*chop);
  // Keep large swells legible while filtering small facets at grazing angles.
- float facets=1.-smoothstep(180.,1600.,d/max(.32,abs(v.y)));
- vec2 grad=g*(1.+rain*.86)+ripples*(.36+.64*facets);
+ float facets=optical ? .73 : 1.-smoothstep(180.,1600.,d/max(.32,abs(v.y)));
+ vec2 grad=g*wave_gain+ripples*chop_gain*(.36+.64*facets);
  vec2 slope=vec2(dot(grad,wave_axis),dot(grad,vec2(-wave_axis.y,wave_axis.x)));
  vec3 normal=normalize(vec3(slope.x,1.,slope.y));
  float incidence=clamp(dot(v,normal),0.,1.);
@@ -137,7 +164,7 @@ void fragment(){
  col=mix(col,vec3(.12,.22,.29),.69*rain);
  vec3 refl=reflect(-v,normal);
  col=mix(col,mix(mist,vec3(.19,.47,.72),smoothstep(0.,.86,refl.y)),fresnel);
- float crest=dot(sin(phase),vec3(.32,.18,.08))+.22*sin(cross_sea)+.46*band.x;
+ float crest=.4*wind_wave.x+dot(sin(phase),vec3(.26,.18,.08))+.22*sin(cross_sea)+.46*band.x*chop_gain;
  float through=smoothstep(.12,.91,crest)*(.24+.76*max(0.,dot(-v,to_sun)))*(1.-rain*.62);
  col=mix(col,vec3(.075,.64,.60),through*.76);
  col*=1.-.17*smoothstep(.08,.88,-crest)*(1.-fresnel);
@@ -148,6 +175,10 @@ void fragment(){
  float beam=mix(9.8,0.,pow(smoothstep(30.,78.,hull.x),1.35));
  float edge=length(max(vec2(abs(hull.y)-beam,abs(hull.x)-77.),vec2(0.)));
  float contact=exp(-.29*edge);
+ if(edge<132.){
+  float mirror=reflected_hull(hull,refl.xz,refl.y,154.,9.8);
+  col=mix(col,vec3(.095,.155,.21),mirror*(.38+.36*fresnel));
+ }
  col*=1.-.42*contact;
  float trail=abs(abs(hull.y)-9.-max(0.,-hull.x-38.)*.205);
  float foam=(1.-smoothstep(.0,7.,trail))*smoothstep(.18,.72,b)*smoothstep(10.,65.,-hull.x);
@@ -161,7 +192,14 @@ void fragment(){
  foam+=.28*contact*smoothstep(.52,.82,c+.16*b)*(.35+underway);
  // Short wind streaks on crests give a fixed scale for judging motion.
 
- foam+=(.51+.32*rain)*smoothstep(.46-.16*rain,.94,crest+.45*(a-.5))*smoothstep(.42,.88,b+.18*c);
+ foam+=smoothstep(.38,1.,wave_gain)*(.51+.32*rain)*smoothstep(.46-.16*rain,.94,crest+.45*(a-.5))*smoothstep(.42,.88,b+.18*c);
+ // Retained froth from recent peaks in the baked band.
+ foam+=band.w*smoothstep(.45,1.4,wave_gain)*(.12+.43*smoothstep(.38,.82,.52*b+.48*c))*(.5+.5*facets);
+ // Water parcels are chart-fixed. Froth runs down both shoulders
+ // as the bow cuts through them instead of staying glued to the ship.
+ float shoulder_gap=abs(hull.y)-beam;
+ float shear=(1.-smoothstep(-.6,4.8,shoulder_gap))*smoothstep(-1.5,.35,shoulder_gap);
+ foam+=underway*shear*(1.-smoothstep(64.,79.,abs(hull.x)))*(.18+.75*b+.34*c);
  float behind=75.*size_ratio-p.x;
  float shoulder=abs(abs(p.z)-min(behind*.47,6.*size_ratio+behind*.19)+(a-.5)*4.);
  foam+=underway*(1.-smoothstep(1.,6.,shoulder))*smoothstep(0.,16.,behind)*exp(-max(0.,behind)*.009)*(.13+.87*b);
@@ -178,19 +216,28 @@ void fragment(){
   float bow=along-.5*len;
   float beam2=.09*len*(1.-smoothstep(.26,.52,along/len));
   float rim=length(max(vec2(across-beam2,abs(along)-.49*len),vec2(0.)));
+  if(rim<len){
+   vec2 side_axis=vec2(-dir.y,dir.x);
+   vec2 local_ray=vec2(dot(refl.xz,dir),dot(refl.xz,side_axis));
+   float echo=reflected_hull(vec2(along,dot(diff,side_axis)),local_ray,refl.y,len,len*.09);
+   col=mix(col,vec3(.085,.106,.134),.53*echo);
+  }
   col*=1.-.38*exp(-rim*30./len);
   float wash=(1.-smoothstep(.018*len,.11*len+max(0.,aft)*.08,across))*smoothstep(-.05*len,.04*len,aft);
   float ridge=abs(across+max(bow*.42,-.05*len+bow*.19)+(a-.5)*len*.048);
   float side=(1.-smoothstep(0.,len*.055+max(0.,-bow)*.022,ridge))*smoothstep(0.,len*.12,-bow);
   float power=clamp(speed/14.,0.,1.);
   float history_foam=residual(i,p.xz,vessels[i].xy-dir*len*.48,len,power,a);
-  float fade=exp(-max(0.,aft)/max(1.,speed*3.));
+  float fade=exp(-max(0.,aft)/max(1.,speed*4.));
+  float seam=1.-smoothstep(.0,.042*len,abs(across-beam2));
+  foam+=power*seam*(1.-smoothstep(.39,.51,abs(along)/len))*(.18+.7*b);
   float core=max(history_foam,wash*power*fade);
   foam+=(core+.59*side*power*fade)*(.26+.68*b+.34*c);
  }
  foam+=rain*smoothstep(.68,.89,.45*a+.35*b+.2*c);
  if(mapped) foam+=(1.-smoothstep(.1,1.1,bed))*smoothstep(.24,.74,b)*.66;
  col=mix(col,vec3(.83,.96,.97),clamp(foam,0.,1.));
+ if(optical) col=mix(col,vec3(.87,.98,1.),.46*clamp(foam,0.,1.));
  float fog=1.-exp(-max(0.,d-320.)*(.00032+.00052*rain));
  ALBEDO=mix(col,mist,fog)*(.22+.78*sunlight);
  ALPHA=1.-transmission*(1.-fresnel)*(1.-fog)*(1.-clamp(foam,0.,1.));

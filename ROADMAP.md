@@ -2,7 +2,7 @@
 
 ## Sea rendering and readable ships
 
-The first [spectral ocean](docs/SpectralOcean.md) and [wake effects](docs/WakeEffects.md) passes are playable. Prioritize the [visual direction and benchmark plan](docs/SeaArt.md), horizon continuity, one civilian material study, weather profiles and damped motion. Compare a persistent foam field and live FFT independently against the current implementation.
+The [spectral ocean](docs/SpectralOcean.md) combines a baked sea, a small real-time wind band and four long waves. [Wake effects](docs/WakeEffects.md) include moving contact spray. Next run blind motion tests, measure a full patrol and tune station keeping through turns. Compare a local foam buffer and larger GPU cascades independently against the [current benchmark](docs/SeaArt.md).
 
 ## High priority | Navigation, AIS and regional notices
 

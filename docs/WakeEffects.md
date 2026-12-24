@@ -10,12 +10,12 @@ From a normal deck camera with the HUD hidden, a player should distinguish a sto
 
 | Signal | Source | Lifetime and cost |
 | --- | --- | --- |
-| Open-water whitecaps | Height of the combined wave field, local noise and rain | Evaluated per pixel, no stored foam mass |
+| Open-water whitecaps | Height of the combined wave field, local noise and rain | Baked advected crest history and live modulation |
 | Waterline contact | Soft hull footprint aligned to each heading | Exists at rest, separate from the cast shadow |
 | Bow shoulders | Local hull coordinates, speed and noise | Immediate, fades quickly astern |
 | Player wash | 16 stored stern observations at 6 s intervals | Up to 96 simulated seconds, fades by 94 s |
 | Contact wash | Eight observations per eligible surface contact, six displayed histories | Up to 48 simulated seconds, sampled by distance to successive segments |
-| Spray | 180 instanced camera-facing quads on the player's bow | Presentation time, gated by speed and camera range |
+| Spray | 180 instanced quads per bow, player plus six contacts | Presentation time, gated by speed and camera range |
 
 ### History and visibility
 
@@ -35,7 +35,7 @@ Known errors include an old trail pivoting near the stern during sudden turns, a
 
 [Ocean controller](../ocean.gd) samples local bow height and compares it with the pitched hull. A bounded impact term modulates a smooth speed ramp. At rest spray is hidden. The current emitter also hides beyond 850 m. The [spray shader](../living/spray.gdshader) varies launch phase, size, side and lifespan per instance. A parabolic visual arc and lateral spread make droplets rise and fall. These are procedural trajectories attached to the bow. Individual droplets do not retain world velocity after a turn.
 
-[Godot MultiMesh](https://docs.godotengine.org/en/stable/classes/class_multimesh.html) batches identical geometry. One small emitter bounds transparency cost and avoids a scene node per droplet. Render after the translucent sea with depth testing against opaque ships. Verify that the far-side spray does not show through the bow and that transparent water never draws spray below the surface. Current small droplets can read as a soft white patch from a distance.
+[Godot MultiMesh](https://docs.godotengine.org/en/stable/classes/class_multimesh.html) batches identical geometry. A fixed emitter pool bounds transparency cost and avoids a scene node per droplet. Render after the translucent sea with depth testing against opaque ships. Verify that the far-side spray does not show through the bow and that transparent water never draws spray below the surface. Current small droplets can read as a soft white patch from a distance.
 
 ## Next pass, in order
 
@@ -53,3 +53,6 @@ Known errors include an old trail pivoting near the stern during sudden turns, a
 - With labels hidden, show ten randomized clips of one moving and one stopped vessel. Proposed gate is correct identification in at least nine clips within three seconds. Repeat with a cutter, tanker and cargo hull, including dusk. This human test is pending.
 - Capture port and starboard views in clear and rough water, binocular zoom, split chart, aircraft follow and late sun. Check for flashing, straight streaks through turns, dark waterline rectangles, visible slot changes and wake clues from hidden ships.
 - Measure the six-contact scene before adding more capacity. If the slower-frame cost exceeds the [budget](SeaArt.md), first remove distant segment evaluations and reduce spray overdraw. Preserve chart accuracy, deterministic saves and player commands.
+
+
+Traffic spray follows each visible ship's heading and local wave height within 1,200 m. Optics keep the selected emitter active at longer ranges. Spray fades out below two knots. The crest memory loops with the baked sea. Ship wash uses separate trajectory samples and cannot displace the surrounding wave field.

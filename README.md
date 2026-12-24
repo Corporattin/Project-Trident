@@ -111,6 +111,15 @@ Choose a Kite loadout in Blue Current, select a surface track, then press **Q** 
 
 ## Lighting review
 
+In Blue Current select an identified moving ship, choose Close to 0.9 nm and press V from the chart. Watch at 1x or 5x. The DDG turns onto a parallel course as it nears station. O holds magnification so you can see the other ship grow in the view. Scroll to adjust the lens. Drag in deck view for free orbit and toggle V twice to reset framing.
+
+For a second display, put the following in a local override.cfg beside project.godot. The game centers on the first non-primary screen when available. Explicit --screen and --position options take precedence. The override stays out of Git.
+
+```ini
+[trident]
+secondary_display=true
+```
+
 In Blue Current press V for the ship camera and F4 for a clean view. Drag up to lower the camera toward the horizon, then scroll to inspect the deck and shadow line. F4 restores the interface. The lighting replay in Verify.ps1 captures the menu, ship, close view and horizon in the parent folder as blue-lit-*.png. Review the cutter and stormdeck captures alongside them.
 
 ## Split tactical chart

@@ -120,6 +120,10 @@ func _ready():
 	cam.environment = env
 	var panel = TextureRect.new()
 	panel.texture = view.get_texture()
+	# The transparent viewport has already multiplied edge coverage into its color.
+	var composite = CanvasItemMaterial.new()
+	composite.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	panel.material = composite
 	add_child(panel)
 	model.add_child(heli)
 	seahawk = load_airframe("seahawk")
@@ -143,6 +147,7 @@ func load_airframe(id):
 	heli.add_child(body)
 	return body
 
+var traffic_spray = []
 var spray = MultiMeshInstance3D.new()
 var mist_material = ShaderMaterial.new()
 
@@ -162,6 +167,31 @@ func make_spray():
 	spray.material_override = mist_material
 	spray.visible = false
 	view.add_child(spray)
+	for i in 6:
+		var plume = spray.duplicate()
+		plume.material_override = mist_material.duplicate()
+		view.add_child(plume)
+		traffic_spray.append(plume)
+
+func passing_spray(frames,sizes,t,light,scope):
+	for i in traffic_spray.size():
+		var plume = traffic_spray[i]
+		var entry = frames[i]
+		var center = Vector2(entry.x,entry.y)
+		var length_m = sizes[i].x
+		var speed = sizes[i].y
+		plume.visible = speed>2. and (i==0 if scope else center.length()<1200.)
+		if not plume.visible: continue
+		var axis = Vector2(entry.z,entry.w)
+		var nose = center+axis*length_m*.46
+		var height = swell(nose.x,nose.y,t)
+		plume.position = Vector3(nose.x,height+.12, nose.y)
+		plume.rotation.y = -axis.angle()
+		var mat = plume.material_override
+		mat.set_shader_parameter("clock",t+float(i)*1.71)
+		mat.set_shader_parameter("scale_m",clampf(length_m/126.,.21,1.))
+		mat.set_shader_parameter("intensity",smoothstep(2.,14.,speed)*(.92+.16*rain))
+		mat.set_shader_parameter("light",.2+.8*light)
 
 func bow_spray(t,speed,light):
 	var ratio = .54 if cutter else 1.
@@ -177,6 +207,7 @@ func bow_spray(t,speed,light):
 	mist_material.set_shader_parameter("intensity",force)
 	mist_material.set_shader_parameter("light",.2+.8*light)
 
+var wind = preload("res://living/wind_sea.gd").new()
 var spectrum: Image
 
 # Frame tiles have wrapped one-texel borders. Match hardware linear filtering.
@@ -196,9 +227,51 @@ func spectral_height(q,t):
 	var i = floori(frame)
 	return lerpf(tile_height(grid,i),tile_height(grid,(i+1)%96),frame-i)
 
+# Shared visual sea state. Weather at the camera only controls sky and light.
+var shelter = 0.
+var roughness_factor = 0.
+var wave_gain = 1.
+var chop_gain = 1.
+var poses = {}
+var previewing = false
+
+func reset_motion():
+	poses.clear()
+	shelter = 0.
+	roughness_factor = 0.
+
+func conditions(protection,storm,dt,preview):
+	if previewing!=preview:
+		previewing = preview
+		reset_motion()
+	var blend = 1. if poses.is_empty() else 1.-exp(-dt*.72)
+	shelter = lerpf(shelter,protection,blend)
+	roughness_factor = lerpf(roughness_factor,storm,blend)
+	wave_gain = (1.-.63*shelter)*(1.+.75*roughness_factor)
+	chop_gain = (1.-.47*shelter)*(1.+.35*roughness_factor)
+	sea.set_shader_parameter("wave_gain",wave_gain)
+	sea.set_shader_parameter("chop_gain",chop_gain)
+
+# Closed-form critically damped spring. Target and state are heave, roll, pitch.
+func ride(node,target:Vector3,length_m:float,dt:float):
+	var state = poses.get(node,[target,Vector3.ZERO])
+	var frequency = lerpf(8.0,3.8,smoothstep(15.,155.,length_m))
+	var step = clampf(dt,0.,.25)
+	var error = state[0]-target
+	var impulse = state[1]+error*frequency
+	var decay = exp(-frequency*step)
+	var pose = target+(error+impulse*step)*decay
+	var velocity = (state[1]-impulse*frequency*step)*decay
+	if step==0.: pose = state[0]
+	poses[node] = [pose,velocity]
+	node.position.y = pose.x
+	node.rotation.x = pose.y
+	node.rotation.z = pose.z
+
 var wave_origin = Vector2.ZERO
 var wave_angle = 0.
 func update_scene(t,dt,flying,menu):
+	wind.update(t,roughness_factor,sea)
 	sea.set_shader_parameter("wave_origin",wave_origin)
 	sea.set_shader_parameter("wave_axis",Vector2.from_angle(wave_angle))
 	sea.set_shader_parameter("clock",t)
@@ -208,9 +281,12 @@ func update_scene(t,dt,flying,menu):
 	var half_length = 35.0 if cutter else 68.0
 	var beam = 5.0 if cutter else 9.0
 	var response = .92 if cutter else .76
-	model.rotation.x = response*atan2(swell(0,-beam,t)-swell(0,beam,t),2*beam)
-	model.rotation.z = response*atan2(swell(half_length,0,t)-swell(-half_length,0,t),2*half_length)
-	model.position.y = response*(swell(0,0,t)*.5+.25*(swell(-half_length,0,t)+swell(half_length,0,t)))
+	var bow = swell(half_length,0,t)
+	var stern = swell(-half_length,0,t)
+	var roll = atan2(swell(0,-beam,t)-swell(0,beam,t),2*beam)
+	var pitch_target = atan2(bow-stern,2*half_length)
+	var heave = swell(0,0,t)*.5+.25*(bow+stern)
+	ride(model,Vector3(heave,roll,pitch_target)*response,half_length*2.2,dt)
 	lift = move_toward(lift,1.0 if flying else 0.0,dt*.45)
 	heli.position = Vector3(-60+lift*lift*55,6.65+lift*34,34*lift)
 	if cutter:
@@ -238,7 +314,7 @@ func update_scene(t,dt,flying,menu):
 func swell(x,z,t):
 	var q = wave_origin+Vector2(x,z).rotated(wave_angle)
 	var long_wave = q.dot(Vector2(.032,.018))+t*.63
-	return (1.+rain*.86)*(spectral_height(q,t)+.87*sin(long_wave)-.1*cos(2.*long_wave)
+	return wave_gain*(wind.height(q)+chop_gain*spectral_height(q,t)+.69*sin(long_wave)-.1*cos(2.*long_wave)
 		+.66*sin(q.dot(Vector2(.014,-.021))+t*.5)
 		+.35*sin(q.dot(Vector2(-.022,.083))-t*.94)
 		+.13*sin(q.dot(Vector2(.146,-.087))+t*1.29))

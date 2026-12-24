@@ -25,8 +25,14 @@ func run():
 		await process_frame
 		if p.world.in_squall(s.own): break
 	assert(p.world.in_squall(s.own) and p.world.visual_range()<fair)
-	key(KEY_SPACE)
+	for i in 10:
+		fast()
+		await process_frame
+	assert(p.ocean.wave_gain>1.45 and p.ocean.chop_gain>1.2)
+	if not s.paused: key(KEY_SPACE)
+	var pose = p.ocean.model.transform
 	for j in 7: await RenderingServer.frame_post_draw
+	assert(pose.is_equal_approx(p.ocean.model.transform))
 	await snap("squall")
 	key(KEY_V)
 	await RenderingServer.frame_post_draw

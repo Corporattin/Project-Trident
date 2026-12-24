@@ -4,6 +4,9 @@ func run():
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	for j in 5: await process_frame
 	p = current_scene
+	if ProjectSettings.get_setting("trident/secondary_display",false) and DisplayServer.get_screen_count()>1:
+		assert(root.current_screen!=DisplayServer.get_primary_screen())
+	print("Game display ",root.current_screen," at ",root.position)
 	p.menu_seed = 62123
 	key(KEY_ENTER)
 	await snap("lit-menu")

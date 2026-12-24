@@ -9,3 +9,5 @@ __pycache__/
 *.glb.import
 *.png.import
 *.blend1
+
+/override.cfg

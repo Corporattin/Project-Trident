@@ -16,7 +16,7 @@ void vertex(){
  float rise=4.*age*(1.-age)*(.8+2.4*spread)*intensity;
  float back=seed*7.+age*(8.+11.*intensity);
  vec3 offset=vec3(-back,rise,side*(1.8+.31*back+age*(2.+4.*spread)));
- vec3 at=MODEL_MATRIX[3].xyz+offset*scale_m;
+ vec3 at=(MODEL_MATRIX*vec4(offset*scale_m,1.)).xyz;
  float diameter=(.45+2.7*rnd(i+46.))*(.65+age)*scale_m;
  vec3 billboard=INV_VIEW_MATRIX[0].xyz*VERTEX.x+INV_VIEW_MATRIX[1].xyz*VERTEX.y;
  POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(at+billboard*diameter,1.);

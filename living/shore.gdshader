@@ -11,6 +11,9 @@ float grain(vec2 p) {
 }
 void vertex(){ coast=VERTEX; }
 void fragment(){
+	// Distant submerged triangles can otherwise silhouette against the sky
+	// beyond the transparent sea mesh. Keep all land and the near shelf.
+	if(length(VERTEX)>18000. || (coast.y<0. && length(VERTEX)>12000.)) discard;
 	vec3 n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
 	float haze=smoothstep(900.,18000.-storm*12100.,length(VERTEX));
 	vec2 p=coast.xz*.25;

@@ -279,6 +279,22 @@ func helm(seconds):
 	if s.board>=0 or s.service>0:
 		return
 	var dest = target()
+	# Blend into the leader's velocity before reaching station. A radial
+	# waypoint alone stalls on crossing tracks as the bearing swings around.
+	var match_speed = -1.
+	if s.follow>=0:
+		var lead = s.contacts[s.follow]
+		var error = dest-s.own
+		if lead.live and not lead.held and lead.vel.length()>1. and error.length()<.56:
+			if s.station==0 or s.offset<1.5:
+				var line = lead.fix-s.own
+				error = line.normalized()*(line.length()-s.offset)
+			var blend = 1.-smoothstep(.24,.56,error.length())
+			var velocity = error*30.+lead.vel*blend
+			var ahead = s.own+velocity.normalized()*.24
+			if blend>0. and velocity.length()>.1 and clear(s.own,ahead):
+				dest = ahead
+				match_speed = lerpf(s.set_speed,velocity.length(),blend)
 	var point = detour(s.own,dest)
 	s.avoiding = point!=dest
 	point = traffic_guard(point)
@@ -308,7 +324,7 @@ func helm(seconds):
 	if s.follow>=0 and gap>.055 and s.guard<0 and not s.avoiding:
 		var leader = s.contacts[s.follow]
 		var steady = 0.0 if leader.held or not leader.live else leader.vel.length()
-		desired = minf(desired,steady+maxf(3.0,gap*22.0))
+		desired = minf(desired,match_speed if match_speed>=0. else steady+maxf(3.0,gap*22.0))
 	if s.guard>=0:
 		desired = minf(desired,14)
 	if absf(change)>.42:
