@@ -9,13 +9,13 @@
 
 ## Automated coverage
 
-The suite registers 31 distinct scripts and 33 runs. Godot uses fixed time steps with vertical sync disabled for the tests only. These rates control simulated time and do not measure GPU performance.
+The suite registers 31 distinct scripts and 34 runs. Godot uses fixed time steps with vertical sync disabled for the tests only. These rates control simulated time and do not measure GPU performance.
 
 | Area | Entries in Verify.ps1 | What to watch |
 |---|---|---|
 | Original exercises | test, nav_test, patrol_test, ui_test, play_test | Ship handling, camera, patrol, menus and completion |
 | Blue Current | sim_test, watch_test, playthrough, failure_test | Seed sweep, successful interdiction and rescue, failure and scenario transitions |
-| Kingston career | career_test, then career_test with --resume-career-test | Fixed kit, stop and replot, resume, reward, abort, helicopter rescue and a new process |
+| Kingston career | career_test, then --resume-career-test and --refit-test | Fixed kit, stop and replot, resume, reward, abort, helicopter rescue and a new process |
 | Geographic patrol | coast_test, region_test, chart_test, weather_test, depart_test, split_test | Routes, coastal limits, weather, departures and inset map |
 | Fleet and harbor | loadout_test, fleet_play, harbor_test, harbor_play | Refits, defense, escort loss and survival, replay without new launch cues, muted combat |
 | Ocean and ships | lighting_test, wake_test, motion_test, spectrum_test, sea_state_test, wave_parity, approach_test | Lighting, motion, roll, water agreement, sustained following and optics |
@@ -50,4 +50,6 @@ The headless test compares both payload profiles at equal bearing, changes the c
 
 The first run uses an isolated career. Stop and replot, checkpoint underway, recreate the scene and sail home for 40 CP. Reject duplicate settlement. Start a patrol, return early, save inbound and resume for zero gain. Launch the MH-65 on the next watch, assist a distress vessel and return with automatic recall for another 35 CP. Check that standalone defaults and the patrol slot are untouched. A separate fault fixture checks failed departure and settlement writes, retry, fallback and refusal when both copies are unreadable.
 
-The second Godot process uses the same test data directory. It must find three settled watches, 75 CP and Thetis, then accept watch four. Inspect blue-career-desk, watch, award, recall and rescue captures. The standalone patrol covers all rulings. The career replay does not yet prove a perfect 100-point cutter patrol across all seeds, simultaneous game instances, or a physical power failure during file replacement.
+The second Godot process uses the same test data directory. It must find three settled watches, 75 CP and Thetis. Try incompatible and overpowered fits, cancel a draft, simulate an unavailable save directory, then buy Kite, optics and tankage together. The third process must load that 75 CP purchase with zero balance, launch watch four, save and reload a flying Kite, automatically recover it and reinstall the helicopter free. Inspect blue-career-desk, watch, award, recall and rescue captures. The standalone patrol covers all rulings. The career replay does not yet prove a perfect 100-point cutter patrol across all seeds, simultaneous game instances, or a physical power failure during file replacement.
+
+Inspect blue-yard, yard-ddg, yard-over, yard-fit, yard-saved and refit-return captures. The simulation checks compare fuel depletion, visual identification, rescue reach and inspection time. The migration fixture constructs a schema-1 underway watch. The temporary destroyer layout tests module compatibility only. Fleet weapons continue to use the existing exercise tests.

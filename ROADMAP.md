@@ -100,7 +100,7 @@ F6 launches an independent fictional exercise with coastal launch sites, a frien
 | M8 | Multi-ship command, formations | Two-escort linked destinations in Southern Watch. Campaign group control pending |
 | M9 | Damage and survivability | First four-zone build in F2 and F6. Next prove post-raid survival and port repair. |
 | M10 | Sourced vessel and equipment database | Two dated patrol packages. Validate variants, interfaces, availability and simulation values. |
-| M11 | Unified operations, career and scenarios | C0–C1 playable in Kingston. C2–C4 planned. One ship through global command, separate standalone missions. |
+| M11 | Unified operations, career and scenarios | C0–C2a playable in Kingston. Sized modules and shared power on Thetis, temporary destroyer fitting preview. C2b–C4 planned. One ship through global command, separate standalone missions. |
 | M12 | Expanded unmanned operations | Extend the Kite prototype to more hulls, domains, carrier operations and optional delegation. |
 | M13 | Models, presentation, audio, performance and distribution | Active. Preserve existing effects and three themes while improving visual and audio fidelity. |
 

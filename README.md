@@ -2,7 +2,9 @@
 
 [Playable features](docs/ProjectStatus.md) · [Roadmap](ROADMAP.md) · [Career and scenarios](docs/Career.md)
 
-**First command.** From the opening menu press **F10** for Kingston, then **Enter** for a two-mile shakedown aboard USCGC Thetis. Choose **60×** to see the round trip in about 17 seconds of uninterrupted sailing. After the debrief, choose **Blue Current patrol** to investigate three leads and respond to two distress calls. Press **P** to return early. **Esc** from the watch saves to the career desk. Your normal patrol slot is separate. Points carry over. Spending them comes next.
+**First command.** From the opening menu press **F10** for Kingston, then **Enter** for a two-mile shakedown aboard USCGC Thetis. Choose **60×** to see the round trip in about 17 seconds of uninterrupted sailing. After the debrief, choose **Blue Current patrol** to investigate three leads and respond to two distress calls. Press **P** to return early. **Esc** from the watch saves to the career desk. Your normal patrol slot is separate. Points carry over.
+
+**Shipyard.** At Kingston press **R** to refit Thetis. Select a station, compare modules, then choose **Install modules**. Try the 40 CP Kite or combine upgraded optics and fuel storage for 35 CP. Reinstall owned equipment free. **Preview Gravely** lets you experiment with a seven-station destroyer layout. Its weapons are for preview only. See the [shipyard guide](docs/Career.md#kingston-shipyard).
 
 **Flight deck and audio.** Selecting a Kite package gives you drones only. Choose **Add helo** to carry both. A drone-only patrol must bring the ship to distress calls. Use **F7** on the home screen to adjust eight saved audio levels, including Music for the original Sundown, Night Watch and Late Light themes. Press **F8** to mute or restore effects. The preference carries over to Southern Watch and Harbor Shield, where the defensive missiles now have launch cues. See [audio sources](docs/Audio.md).
 

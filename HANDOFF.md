@@ -1,12 +1,20 @@
 # Coastal Watch | alpha handoff
 
+## Modular shipyard · C2a
+
+F10 then R in port opens the [shipyard](docs/Career.md#kingston-shipyard). Thetis has four stations, five purchasable alternatives and seven power units. Gravely is a separate seven-station sandbox. The catalogue and limits are fictional. The cutter fit and purchases persist in career schema 2. Restoring the career reapplies modules to world.gd. The standalone save and fleet exercise presets stay independent.
+
+All 34 verification runs passed on Godot 4.8. Three processes earned 75 CP, installed Kite, optics and tankage, then sailed, restored a drone in flight, returned and refitted the original helicopter. Reviewed the yard, overloaded draft, saved fit, destroyer mounts and drone return captures. See [verification](docs/Verification.md) for limits.
+
+Next C2b needs independent hull ownership, finite equipment inventories and group command. Weapon mounts are preview only until integrated with combat, damage and stores. Only aviation changes the displayed 3D model today.
+
 ## Kingston career · C0 and C1
 
-F10 from a fresh menu opens [Career](docs/Career.md). Enter starts shakedown or resumes a saved watch. Esc saves from sailing. The bridge switches session ownership, living/career.gd owns settlement and the two user snapshots, and world.gd restores the patrol state. The chart uses the existing Kingston mooring. Each new assignment replenishes the fixed cutter. Points currently accumulate without a shop.
+F10 from a fresh menu opens [Career](docs/Career.md). Enter starts shakedown or resumes a saved watch. Esc saves from sailing. The bridge switches session ownership, living/career.gd owns settlement and the two user snapshots, and world.gd restores the patrol state. The chart uses the existing Kingston mooring. Each new assignment replenishes the fixed cutter. C2a adds spending at the port desk.
 
 All 33 runs passed in PowerShell 7 on Godot 4.8, including a second process accepting assignment four with 75 CP. Inspected the desk, watch, recall and award captures. An earlier Windows PowerShell run stopped on a legacy patrol_test ObjectDB exit warning. Track cleanup separately. See [coverage gaps](docs/Verification.md).
 
-Next implement C2a. Preserve original patrol setup when leaving the desk and the separate scenario slot. Extend the two-process career replay before changing save schema. M9–M13 in [the roadmap](ROADMAP.md) supersede older numbering.
+Preserve original patrol setup when leaving the desk and the separate scenario slot. Extend the two-process career replay before changing save schema. M9–M13 in [the roadmap](ROADMAP.md) supersede older numbering.
 
 ## Damage control
 

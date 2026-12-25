@@ -18,6 +18,8 @@ const HEADINGS = ["E","SE","S","SW","W","NW","N","NE"]
 const Shipping = preload("res://living/shipping.gd")
 const Map = preload("res://living/geography.gd")
 var geo
+# Installed by the career owner on departure and restore. Empty in standalone patrols.
+var modules = []
 var unit
 var s: Dictionary
 static func ships():
@@ -170,7 +172,7 @@ func weather():
 	return s.elapsed>=s.weather_at and s.elapsed<s.weather_at+2400
 
 func visual_range():
-	return (3.3 if in_squall(s.own) else 6.0) * (.72 if s.elapsed>=14400 else 1.0)
+	return (1.25 if "eo" in modules else 1.) * (3.3 if in_squall(s.own) else 6.0) * (.72 if s.elapsed>=14400 else 1.0)
 
 func radar():
 	return 14.0 if in_squall(s.own) else 22.0
@@ -341,7 +343,7 @@ func helm(seconds):
 		elif geo:
 			s.speed = 0.0
 			s.course = (point-s.own).angle()
-	s.fuel = maxf(0,s.fuel-(1.25+pow(s.speed/30.0,2)*17.5)*seconds/3600.0)
+	s.fuel = maxf(0,s.fuel-(.8 if "fuel" in modules else 1.)*(1.25+pow(s.speed/30.0,2)*17.5)*seconds/3600.0)
 
 func traffic(seconds):
 	for c in s.contacts:
@@ -676,6 +678,9 @@ func hail(i):
 	note(c.name+" cleared to continue.")
 	return c.report
 
+func inspection_time():
+	return 180 if "tools" in modules else 240
+
 func board(i):
 	if s.service>0: return "Undergoing replenishment"
 	var c = s.contacts[i]
@@ -688,9 +693,9 @@ func board(i):
 		return "Closing • press B again within 1.5 nm"
 	stop()
 	s.board = i
-	s.finish = s.elapsed+240
+	s.finish = s.elapsed+inspection_time()
 	s.inspections += 1
-	note("Team aboard "+c.name+". Four minutes to inspect.")
+	note("Team aboard "+c.name+". %d minutes to inspect."%int(inspection_time()/60))
 	return "Inspecting • advance the clock"
 
 func resolve(i,seize):
@@ -712,13 +717,16 @@ func resolve(i,seize):
 	evaluate_watch()
 	return c.report
 
+func rescue_range():
+	return 2.4 if "boat" in modules else 1.7
+
 func assist(i):
 	var c = s.contacts[i]
 	if not event_active(c):
 		return "No active distress call here"
-	if (c.pos.distance_to(s.own)>1.7 or not clear(s.own,c.pos)) and (s.sortie==-1 or s.air.distance_to(c.pos)>1.7):
+	if (c.pos.distance_to(s.own)>rescue_range() or not clear(s.own,c.pos)) and (s.sortie==-1 or s.air.distance_to(c.pos)>1.7):
 		follow(i,true)
-		return "Close to 1.7 nm, then press A"
+		return "Close to %.1f nm, then press A"%rescue_range()
 	c.done = true
 	c.stage = "Assisted"
 	c.held = false

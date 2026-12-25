@@ -294,6 +294,12 @@ var career = preload("res://living/career.gd").new()
 var on_duty = false
 var career_ok = false
 var patrol_plan = {}
+const Mods = preload("res://living/modules.gd")
+var draft = []
+var station_index = 0
+var yard_hull = Mods.CUTTER
+var yard_message = ""
+var ddg_draft = []
 
 func career_desk():
 	if on_duty:
@@ -324,8 +330,9 @@ func take_orders(kind):
 		sim.s.paused = true
 	plan_sector(0,sim.s.departure,sim.s.destination)
 	hull = 1
-	kit = 0
-	include_helo = true
+	kit = sim.s.scout.kit
+	include_helo = sim.s.has_helo
+	sim.modules = career.data.fit.duplicate()
 	begin(sim.s.number)
 	world = sim
 	patrol_plan.sailed = true
@@ -336,6 +343,7 @@ func take_orders(kind):
 
 func career_tick():
 	career.update(world)
+	if career.data.phase!="out": placing = false
 	if career.pending:
 		say(career.warning+" F5 retries settlement.")
 		return
@@ -458,6 +466,7 @@ func _process(dt):
 				world.alert = false
 				remainder = 0
 				break
+	if on_duty and s.result: career_tick()
 	if started and s.result and page not in ["home","brief"] and not (page=="atlas" and map_page=="brief"):
 		page = "report"
 	if s.last_event!="" and s.last_event!=last_alert:
@@ -739,6 +748,17 @@ var mix_open = false
 var preview_track = "sundown"
 
 func act(action):
+	if page=="yard":
+		yard_action(action)
+		return
+	if action=="yard" and page=="career" and career_ok and career.data.phase=="port":
+		draft = career.data.fit.duplicate()
+		ddg_draft = Mods.DDG_FIT.duplicate()
+		yard_hull = Mods.CUTTER
+		station_index = 0
+		yard_message = ""
+		page = "yard"
+		return
 	if action=="career":
 		career_desk()
 		return
@@ -782,12 +802,13 @@ func act(action):
 			return
 		if action=="confirm":
 			page = ""
+			placing = false
 			say(career.inbound(world,"Early return"))
 			if not career.checkpoint(world):
 				s.paused = true
 				say(career.warning)
 			return
-		if (career.data.phase=="return" or not career.data.kind) and action in ["air","shadow","close","hail","inspect","release","seize","assist","port"]:
+		if (career.data.phase=="return" or not career.data.kind) and action in ["air","scout","patrol","rotate","shadow","close","hail","inspect","release","seize","assist","port"]:
 			say("No active cases on this leg.")
 			return
 	if action.begins_with("listen/"):
@@ -993,7 +1014,11 @@ func act(action):
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k = e.keycode
+		if page=="yard":
+			if k==KEY_ESCAPE: yard_action("cancel")
+			return
 		if page=="career":
+			if k==KEY_R: act("yard")
 			if k==KEY_ESCAPE: act("leave_desk")
 			if k==KEY_F8: act("mute")
 			if k==KEY_ENTER: take_orders(0 if career.data.phase=="port" else -1)
@@ -1230,7 +1255,9 @@ func xy(p):
 func _draw():
 	buttons.clear()
 	if clean and page=="": return
-	if page=="career":
+	if page=="yard":
+		draw_yard()
+	elif page=="career":
 		draw_career()
 	elif page=="home":
 		home()
@@ -1248,7 +1275,7 @@ func _draw():
 		else:
 			deck_tags()
 		hud()
-	if fade>0 and page=="" and not s.scout.kit:
+	if fade>0 and page=="" and (not s.scout.kit or (on_duty and (not career.data.kind or career.data.phase=="return"))):
 		box(0,762,1280,38,Color("0c192f"))
 		box(21,772,4,17,GOLD)
 		label(39,786,"SIGNAL",14,GOLD)
@@ -1647,11 +1674,11 @@ func hud():
 		if expanded:
 			box(905,235,337,1,EDGE)
 			label(906,277,career.data.reason if inbound else "Follow the plotted course.",19)
-			label(906,316,"Recover the MH-65 before arrival." if inbound else "The cutter turns home on arrival.",16,MUTED)
+			label(906,316,"Recover aircraft before arrival." if inbound else "The cutter turns home on arrival.",16,MUTED)
 			label(906,350,"Points settle at the mooring." if inbound else "Watch traffic and adjust speed.",16,MUTED)
 			btn(906,389,335,"Replot course","replot",1,43)
-			btn(906,446,335,"R    Recall helicopter","recall",3,39)
-			label(906,531,"MH-65    /    "+("On deck" if s.sortie==-1 else "Airborne"),17,AQUA)
+			btn(906,446,335,"R   Recall helicopter" if s.has_helo else "G   Recall Kite","recall",3,39)
+			label(906,531,("MH-65    /    "+("On deck" if s.sortie==-1 else "Airborne")) if s.has_helo else "KITE    /    "+world.scout_status(),17,AQUA)
 			label(906,579,"Use 60x for a faster crossing.",16)
 			label(906,618,"Esc saves and opens Career.",16,MUTED)
 	else:
@@ -1705,7 +1732,7 @@ func hud():
 	label(1035,706,"F5  Save    •    F9  Load",15,MUTED)
 	label(22,784,("Drag map corner to resize     Right-click   Course / follow     Shift   Append     Tab   Clock     Space   Pause" if chart else "Drag   Orbit     Wheel   Zoom     O   Optics     I   Fold panel     F4   Hide HUD     V   Chart     C   Helo     Tab   Clock     Space   Pause"),15,MUTED)
 
-	if s.scout.kit:
+	if s.scout.kit and not transit:
 		var u = world.selected_uav()
 		box(0,760,1280,40,Color("0b2036"))
 		btn(12,764,159,"A   "+world.scout_status(s.scout),"select_a",3 if not s.active_b else 0,32)
@@ -1742,7 +1769,7 @@ func contact_panel():
 	var text = c.report
 	if text=="":
 		text = "Hail for manifest" if c.known else "Shadow to establish identity"
-	if world.event_active(c): text = c.signal+"   /   Aid at 1.7 nm"
+	if world.event_active(c): text = c.signal+"   /   Ship aid %.1f nm"%world.rescue_range()
 	if s.service>0: text = "At anchor • refilling stores"
 	if s.board>=0: text = "Boarding "+world.code(s.board)+" • %d s remaining"%(s.finish-s.elapsed)
 	if c.kind==7: text = "Civil aviation • monitor only"
@@ -1750,7 +1777,7 @@ func contact_panel():
 	box(905,362,337,34,Color("362e30"))
 	box(905,362,3,34,GOLD)
 	label(916,385,text,15,GOLD,322)
-	if s.board>=0: meter(905,395,337,1.0-(s.finish-s.elapsed)/240.,GOLD)
+	if s.board>=0: meter(905,395,337,1.0-(s.finish-s.elapsed)/float(world.inspection_time()),GOLD)
 	if s.follow==i and s.offset>1.5:
 		btn(905,406,163,"U   "+["Nearest","Astern","Port","Starboard"][s.station],"station",3)
 	else:
@@ -1821,13 +1848,18 @@ func overlay():
 			"Kite    Q track    T area + click    Y repeat    N switch    K view    G recall / cancel",
 			"Space pauses. F5 saves one slot. F9 restores paused. Esc opens Command."]
 		if on_duty:
-			rows[8] = "P opens return orders. Recover your helicopter to settle at Kingston."
+			rows[8] = "P opens return orders. Recover aircraft to settle at Kingston."
 			rows[9] = "Esc saves to the career desk. F5 saves this watch. F9 restores it paused."
 			rows[10] = "Space pauses. Use the clock buttons to accelerate the voyage."
+			if not s.has_helo:
+				rows[3] = "Q sends Kite. T plots a search. G recalls it. K follows its camera."
+				rows[6] = "Kite cannot rescue. Bring the ship within %.1f nm and press A."%world.rescue_range()
+			elif "boat" in world.modules:
+				rows[6] = "Assist with A inside 2.4 nm by ship or 1.7 nm by helicopter."
 			if not career.data.kind or career.data.phase=="return":
 				rows = ["Follow the plotted course. Replot course restores it after a diversion.",
 					"Shakedown turns home automatically at the checkpoint. Patrol cases are closed.",
-					"Use R to recall aircraft before arrival."] + rows.slice(8)
+					"Use R to recall the helo or G for Kite."] + rows.slice(8)
 		for i in rows.size():
 			label(143,184+i*38,rows[i],17,WHITE if i%2==0 else MUTED)
 	label(488,667,"PAUSED" if s.paused else "LIVE    •    Space pauses",15,GOLD)
@@ -1873,7 +1905,7 @@ func draw_career():
 	box(44,44,660,3,AQUA)
 	label(79,95,"CAREER     /     CARIBBEAN     •     WMEC 910",16,AQUA)
 	label(78,154,"Kingston",50,WHITE)
-	label(79,192,"USCGC Thetis     /     MH-65 Dolphin     /     Boarding team",18,MUTED)
+	label(79,192,"USCGC Thetis     /     "+Mods.ITEMS[d.fit[0]][0]+"     /     Boarding team",18,MUTED)
 	label(79,238,"%03d   COMMAND POINTS"%d.points,21,GOLD)
 	label(421,238,"%02d   WATCHES"%d.ledger.size(),18,AQUA)
 	box(80,263,582,1,EDGE)
@@ -1892,7 +1924,9 @@ func draw_career():
 		label(80,537,"F5 saves this career. F9 restores the latest checkpoint.",16,MUTED)
 	if career.warning: label(80,644,career.warning,17,GOLD)
 	btn(80,676,209,"Esc   Main menu","leave_desk")
-	label(334,701,"Elapsed service    "+world.duration(d.time),15,MUTED)
+	if career_ok and d.phase=="port":
+		btn(310,676,175,"R   Refit ship","yard",3,38)
+	label(505,701,"Service  "+world.duration(d.time),14,MUTED)
 	if not d.ledger: return
 	var entry = d.ledger.back()
 	panel(754,140,468,484)
@@ -1906,3 +1940,108 @@ func draw_career():
 	box(790,501,383,1,EDGE)
 	label(790,548,"AWARDED     +%d CP"%entry.award,24,GOLD)
 	label(790,586,"Refueled   /   "+("1 h service" if entry.safe else "6 h assistance"),16,MUTED)
+
+func yard_action(action):
+	yard_message = ""
+	if action=="cancel":
+		page = "career"
+	elif action=="preview":
+		yard_hull = Mods.DDG if yard_hull==Mods.CUTTER else Mods.CUTTER
+		station_index = 0
+	elif action.begins_with("station/"):
+		station_index = int(action.get_slice("/",1))
+	elif action.begins_with("part/"):
+		var id = action.get_slice("/",1)
+		if Mods.compatible(yard_hull,station_index,id):
+			if yard_hull==Mods.DDG: ddg_draft[station_index] = id
+			else: draft[station_index] = id
+	elif action=="install" and yard_hull==Mods.CUTTER:
+		if career.refit(draft):
+			yard_message = "Fit saved. Stored modules can be reinstalled free."
+			audio.play("accept")
+		else:
+			yard_message = career.warning
+			audio.play("reject")
+	elif action=="reset_fit":
+		if yard_hull==Mods.DDG: ddg_draft = Mods.DDG_FIT.duplicate()
+		else: draft = career.data.fit.duplicate()
+
+func yard_profile(hull):
+	var outline = PackedVector2Array([Vector2(91,289),Vector2(153,249),Vector2(234,236),
+		Vector2(621,236),Vector2(664,251),Vector2(664,327),Vector2(621,342),
+		Vector2(234,342),Vector2(153,329),Vector2(91,289)])
+	draw_colored_polygon(outline,Color("103448"))
+	draw_polyline(outline,Color("5ab6be"),2,true)
+	draw_dashed_line(Vector2(74,289),Vector2(688,289),MUTED,1.,7.)
+	for y in [254,315]:
+		box(282,y,178,8,EDGE)
+	for x in [480,510,540,570,600]:
+		box(x,248,3,82,EDGE)
+	for i in hull.slots.size():
+		var slot = hull.slots[i]
+		var x = 91+slot[3]*573
+		var r = 16+slot[1]*4
+		btn(x-r,289-r,r*2,"%02d"%(i+1),"station/"+str(i),1 if i==station_index else 3,r*2)
+		label(x-5,369,Mods.SIZE[slot[1]],14,AQUA if i==station_index else MUTED)
+
+func draw_yard():
+	var d = career.data
+	var hull = Mods.HULLS[yard_hull]
+	var preview = yard_hull==Mods.DDG
+	var fit = ddg_draft if preview else draft
+	var used = Mods.power(fit)
+	var price = 0 if preview else Mods.cost(fit,d.owned)
+	var issue = Mods.check(draft,d.owned,d.points)
+	var slot = hull.slots[station_index]
+	panel(40,36,1200,726)
+	box(40,36,1200,3,AQUA)
+	label(76,82,"KINGSTON    /    SHIPYARD",16,AQUA)
+	label(75,135,hull.name+"   /   "+yard_hull,37)
+	label(76,175,"LAYOUT PREVIEW    /    Hull unavailable" if preview else "REFIT    /    Select a station to compare modules",16,GOLD if preview else MUTED)
+	btn(485,75,196,"Back to Thetis" if preview else "Preview Gravely","preview",3,41)
+	box(713,71,1,621,EDGE)
+	label(748,86,"STATION  %02d     /     SIZE  %s"%[station_index+1,Mods.SIZE[slot[1]]],16,AQUA)
+	label(748,133,slot[0],32)
+	label(749,168,("Preview   /   " if preview else "Fitted   /   ")+Mods.ITEMS[fit[station_index] if preview else d.fit[station_index]][0],16,MUTED)
+	yard_profile(hull)
+	for i in hull.slots.size():
+		var st = hull.slots[i]
+		var x = 76+int(i/4)*315
+		var y = 399+(i%4)*54
+		btn(x,y,299,"%02d   %s  [%s]  /  %s"%[i+1,st[0],Mods.SIZE[st[1]],Mods.ITEMS[fit[i]][0]],"station/"+str(i),1 if i==station_index else 3 if not preview and fit[i]!=d.fit[i] else 0,43)
+	var row = 0
+	for id in Mods.ITEMS:
+		var item = Mods.ITEMS[id]
+		if item[1]!=slot[2]: continue
+		var y = 197+row*91
+		var locked = not Mods.compatible(yard_hull,station_index,id)
+		var tag = "Too large" if locked else "Preview" if preview else "Owned" if id in d.owned else "%d CP"%item[4]
+		var caption = "%s   /   %s     ·     %d power     ·     %s"%[item[0],Mods.SIZE[item[2]],item[3],tag]
+		if locked:
+			box(749,y,452,40,Color("112439"))
+			label(762,y+26,caption,15,AQUA if id==fit[station_index] else MUTED)
+		else:
+			btn(749,y,452,caption,"part/"+id,1 if fit[station_index]==id else 0,40)
+		label(751,y+65,item[5],15,MUTED if locked else WHITE)
+		row += 1
+	box(75,622,606,1,EDGE)
+	label(76,657,"POWER    %d / %d"%[used,hull.power],17,PINK if used>hull.power else AQUA)
+	for i in hull.power:
+		box(249+i*26,642,21,16,(PINK if used>hull.power else AQUA) if i<used else EDGE)
+	btn(76,693,172,"Esc   Back","cancel",0,42)
+	if preview:
+		btn(750,693,216,"Reset preview","reset_fit",0,42)
+		label(749,614,"Over power limit by %d."%(used-hull.power) if used>hull.power else "Test fit only. Changes are temporary.",17,PINK if used>hull.power else GOLD)
+		label(749,653,"Weapon stations await fleet integration.",16,MUTED)
+		return
+	if "kite" in draft:
+		label(749,566,"Kite aboard. Rescues require the ship.",16,GOLD)
+	else:
+		label(749,566,"MH-65 aboard. Air rescue available.",16,AQUA)
+	label(749,603,"Balance   %d CP       /       Cost   %d CP       /       Left   %d"%[d.points,price,d.points-price],17,GOLD if price>d.points else WHITE)
+	label(749,653,yard_message if yard_message else issue if issue else "Changes apply together. Removed modules stay in store.",15,PINK if issue or (career.warning and yard_message) else AQUA)
+	btn(750,693,133,"Undo draft","reset_fit",0,42)
+	if draft!=d.fit and not issue:
+		btn(894,693,308,"Install modules    /    %d CP"%price,"install",1,42)
+	else:
+		label(953,720,"Check draft" if issue else "Fit installed",17,MUTED)

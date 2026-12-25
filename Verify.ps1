@@ -20,8 +20,9 @@ $runDir = Join-Path $env:TEMP ("TridentQA-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $runDir | Out-Null
 Write-Output "Running $($registered.Count) checks. Logs in $runDir"
 function Invoke-TridentCheck {
-    param([string]$Case,[string]$Expected,[int]$Frames=50,[int]$Fps=30,[switch]$Headless,[switch]$ResumeCareer)
+    param([string]$Case,[string]$Expected,[int]$Frames=50,[int]$Fps=30,[switch]$Headless,[switch]$ResumeCareer,[switch]$Refit)
     $flags = @("--disable-vsync","--fixed-fps",$Fps,"--log-file","$runDir\Trident-$([IO.Path]::GetFileName($Case))-$Fps.log","--script","$Case.gd","--quit-after",$Frames)
+    if ($Refit) { $flags += @("--","--refit-test") }
     if ($ResumeCareer) { $flags += @("--","--resume-career-test") }
     if ($Headless) { $flags += "--headless" }
     try {
@@ -60,6 +61,7 @@ Invoke-TridentCheck living/split_test 'Split map passed' 150 6
 Invoke-TridentCheck living/wake_test 'Wake replay passed' 160 6
 Invoke-TridentCheck living/career_test 'Career round trip passed' 1500 4
 Invoke-TridentCheck living/career_test 'Career relaunch passed' 90 6 -ResumeCareer
+Invoke-TridentCheck living/career_test 'Refit voyage passed' 520 4 -Refit
 Invoke-TridentCheck living/depart_test 'Departure replay passed' 800 4
 Invoke-TridentCheck living/motion_test 'Relative motion passed' 160 6
 Invoke-TridentCheck living/spectrum_test 'Sea passage passed' 230 6

@@ -1,5 +1,6 @@
 extends RefCounted
 const Sim = preload("res://living/world.gd")
+const Mods = preload("res://living/modules.gd")
 const SHIP = "WMEC 910"
 const TITLES = ["Kingston shakedown","Blue Current patrol"]
 var path = "user://kingston-career" if not OS.get_cmdline_args().has("--script") else "user://test-career"
@@ -9,7 +10,7 @@ var changed = false
 var pending = {}
 
 func fresh():
-	return {"schema":1,"generation":0,"ship":SHIP,"points":0,"ledger":[],
+	return {"schema":2,"fit":Mods.STOCK.duplicate(),"owned":Mods.STOCK.duplicate(),"spent":{},"generation":0,"ship":SHIP,"points":0,"ledger":[],
 		"phase":"port","mission":0,"watch":{},"kind":0,"time":0,"reason":"","progress":[0,0]}
 
 func read_copy(file_name):
@@ -21,20 +22,33 @@ func read_copy(file_name):
 	if packet.get("digest")!=Marshalls.raw_to_base64(packet.body).sha256_text(): return {}
 	var d = bytes_to_var(packet.body)
 	if not d is Dictionary: return {}
+	if d.get("schema")==1:
+		d.schema = 2
+		d.fit = Mods.STOCK.duplicate()
+		d.owned = Mods.STOCK.duplicate()
+		d.spent = {}
 	var defaults = fresh()
 	for k in defaults:
 		if typeof(d.get(k))!=typeof(defaults[k]): return {}
-	if d.schema!=1 or d.ship!=SHIP or d.phase not in ["port","out","return"] or d.kind not in [0,1]: return {}
+	if d.schema!=2 or d.ship!=SHIP or d.phase not in ["port","out","return"] or d.kind not in [0,1]: return {}
 	var total = 0
 	for i in d.ledger.size():
 		var entry = d.ledger[i]
 		if not entry is Dictionary or entry.get("id")!=i+1 or not entry.get("award") is int: return {}
 		total += entry.award
+	if not Mods.valid(SHIP,d.fit) or d.points<0: return {}
+	var inventory = Mods.STOCK.duplicate()
+	for id in d.spent:
+		if not Mods.ITEMS.has(id) or id in Mods.PREVIEW or id in inventory: return {}
+		if not d.spent[id] is int or d.spent[id]<=0: return {}
+		inventory.append(id)
+		total -= d.spent[id]
+	if d.owned!=inventory or Mods.cost(d.fit,d.owned)!=0: return {}
 	if total!=d.points or d.mission!=d.ledger.size()+int(d.phase!="port"): return {}
 	if d.phase!="port":
 		var sim = Sim.new()
 		if not sim.restore_state(d.watch.duplicate(true)): return {}
-		if sim.s.zone!=0 or sim.s.hull!=1 or sim.s.scout.kit or not sim.s.has_helo: return {}
+		if sim.s.zone!=0 or sim.s.hull!=1 or sim.s.scout.kit!=int("kite" in d.fit) or sim.s.has_helo!=("dolphin" in d.fit): return {}
 	return d
 
 func open():
@@ -70,6 +84,20 @@ func commit(next):
 	changed = false
 	return true
 
+func refit(fit):
+	if data.phase!="port" or pending: return false
+	warning = Mods.check(fit,data.owned,data.points)
+	if warning: return false
+	if data.fit==fit: return true
+	var next = data.duplicate(true)
+	next.fit = fit.duplicate()
+	for id in fit:
+		if id in next.owned: continue
+		next.owned.append(id)
+		next.spent[id] = Mods.ITEMS[id][4]
+		next.points -= next.spent[id]
+	return commit(next)
+
 func depart(kind):
 	if data.phase!="port" or kind not in [0,1]: return null
 	var next = data.duplicate(true)
@@ -81,7 +109,9 @@ func depart(kind):
 	var start = Sim.Map.new(0).ports[0].mooring
 	var goal = start.move_toward(Sim.HOME,2.) if kind==0 else Sim.HOME
 	var sim = Sim.new(62122+next.mission,0,1,start,goal)
-	sim.fit_scout(0,true)
+	sim.modules = next.fit.duplicate()
+	sim.fit_scout(int("kite" in next.fit),"dolphin" in next.fit)
+	sim.sense()
 	if not kind:
 		sim.s.log.clear()
 		sim.note("Shakedown. Follow the plotted course to the checkpoint.")
@@ -106,6 +136,7 @@ func inbound(sim,reason):
 		s.board = -1
 		s.service = 0
 		if s.sortie!=-1: sim.recall()
+		if s.scout.kit: sim.scout_order(-2)
 	s.result = ""
 	s.paused = false
 	s.set_speed = int(sim.unit.cruise)
@@ -123,7 +154,7 @@ func settle(sim,safe):
 	var earned = next.progress.duplicate()
 	var progress = earned[0]+earned[1]>0
 	earned.append((5 if next.kind==0 else 15) if progress and not s.collisions and not s.errors else 0)
-	earned.append((5 if next.kind==0 else 10) if safe and progress and s.air_left>0 else 0)
+	earned.append((5 if next.kind==0 else 10) if safe and progress and s.air_left>0 and not s.scout.lost else 0)
 	var award = earned.reduce(func(a,b):return a+b,0)
 	next.points += award
 	next.time += s.elapsed+(3600 if safe else 21600)
@@ -148,7 +179,7 @@ func update(sim):
 			inbound(sim,"Checkpoint reached")
 			sim.note("Checkpoint reached. Returning to Kingston.",true)
 	if data.phase!="return": return
-	var home = s.own.distance_to(s.departure)<=.18 and s.sortie==-1
+	var home = s.own.distance_to(s.departure)<=.18 and s.sortie==-1 and sim.recovered()
 	if home or failure or s.elapsed>=Sim.LIMIT+14400:
 		sim.stop()
 		s.paused = true

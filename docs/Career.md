@@ -9,7 +9,7 @@ From the opening menu choose **F10 Career**. You command USCGC Thetis (WMEC 910)
 | Kingston shakedown | 30 for reaching the 2 NM waypoint | — | 5 | 5 | 40 |
 | Blue Current patrol | 55 × correct rulings / 3, rounded | 10 per call | 15 | 10 | 100 |
 
-The shakedown plots both legs. **X** stops the cutter. **Replot course** restores the current leg. On patrol use **F1** for investigation and rescue controls. **P** then **Plot return** closes outstanding orders, recalls the helicopter and plots Kingston. Completed work counts even on an early return. No progress earns zero. A collision or recorded error cancels clean conduct. Recovery requires a safe return with aircraft endurance remaining.
+The shakedown plots both legs. **X** stops the cutter. **Replot course** restores the current leg. On patrol use **F1** for investigation and rescue controls. **P** then **Plot return** closes outstanding orders, recalls the embarked aircraft and plots Kingston. Completed work counts even on an early return. No progress earns zero. A collision or recorded error cancels clean conduct. Recovery requires a safe return with the aircraft accounted for. A lost Kite or exhausted helicopter earns no recovery bonus.
 
 The normal deadline is 20:00. Return continues until the cutter is within 0.18 NM of the mooring with no sortie active. Fuel exhaustion, relief of command or exceeding the watch by four hours can trigger assistance. The ledger adds voyage time and either one hour for normal service or six for assistance. The next watch starts at 14:00 with fresh stores. Service time is cumulative, without a continuous calendar yet.
 
@@ -17,9 +17,29 @@ The normal deadline is 20:00. Return continues until the cutter is within 0.18 N
 
 The versioned career lives in two alternating Godot user files, `kingston-career0` and `kingston-career1`. Each contains the ledger and either an active watch or port state. The newest readable generation wins. Recovery can roll back one checkpoint. Two unreadable generations block departure and remain in place. The standalone version-1 patrol slot never supplies career points.
 
+## Kingston shipyard
+
+1. Finish a watch or start a career. At the port desk press **R**. Select a numbered station on the ship or in the list. S, M and L indicate the maximum module size. Smaller modules fit only if the station type also matches.
+2. Select an alternative. Review the complete power budget, balance and rescue capability. Select additional stations to adjust the same draft. **Undo draft** resets all edits. **Esc** discards uninstalled changes.
+3. Choose **Install modules**. Only new equipment costs points. An owned module stays available after removal. A failed write leaves the installed fit and balance unchanged. Refit is locked while underway.
+4. Press **Esc**, select Blue Current patrol and try the new fit. With Kite, use **T** then click the sea for a patrol, **Q** to investigate a selected contact, **K** to follow and **G** to recover. **P** recalls the aircraft when you confirm the return order.
+
+| Thetis station | Included fit (power) | Alternatives (CP / power) | Patrol consequence |
+|---|---|---|---|
+| 01 Hangar M | MH-65 (3) | Kite 40 / 1 | Trades air rescue for reconnaissance, a spare battery and two free power units |
+| 02 Mast S | Patrol optics (1) | Stabilized optics 20 / 3 | Ship visual identification range increases 25%, from 6 to 7.5 NM in clear daylight |
+| 03 Hold M | General stores (0) | Reserve tanks 15 / 0 or workshop 20 / 1 | Fuel percentage drains 20% slower or inspections take three minutes instead of four |
+| 04 Foredeck S | Line launcher (1) | Rescue boat davit 15 / 2 | Ship assistance radius increases from 1.7 to 2.4 NM. Helicopter range stays at 1.7 NM |
+
+Thetis has seven power units. For example, the helicopter, stabilized optics, workshop and line launcher require eight. Switch to general stores to retain air rescue or fit Kite and keep the faster inspections. A shakedown worth 40 CP can also fund optics and reserve tanks together with 5 CP left.
+
+**Preview Gravely** opens an independent temporary fit with seven stations and 16 power units. Try a gun on the medium aft mount or missile cells on the large bow mount. The layout supports two sensor stations, two holds and a larger hangar. No purchase, deployment or weapon simulation occurs in this preview. The scenario weapon presets remain separate.
+
+The ship identity and source links live in [the patrol catalogue](../living/catalogue.json). [Module definitions](../living/modules.gd) use fictional station placement, compatibility, power units, prices and effects. The schematic is illustrative. The two ships do not represent documented refit plans. Only the embarked aircraft changes on the 3D model. Schema 2 upgrades earlier careers to the included fit on read and records purchases at the price paid. The starter aircraft can always be reinstalled for free with a compatible power budget. Lost drones currently replenish between orders.
+
 ## Target design
 
-The following sections describe the longer campaign. Purchases, other home ports, persistent damage and global operations are still planned.
+The following sections describe the longer campaign. Hull purchases, other home ports, persistent damage and global operations are still planned.
 
 ## Two ways to play
 
@@ -104,4 +124,4 @@ Proposed maximum of 100 points per assignment. Up to 55 for verified primary obj
 
 Run the existing [verification suite](Verification.md) for every playable build. Add headless ledger and time-accounting checks, input-driven journeys and rendered captures at each increment. Tests must cover interrupted saves, full storage, loss of every ship, depleted supplies and an unavailable destination. Record the expected balance before testing rollback.
 
-**Next ticket · C2a.** Offer a 40-point Kite refit after the first shakedown. Show the change to deck availability and rescue capability before spending. Validate compatibility against the cutter catalogue, commit the fit and balance together, then prove a restart preserves ownership without another debit. Keep an affordable route back to the original helicopter fit. Defer a second hull until single-ship inventory survives a complete patrol.
+**Next ticket · C2b.** Give each acquired hull its own instance ID, station inventory and saved fit. Require simultaneous ships to reserve separate copies. Before activating weapon modules, connect each mount to its own ammunition, fire control, power, damage zone and repair status. Validate arcs, displacement, crew and deck access separately. Keep campaign balances independent of exercise previews.
