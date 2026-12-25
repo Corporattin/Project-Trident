@@ -126,4 +126,7 @@
 ## Fleet presentation
 - [x] Show ignition, independent missile exhaust, airbursts, impact spray and lasting hull fires in 3D and review.
 - [x] Align fleet reflections with heading. Add Late Light for victory and three selectable tracks to F7.
-- [ ] Tie individual fire locations to damaged compartments if a damage-control model is added.
+- [x] Tie fire, scorch marks, flooding, list, sinking and damage-control priorities to four fleet zones.
+- [ ] Validate ship-specific subsystem layouts and weapon variants against dated sources before claiming historical fidelity.
+- [ ] Add post-raid survival, asymmetric compartments, crew availability and repair-party travel.
+- [ ] Extend damage to patrol and aircraft after fleet calibration.

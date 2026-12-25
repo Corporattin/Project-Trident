@@ -137,3 +137,7 @@ See [Gravely](docs/Gravely.md) and [Thetis](docs/Thetis.md) for photographs and 
 ## Fleet visuals and soundtrack
 
 Choose F2 or F6 and press V for 3D. Space starts the exercise. Press J after the result to review missile trails, interceptions and damage. At home, press F7 to play any of the [three original tracks](docs/Audio.md#soundtrack).
+
+## Damage control
+
+In F2 and F6, press D to inspect the selected vessel and P to prioritize fire, flooding or repairs. [Damage model and sources](docs/Damage.md).

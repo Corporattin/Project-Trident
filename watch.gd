@@ -11,6 +11,9 @@ var fitting = false
 var restore_view = false
 var f:
 	get: return live.history[review] if review>=0 else live
+const DC = Fleet.DC
+var dc_open = false
+var scars = []
 var active = 0
 var speed = 0
 var credit = 0.0
@@ -94,6 +97,18 @@ func _ready():
 		sea.part(gear[1],Vector3(-3,3,0),Vector3(5,.63,.65),"2a3a4b")
 		kit_parts.append(gear)
 	sea.view.add_child(effects)
+	for i in live.pos.size():
+		var unit = mercy if i==2 else ships[i]
+		var marks = []
+		for x in [39,13,-10,-38]:
+			for side in [-1,1]:
+				var scar = ball("241d20",false)
+				scar.reparent(unit)
+				scar.position = Vector3(x,3.,side*(6.8 if i<2 else 9.))
+				scar.scale = Vector3(13,5,2)
+				scar.hide()
+				marks.append(scar)
+		scars.append(marks)
 	for i in 18:
 		var m = Node3D.new()
 		sea.view.add_child(m)
@@ -158,22 +173,35 @@ func build_harbor():
 		for j in 4:
 			sea.part(shore,base+Vector3(32+5*j,5,0),Vector3(3,14,3),"4b5961").rotation.x = .7
 
+func attitude(unit,d):
+	var foundering = d.sink/80.
+	var water = DC.flood(d)*.01
+	unit.position.y -= water*9.+foundering*foundering*24.
+	unit.rotation.x = sin(f.tick*.035)*.025+d.side*(water*.55+.05)+foundering*.52
+	unit.rotation.z = (d.water[3]-d.water[0])*.001-foundering*.18
+
 func sync_scene():
 	if coastal:
 		mercy.position = offset(f.pos[2])
-		mercy.rotation.x = (3-f.hp[2])*.07
+		attitude(mercy,f.damage[2])
 		shore.position = offset(Fleet.BATTERY)
 	for i in 2:
 		for k in 3: kit_parts[i][k].visible = (f.modules[i]==k+1)
 		ships[i].position = offset(f.pos[i])
 		ships[i].rotation.y = -f.heading[i]
-		ships[i].rotation.x = (3-f.hp[i])*.055+sin(f.tick*.035)*.025
+		attitude(ships[i],f.damage[i])
 	# Followed ships rotate in world space, unlike the fixed patrol hull.
 	var frames = PackedVector4Array()
 	var sizes = PackedVector2Array()
 	frames.resize(6)
 	sizes.resize(6)
 	for i in f.pos.size():
+		for k in 8:
+			var scar = scars[i][k]
+			var severity = 1.-f.damage[i].skin[k/2]*.01
+			scar.visible = severity>0.
+			if scar.visible:
+				scar.material_override.albedo_color = Color(.11,.085,.075,.45+severity*.5)
 		var center = offset(f.pos[i])
 		var axis = Vector2.from_angle(f.heading[i]) if i<2 else Vector2.UP
 		frames[i] = Vector4(center.x,center.z,axis.x,axis.y)
@@ -255,7 +283,7 @@ func _process(dt):
 		if not speed:
 			credit = 0
 			break
-	var moving = live.pos[active]!=live.dest[active] and live.hp[active]>0
+	var moving = live.pos[active]!=live.dest[active] and not live.damage[active].sink
 	audio.soundscape(dt,18. if moving else 0.,.85 if coastal else 0.,0.,not cinema,false,false,speed==0 or fitting or review>=0)
 	var victory = review<0 and live.result in ["Watch complete","Harbor secure"]
 	audio.score(dt,"late_light" if victory else "",false)
@@ -290,6 +318,11 @@ func _input(e):
 	var playing = review<0 and live.result==""
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
+			KEY_D: dc_open = not dc_open
+			KEY_P:
+				if playing and dc_open:
+					var vessel = live.damage[2 if follow_mercy else active]
+					vessel.mode = (vessel.mode+1)%4
 			KEY_V: view_mode(not cinema)
 			KEY_SPACE:
 				if review==live.history.size()-1 and review>=0: review = 0
@@ -323,6 +356,10 @@ func _input(e):
 			return
 		if e.button_index not in [1,2]: return
 		var p = e.position
+		if dc_open and Rect2(29,150,543,347).has_point(p):
+			if playing and e.button_index==1 and Rect2(47,444,504,36).has_point(p):
+				live.damage[2 if follow_mercy else active].mode = int((p.x-47)/126)
+			return
 		if coastal and e.button_index==1 and Rect2(950,462,313,86).has_point(p):
 			if p.y<505:
 				follow_convoy()
@@ -397,10 +434,10 @@ func _draw():
 		var p = f.pos[i]
 		var c = C[i]
 		if not cinema:
-			if f.enabled[i] and f.ammo[i]:
-				draw_circle(p,Fleet.RANGE[i],Color(c,0.045))
-				draw_arc(p,Fleet.RANGE[i],0,TAU,160,Color(c,0.55),1.4,true)
-			if f.enabled[i] and f.aux[i]:
+			if f.enabled[i] and f.ammo[i] and DC.launcher(f.damage[i]) and DC.radar(f.damage[i]):
+				draw_circle(p,Fleet.RANGE[i]*DC.radar(f.damage[i]),Color(c,0.045))
+				draw_arc(p,Fleet.RANGE[i]*DC.radar(f.damage[i]),0,TAU,160,Color(c,0.55),1.4,true)
+			if f.enabled[i] and f.aux[i] and DC.output(f.damage[i],7):
 				draw_arc(p,Fleet.AUX_RANGE[f.modules[i]],0,TAU,96,Color("ffc663"),1.35,true)
 			if p != f.dest[i]:
 				draw_dashed_line(p,f.dest[i],c,2)
@@ -420,8 +457,11 @@ func _draw():
 		if f.modules[i]>=2: layer+=" × %d"%f.aux[i]
 		label(970,y+62,layer,15,DIM)
 		label(970,y+92,"%s    × %d     •     %d stopped"%[Fleet.SYSTEMS[i],f.ammo[i],f.kills[i]])
-		for h in 3:
-			box(970+h*92,y+112,86,6,c if f.hp[i]>h else RED)
+		var state = f.damage[i]
+		for h in 4:
+			box(970+h*69,y+106,64,5,RED if state.fire[h]>0 else GOLD if state.skin[h]<100 else c)
+		var status = "LOST" if state.sink==80 else "SINKING" if state.sink else "SAM OFF" if not DC.launcher(state) or not DC.radar(state) else "READY"
+		label(962,y+132,"%s   HULL %d%%   WET %d%%   D / DC"%[status,state.strength,DC.flood(state)],13,RED if state.sink else DIM)
 	for t in ([] if cinema else f.tracks):
 		var p = t.p
 		draw_line(p,p+p.direction_to(f.pos[t.target])*20,RED,2)
@@ -433,7 +473,7 @@ func _draw():
 	if coastal:
 		box(952,464,310,84,Color("142841"))
 		box(952,464,3,84,Color("ffda91"))
-		label(969,492,"M   Mercy     /     Hull %d of 3"%f.hp[2],16,Color("ffda91"))
+		label(969,492,"M   Mercy     /     Hull %d%%"%f.damage[2].strength,16,Color("ffda91"))
 		label(969,529,"G   Shore   %s     x %d    /    %d stops"%["AUTO" if f.shore_auto else "HOLD",f.shore_stock,f.shore_stops],15,C[0] if f.shore_auto else GOLD)
 	label(967,ly,"WATCH LOG",17,DIM)
 	label(1104,ly,"%d / 15 stopped"%(f.kills[0]+f.kills[1]+f.shore_stops),15)
@@ -452,15 +492,46 @@ func _draw():
 		box(143,506,637,3,C[0] if f.result in ["Watch complete","Harbor secure"] else RED)
 		label(171,552,f.result,29,C[0] if f.result in ["Watch complete","Harbor secure"] else RED)
 		for i in 2:
-			label(171,591+30*i,"%s    /    Missiles  %d    •    Auxiliary  %d    •    Hits taken  %d"%[Fleet.SHIPS[i],f.kills[i]-f.aux_kills[i],f.aux_kills[i],3-f.hp[i]],16)
-		if coastal: label(171,653,"Mercy    /    Hull %d of 3       Shore battery    /    %d stopped"%[f.hp[2],f.shore_stops],16,C[0])
+			label(171,591+30*i,"%s    /    Missiles  %d    •    Auxiliary  %d    •    Hits taken  %d"%[Fleet.SHIPS[i],f.kills[i]-f.aux_kills[i],f.aux_kills[i],f.damage[i].hits],16)
+		if coastal: label(171,653,"Mercy    /    Hull %d%%       Shore battery    /    %d stopped"%[f.damage[2].strength,f.shore_stops],16,C[0])
 		label(171,697,"J   Review engagement      L   Refit      R   Repeat with same kits",16,GOLD)
 	elif speed==0 and not fitting:
 		box(157,610,622,86,Color("07131fec"))
 		label(181,645,"Paused   /   Space to begin or resume",21,C[0])
 		label(181,676,"G   Shore battery    /    M   Follow Mercy    /    L   Loadouts" if coastal else "L   Fit equipment before departure     •     B   Link escort orders" if not f.tick else "Right-click to move    •    F toggles defence on the selected ship",16)
-	label(26,774,"V   Chart / 3D      1 / 2   Select      F   Auto      B   Link      Space   Pause      Tab   Speed      R   Retry      H   Stores      F3   Main",16)
+	label(26,774,"V   Chart / 3D      1 / 2   Select      F   Auto      B   Link      Space   Pause      Tab   Speed      R   Retry      D   Damage      F3   Main",16)
 	if fitting: equipment()
+	elif dc_open: damage_panel()
+
+func damage_panel():
+	var i = 2 if follow_mercy else active
+	var d = f.damage[i]
+	var names = DC.CIVIL if i==2 else DC.PARTS
+	box(29,150,543,347,Color("061121f7"))
+	box(29,150,543,3,C[0])
+	label(47,182,"D  /  DAMAGE CONTROL     "+("Mercy" if i==2 else Fleet.SHIPS[i]),18,C[0])
+	label(450,182,"HULL %d%%"%d.strength,15,GOLD)
+	var last = "No hits" if d.last<0 else DC.TYPES[d.last]+" / "+DC.ZONES[d.zone]
+	label(47,209,last+"     •     "+d.work,15,WHITE)
+	for z in 4:
+		var x = 47+z*126
+		var tint = RED if d.fire[z]>0. else GOLD if d.skin[z]<100. else C[0]
+		box(x,224,121,152,Color("12283c"))
+		box(x,224,121,4,tint)
+		label(x+7,249,DC.ZONES[z]+"  %d%%"%d.skin[z],15,tint)
+		for j in 2:
+			var k = z*2+j
+			label(x+7,272+21*j,names[k]+" "+("%d"%d.parts[k] if DC.output(d,k)>0 else "OFF"),13,RED if not DC.output(d,k) else WHITE)
+		label(x+7,316,"Fire     %d"%ceili(d.fire[z]),14,RED if d.fire[z] else DIM)
+		label(x+7,339,"Leak   %d"%ceili(d.leak[z]),14,GOLD if d.leak[z] else DIM)
+		label(x+7,362,"Water %d%%"%d.water[z],14,C[0])
+	var readout = "Drive %d%%     Flood %d%%"%[DC.drive(d)*100,DC.flood(d)]
+	if i<2: readout+="     Radar %d%%     SAM %d%%"%[DC.radar(d)*100,DC.launcher(d)*100]
+	label(47,400,readout,15)
+	label(47,430,"P   /   Crew priority" if review<0 and not live.result else "Recorded priority   /   Read only",14,GOLD)
+	for j in 4:
+		box(47+j*126,444,121,35,C[0] if d.mode==j else Color("193449"))
+		label(75+j*126,467,DC.MODES[j],15,Color("061121") if d.mode==j else WHITE)
 
 func harbor_chart():
 	var sand = Color("ffda91")

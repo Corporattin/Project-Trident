@@ -20,16 +20,16 @@ func _initialize():
 					if run.result: break
 				assert(run.result!="")
 				assert(run.history.size()==run.tick+1)
-				assert(run.history[0].ammo==stores and run.history[-1].hp==run.hp)
+				assert(run.history[0].ammo==stores and run.history[-1].damage==run.damage)
 				for i in 2:
 					assert(run.ammo[i]>=0 and run.aux[i]>=0)
 					assert(run.kills[i]-run.aux_kills[i]<=stores[i]-run.ammo[i])
 					supplied[run.modules[i]] += run.aux_kills[i]
 				if run.result=="Watch complete":
 					victories+=1
-					assert(run.kills[0]+run.kills[1]+6-run.hp[0]-run.hp[1]==15)
+					assert(run.kills[0]+run.kills[1]+run.damage[0].hits+run.damage[1].hits==15)
 				total+=1
-				print(seed_id," ",run.modules," stopped ",run.kills," health ",run.hp)
+				print(seed_id," ",run.modules," stopped ",run.kills," hits ",run.damage.map(func(d):return d.hits))
 	assert(total==32 and supplied[2]>0 and supplied[3]>0)
 	var together = Fleet.new()
 	together.set_link(true)

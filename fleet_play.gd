@@ -37,8 +37,11 @@ func run():
 	assert(old.history.size()==old.tick+1)
 	assert(old.aux!=[4,3])
 	assert(old.history[0].pos==[Vector2(430,360),Vector2(520,445)])
-	assert(old.history[-1].hp==old.hp)
-	print("Kits ",old.result,"  missiles ",old.ammo,"  stopped ",old.kills,"  auxiliary ",old.aux_kills,"  hp ",old.hp)
+	assert(old.history[-1].damage==old.damage)
+	print("Kits ",old.result,"  missiles ",old.ammo,"  stopped ",old.kills,"  auxiliary ",old.aux_kills,"  hits ",old.damage.map(func(d):return d.hits))
+	key(KEY_D)
+	await snap("dc-status")
+	key(KEY_D)
 	await snap("battle")
 	mouse(790,110)
 	await process_frame
@@ -74,7 +77,10 @@ func run():
 	mouse(seek_x,683)
 	for i in 3: await process_frame
 	assert(game.effects.used==particles)
-	mouse(883,678)
+	mouse(884,678)
+	for i in 3: await process_frame
+	assert(game.f.damage[0].hits==2)
+	assert(game.scars[0].any(func(mark):return mark.visible))
 	await snap("damage")
 	assert(game.audio.counts==cues)
 	key(KEY_J)
@@ -86,6 +92,12 @@ func run():
 	key(KEY_F)
 	key(KEY_2)
 	key(KEY_F)
+	key(KEY_D)
+	mouse(200,461)
+	assert(game.live.damage[1].mode==1)
+	key(KEY_P)
+	assert(game.live.damage[1].mode==2)
+	key(KEY_D)
 	key(KEY_TAB)
 	for i in 300:
 		if game.live.result: break
@@ -94,12 +106,16 @@ func run():
 	assert(game.audio.counts.get("hullhit",0)>0)
 	if not game.cinema: key(KEY_V)
 	for i in 3: await process_frame
-	assert(game.effects.fires>0 and game.audio.score_cue=="")
+	assert(game.f.damage.any(func(d):return d.sink>0) and game.audio.score_cue=="")
+	key(KEY_D)
+	key(KEY_P)
+	await snap("dc-loss")
+	key(KEY_D)
 	await snap("combat-fire")
 	key(KEY_J)
 	mouse(50,683)
 	for i in 3: await process_frame
-	assert(game.effects.fires==0)
+	assert(game.effects.fires==0 and not game.scars[0].any(func(mark):return mark.visible))
 	key(KEY_J)
 	key(KEY_L)
 	assert(game.fitting and not game.live.result)

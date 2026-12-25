@@ -52,7 +52,7 @@ func run():
 	assert(game.live.shore_stock==7 and game.audio.counts==quiet)
 	key(KEY_M)
 	for i in 3: await process_frame
-	assert(game.effects.fires>0 and game.audio.score_cue=="")
+	assert(game.f.damage[2].sink==80 and game.audio.score_cue=="")
 	await snap("mercy-fire")
 	key(KEY_V)
 	key(KEY_F8)
@@ -66,7 +66,7 @@ func run():
 	for i in 200:
 		if game.live.result: break
 		await process_frame
-	assert(game.live.result=="Harbor secure" and game.live.hp[2]==3)
+	assert(game.live.result=="Harbor secure" and game.live.damage[2].hits==0)
 	await snap("harbor-limited")
 	key(KEY_F3)
 	for i in 4: await process_frame

@@ -39,4 +39,8 @@ A separate Godot master capture on 2026-12-24 ran for 15 seconds from home throu
 
 ## Fleet combat presentation
 
-The fleet input replay seeks to a recorded interception, checks for an active burst and trails, returns to tick zero, then seeks back and compares instance counts without retriggering combat audio. The adverse run disables both escorts and checks persistent fire, silence of the victory cue and the pre-hit rewind. Harbor Shield follows Mercy after a loss. Inspect combat-burst, combat-fire and mercy-fire captures for placement and water contact. The audio mixer test selects Late Light and verifies Music routing. Instance counts cannot establish visual quality.
+The fleet input replay seeks to a recorded interception, checks for an active burst and trails, returns to tick zero, then seeks back and compares instance counts without retriggering combat audio. The adverse run disables both escorts and checks foundering, silence of the victory cue and the pre-hit rewind. Harbor Shield follows Mercy after a loss. Inspect combat-burst, combat-fire and mercy-fire captures for placement and water contact. The audio mixer test selects Late Light and verifies Music routing. Instance counts cannot establish visual quality.
+
+## Damage model coverage
+
+The headless test compares both payload profiles at equal bearing, changes the crew priority, checks repair caps and irreparable parts, tests radar and drive degradation, fire spread and flood-induced loss. Loadout and harbor sweeps count actual hits independently of residual strength. Fleet input selects crew work by mouse and keyboard, compares snapshots, checks hull marks after the final seek and clears them on rewind. Inspect dc-status and dc-loss. The ship loss screen freezes all other vessels, including vessels still foundering. No hardware performance or historical accuracy is implied by a pass.

@@ -9,7 +9,7 @@ func _initialize():
 		for i in 1300:
 			run.step()
 			if run.result: break
-		print(mode," ",run.result," ",run.tick," ",run.hp," ",run.kills," battery ",run.shore_stops," stock ",run.shore_stock)
+		print(mode," ",run.result," ",run.tick," ",run.damage.map(func(d):return d.hits)," ",run.kills," battery ",run.shore_stops," stock ",run.shore_stock)
 		assert(run.result!="")
 		assert(run.history[0].pos[2]==Vector2(474,566))
 		assert(run.history[-1].shore_stops==run.shore_stops)
@@ -37,7 +37,7 @@ func _initialize():
 					if run.result=="Harbor secure":
 						wins += 1
 						assert(run.pos[2]==Fleet.PIER and run.tracks.is_empty())
-						assert(run.kills[0]+run.kills[1]+run.shore_stops+9-run.hp[0]-run.hp[1]-run.hp[2]==15)
+						assert(run.kills[0]+run.kills[1]+run.shore_stops+run.damage[0].hits+run.damage[1].hits+run.damage[2].hits==15)
 			print("Harbor ",seed_id," battery ",auto," secured ",wins,"/16")
 	var moved_wins = 0
 	for y in [220,250,280,310,340,370,400]:
@@ -50,7 +50,7 @@ func _initialize():
 			run.step()
 			if run.result: break
 		if run.result=="Harbor secure": moved_wins += 1
-		print(y," ",run.result," ",run.hp," ",run.kills," ",run.shore_stops)
+		print(y," ",run.result," ",run.damage.map(func(d):return d.hits)," ",run.kills," ",run.shore_stops)
 	assert(moved_wins>0)
 	print("Harbor sweep passed")
 	quit()

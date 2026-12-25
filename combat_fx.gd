@@ -101,10 +101,16 @@ func render(frame,origin,units):
 	fires = 0
 	bursts = 0
 	trails = 0
-	for i in frame.hp.size():
-		if frame.hp[i]<3:
-			var at = units[i].to_global(Vector3(-17,11,4) if i<2 else Vector3(0,13,0))
-			damage(at,3-frame.hp[i],frame.tick)
+	for i in frame.damage.size():
+		var d = frame.damage[i]
+		for z in 4:
+			if d.skin[z]>=100. and d.fire[z]<=0.: continue
+			var x = [39.,13.,-10.,-38.][z]
+			var h = [7.,16.,19.,10.][z] if i<2 else 10.
+			var at = units[i].to_global(Vector3(x,h,3.*d.side))
+			if at.y<0.: continue
+			puff(at,18.,10.,Color("241c1a"),.91)
+			if d.fire[z]>0.: damage(at,clampi(ceili(d.fire[z]/25.),1,3),frame.tick)
 	for sample in frame.traces:
 		var delta = (sample.p-origin)*1.55
 		transient(sample,frame.tick,Vector3(delta.x,sample.y,delta.y))

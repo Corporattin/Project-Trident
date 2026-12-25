@@ -1,10 +1,14 @@
 # Coastal Watch | alpha handoff
 
+## Damage control
+
+See [damage controls, model assumptions and references](docs/Damage.md). D opens the panel and P cycles work priority. Review retains full damage snapshots. The original three-hit rule is retired. Test the limited-stores scenario for an example of a surviving escort losing its launcher.
+
 ## Fleet combat presentation
 
 Choose F2 or F6, then V for the 3D view. Space starts or pauses, Tab changes speed and 1 / 2 follow the escorts. M follows Mercy in Harbor Shield. J opens review after an engagement. Click the time bar or move one second with the arrow keys. F7 at home previews all three instrumentals.
 
-Smoke and exhaust samples are retained for 32 simulation ticks. The renderer reconstructs effects using the selected frame, including hull fires on all three ships. The fleet water shader uses actual heading for contact darkening and reflection. No changes to encounter outcomes. Fires indicate aggregate hull damage at authored locations. There is no compartment simulation or repair action yet.
+Smoke and exhaust samples are retained for 32 simulation ticks. The renderer reconstructs effects using the selected frame, including hull fires on all three ships. The fleet water shader uses actual heading for contact darkening and reflection. The damage model now controls subsystem output and ship loss.
 
 ## Spatial audio and music
 

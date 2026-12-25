@@ -35,7 +35,8 @@ var kills = [0,0]
 var tracks = []
 var shots = []
 var logbook = ["Defend both ships through three raids."]
-var hp = [3,3]
+const DC = preload("res://damage.gd")
+var damage = [DC.fresh(),DC.fresh()]
 var tick = 0
 var wave = 0
 var result = ""
@@ -56,7 +57,7 @@ func _init(seed_value=1982,coastal=false):
 	harbor = coastal
 	if harbor:
 		pos.append(Vector2(474,566))
-		hp.append(3)
+		damage.append(DC.fresh())
 		logbook = ["Escort Mercy to the pier."]
 	rng.seed = seed_value
 	spawn()
@@ -94,16 +95,17 @@ func record():
 		"traces":traces.duplicate(), "tracks":[], "shots":[], "pulses":pulses.duplicate(), "logbook":logbook.slice(0,6)}
 	for key in ["shore_auto","shore_stock","shore_stops","shore_wait"]:
 		frame[key] = get(key)
-	for k in ["pos","dest","heading","ammo","enabled","kills","hp","modules","aux","aux_kills","reload","lockout"]:
+	for k in ["pos","dest","heading","ammo","enabled","kills","modules","aux","aux_kills","reload","lockout"]:
 		frame[k] = get(k).duplicate()
-	for track in tracks: frame.tracks.append({"p":track.p,"target":track.target})
+	frame.damage = damage.duplicate(true)
+	for track in tracks: frame.tracks.append({"p":track.p,"kind":track.kind,"target":track.target})
 	for shot in shots: frame.shots.append({"p":shot.p,"ship":shot.ship,"aim":shot.aim})
 	history.append(frame)
 
 func close_defence():
 	for i in 2:
 		lockout[i] = maxi(0,lockout[i]-1)
-		if not enabled[i] or lockout[i]>0 or aux[i]==0: continue
+		if not DC.output(damage[i],7) or not enabled[i] or lockout[i]>0 or aux[i]==0: continue
 		var local = modules[i]==2
 		var nearest = float(AUX_RANGE[modules[i]])
 		var pick = null
@@ -116,7 +118,7 @@ func close_defence():
 		if pick==null: continue
 		aux[i] -= 1
 		lockout[i] = 22 if local else 16
-		var success = rng.randf() < (.75 if local else .82)
+		var success = rng.randf() < (.75 if local else .82)*DC.output(damage[i],7)
 		pulse(pos[i],pick.p,"ffdf91" if local else "bdacff")
 		logbook.push_front(SHIPS[i]+"  /  "+FITS[modules[i]]+(" stopped" if success else " failed"))
 		if success:
@@ -133,12 +135,12 @@ func spawn():
 		if harbor:
 			var site = i%2 if wave==3 else wave-1
 			var start = SITES[site]+Vector2((i-2)*13,abs(i-2)*-8)
-			tracks.append({"p":start,"target":site if i==1 else 2,"busy":false})
+			tracks.append({"kind":(wave+i)%2,"p":start,"target":site if i==1 else 2,"busy":false})
 			continue
 		var a = [0.0,3.14,0.0][wave-1] + (i-2)*0.15
 		if wave == 3 and i%2:
 			a += PI
-		tracks.append({"p":Vector2(470,410)+Vector2.from_angle(a)*420,"target":i%2,"busy":false})
+		tracks.append({"kind":(wave+i)%2,"p":Vector2(470,410)+Vector2.from_angle(a)*420,"target":i%2,"busy":false})
 
 func step():
 	if result != "":
@@ -168,11 +170,18 @@ func battery_step():
 func advance():
 	tick += 1
 	traces = traces.filter(func(sample):return tick-sample.t<32)
-	if harbor: pos[2] = pos[2].move_toward(PIER,.44)
+	var foundering = false
+	for i in damage.size():
+		DC.advance(damage[i])
+		if damage[i].sink>=80:
+			result = "Relief ship lost" if i==2 else "Ship lost"
+			return
+		if damage[i].sink: foundering = true
+	if harbor: pos[2] = pos[2].move_toward(PIER,.44*DC.drive(damage[2]))
 	pulses = pulses.filter(func(fx):return tick-fx.t<12)
 	for j in 2:
 		if pos[j]!=dest[j]: heading[j] = pos[j].direction_to(dest[j]).angle()
-		pos[j] = pos[j].move_toward(dest[j],.9)
+		pos[j] = pos[j].move_toward(dest[j],.9*DC.drive(damage[j]))
 		reload[j] = maxi(0,reload[j]-1)
 	for t in tracks.duplicate():
 		if tick%2==0: trace("inbound",t.p,32)
@@ -180,13 +189,16 @@ func advance():
 		if t.p.distance_to(pos[t.target]) < 10:
 			trace("hit",t.p,9)
 			impact.emit(true,t.p)
-			hp[t.target] -= 1
+			var course = heading[t.target] if t.target<2 else -PI/2
+			var d = damage[t.target]
+			if d.sink:
+				tracks.erase(t)
+				continue
+			DC.strike(d,pos[t.target].direction_to(t.p).angle()-course,t.kind)
+			if d.sink: foundering = true
 			pulse(t.p,pos[t.target],"ff725a")
-			logbook.push_front(("Mercy" if t.target==2 else SHIPS[t.target])+"   /   Hit")
+			logbook.push_front(("Mercy" if t.target==2 else SHIPS[t.target])+" / "+DC.ZONES[d.zone]+" / "+DC.TYPES[t.kind])
 			tracks.erase(t)
-			if hp[t.target] <= 0:
-				result = "Relief ship lost" if t.target==2 else "Ship lost"
-				return
 	for s in shots.duplicate():
 		var t = s.track
 		trace("exhaust",s.p,22)
@@ -211,9 +223,10 @@ func advance():
 	close_defence()
 	if harbor: battery_step()
 	for j in 2:
-		if not enabled[j] or reload[j] or not ammo[j]:
+		var service = DC.launcher(damage[j])
+		if not service or not enabled[j] or reload[j] or not ammo[j]:
 			continue
-		var closest = RANGE[j]
+		var closest = RANGE[j]*DC.radar(damage[j])
 		var pick = null
 		for t in tracks:
 			var d = pos[j].distance_to(t.p)
@@ -225,7 +238,8 @@ func advance():
 			shots.append({"p":pos[j],"track":pick,"ship":j,"aim":pick.p})
 			ammo[j] -= 1
 			ignition(j)
-			reload[j] = [36,16][j]+(10 if modules[j]==1 else 0)
+			reload[j] = ceili(([36,16][j]+(10 if modules[j]==1 else 0))/service)
+	if foundering: return
 	if tracks.is_empty():
 		if wave == 3:
 			if harbor and pos[2]!=PIER:
