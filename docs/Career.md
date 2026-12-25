@@ -1,6 +1,25 @@
 # Career and scenarios | design proposal
 
-**Status · Planned.** Blue Current, Island Passage, Southern Watch and Harbor Shield are playable today. Careers, points, a global map and cross-mission persistence have not shipped. The campaign direction is agreed. Starting platform, prices, progression thresholds and timing below are proposed playtest defaults.
+## Playable Kingston alpha
+
+From the opening menu choose **F10 Career**. You command USCGC Thetis (WMEC 910) with a boarding team and an MH-65. The cutter starts at an offshore service point. Both orders are repeatable. All point values, timings and service rules are fictional playtest defaults.
+
+| Assignment | Primary | Rescue | Clean conduct | Recovery | Maximum |
+|---|---|---|---|---|---|
+| Kingston shakedown | 30 for reaching the 2 NM waypoint | — | 5 | 5 | 40 |
+| Blue Current patrol | 55 × correct rulings / 3, rounded | 10 per call | 15 | 10 | 100 |
+
+The shakedown plots both legs. **X** stops the cutter. **Replot course** restores the current leg. On patrol use **F1** for investigation and rescue controls. **P** then **Plot return** closes outstanding orders, recalls the helicopter and plots Kingston. Completed work counts even on an early return. No progress earns zero. A collision or recorded error cancels clean conduct. Recovery requires a safe return with aircraft endurance remaining.
+
+The normal deadline is 20:00. Return continues until the cutter is within 0.18 NM of the mooring with no sortie active. Fuel exhaustion, relief of command or exceeding the watch by four hours can trigger assistance. The ledger adds voyage time and either one hour for normal service or six for assistance. The next watch starts at 14:00 with fresh stores. Service time is cumulative, without a continuous calendar yet.
+
+**Saving.** From the main watch view, **Esc** saves and opens the desk. **Enter** resumes paused. Use **Space** to continue, **F5** to checkpoint and **F9** to restore. Departure, the return order and each five minutes of simulation trigger saves. Closing the game directly can lose time since the last checkpoint. A failed settlement pauses for **F5** retry. Use **Esc** at the desk for the main menu.
+
+The versioned career lives in two alternating Godot user files, `kingston-career0` and `kingston-career1`. Each contains the ledger and either an active watch or port state. The newest readable generation wins. Recovery can roll back one checkpoint. Two unreadable generations block departure and remain in place. The standalone version-1 patrol slot never supplies career points.
+
+## Target design
+
+The following sections describe the longer campaign. Purchases, other home ports, persistent damage and global operations are still planned.
 
 ## Two ways to play
 
@@ -85,4 +104,4 @@ Proposed maximum of 100 points per assignment. Up to 55 for verified primary obj
 
 Run the existing [verification suite](Verification.md) for every playable build. Add headless ledger and time-accounting checks, input-driven journeys and rendered captures at each increment. Tests must cover interrupted saves, full storage, loss of every ship, depleted supplies and an unavailable destination. Record the expected balance before testing rollback.
 
-**First implementation ticket:** C0 and C1 in a separate career slot. Use one existing Kingston patrol, one return boundary, an itemized report and a second mission offer. Defer fleet purchases until the single-ship round trip survives a restart. M9 survivability and M10 source records gate C3, not the first patrol.
+**Next ticket · C2a.** Offer a 40-point Kite refit after the first shakedown. Show the change to deck availability and rescue capability before spending. Validate compatibility against the cutter catalogue, commit the fit and balance together, then prove a restart preserves ownership without another debit. Keep an affordable route back to the original helicopter fit. Defer a second hull until single-ship inventory survives a complete patrol.

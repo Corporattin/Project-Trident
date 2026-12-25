@@ -1,8 +1,12 @@
 # Coastal Watch | alpha handoff
 
-## Next build · Career foundation
+## Kingston career · C0 and C1
 
-Planning only. [Career and scenarios](docs/Career.md) defines the target loop. Begin with C0–C1. Preserve the current patrol slot, separate career settlement from the watch score, prove a second assignment after reload and keep scenarios isolated. M9–M13 in [the roadmap](ROADMAP.md) supersede older numbering. No gameplay or save changes in this planning pass.
+F10 from a fresh menu opens [Career](docs/Career.md). Enter starts shakedown or resumes a saved watch. Esc saves from sailing. The bridge switches session ownership, living/career.gd owns settlement and the two user snapshots, and world.gd restores the patrol state. The chart uses the existing Kingston mooring. Each new assignment replenishes the fixed cutter. Points currently accumulate without a shop.
+
+All 33 runs passed in PowerShell 7 on Godot 4.8, including a second process accepting assignment four with 75 CP. Inspected the desk, watch, recall and award captures. An earlier Windows PowerShell run stopped on a legacy patrol_test ObjectDB exit warning. Track cleanup separately. See [coverage gaps](docs/Verification.md).
+
+Next implement C2a. Preserve original patrol setup when leaving the desk and the separate scenario slot. Extend the two-process career replay before changing save schema. M9–M13 in [the roadmap](ROADMAP.md) supersede older numbering.
 
 ## Damage control
 

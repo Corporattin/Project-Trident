@@ -20,8 +20,9 @@ The [roadmap](ROADMAP.md) defines milestone scope. Follow the [career plan](docs
 
 ### M11 · Career and scenarios
 
-- [ ] C0 · Introduce session ownership and isolated Career and Scenario saves. Retain direct access to all four existing exercises and version-1 patrols.
-- [ ] C1 · Launch one fixed-fit cutter, patrol Kingston, return, settle once and resume new orders. Test stand-down, duplicate settlement, failed write and recovery.
+- [x] C0 · Introduce session ownership and isolated Career and Scenario saves. Retain direct access to all four existing exercises and version-1 patrols.
+- [x] C1 · Launch one fixed-fit cutter, patrol Kingston, return, settle once and resume new orders. Test stand-down, duplicate settlement, failed write and recovery.
+- [ ] C2a · Buy a compatible Kite package at Kingston. Verify the balance, deck tradeoff, restart and return to helicopter service.
 - [ ] C2 · Spend points, refit at port, expand to a flotilla and form a SAG. Test independent orders, group stations, inventory, loss and relief command.
 - [ ] C3 · Bring fleet combat into Blue Current. Preserve contacts, aircraft, fuel, ammunition, damage and clocks through escalation, withdrawal, repairs and reload.
 - [ ] C4 · Link sectors, ports and theaters into a global career. Test transit, logistics, diversions, notices and offline continuity.

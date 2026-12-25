@@ -4,7 +4,7 @@
 
 **Career / Campaign** is the long-term primary mode. Begin with one configured ship, earn command points through missions, acquire additional hulls and lead a flotilla or surface action group across a global chart. **Scenarios** provide independent historical or fictional exercises with no career requirements or rewards.
 
-Read the [career integration plan](docs/Career.md) for the proposed campaign loop, interface, progression examples, state ownership, migration and test gates. [Project status](docs/ProjectStatus.md) describes what ships today. [TASKS](TASKS.md) tracks work. No career mode is playable yet.
+Read the [career integration plan](docs/Career.md) for the proposed campaign loop, interface, progression examples, state ownership, migration and test gates. [Project status](docs/ProjectStatus.md) describes what ships today. [TASKS](TASKS.md) tracks work. Kingston now supports a single-cutter career, saved watches and repeatable orders.
 
 **Immediate integration goal:** complete a Kingston patrol, return to port, receive one itemized award, save and carry the same ship into new orders. Start this alongside the survival and catalogue work. Connect combat after recovery, ship data and timekeeping are reliable.
 
@@ -100,7 +100,7 @@ F6 launches an independent fictional exercise with coastal launch sites, a frien
 | M8 | Multi-ship command, formations | Two-escort linked destinations in Southern Watch. Campaign group control pending |
 | M9 | Damage and survivability | First four-zone build in F2 and F6. Next prove post-raid survival and port repair. |
 | M10 | Sourced vessel and equipment database | Two dated patrol packages. Validate variants, interfaces, availability and simulation values. |
-| M11 | Unified operations, career and scenarios | Planned C0–C4. One ship through global command, separate standalone missions. |
+| M11 | Unified operations, career and scenarios | C0–C1 playable in Kingston. C2–C4 planned. One ship through global command, separate standalone missions. |
 | M12 | Expanded unmanned operations | Extend the Kite prototype to more hulls, domains, carrier operations and optional delegation. |
 | M13 | Models, presentation, audio, performance and distribution | Active. Preserve existing effects and three themes while improving visual and audio fidelity. |
 

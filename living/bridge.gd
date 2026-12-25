@@ -290,6 +290,66 @@ func build_models():
 			continue
 		Traffic.build(ocean,ship,c.kind)
 
+var career = preload("res://living/career.gd").new()
+var on_duty = false
+var career_ok = false
+var patrol_plan = {}
+
+func career_desk():
+	if on_duty:
+		if career.pending: return
+		s.paused = true
+		if not career.checkpoint(world):
+			say(career.warning)
+			return
+		on_duty = false
+		started = false
+		career_ok = true
+	else:
+		patrol_plan = {"zone":zone,"start":departure,"goal":destination,"hull":hull,"kit":kit,"helo":include_helo}
+		career_ok = career.open()
+	mix_open = false
+	page = "career"
+
+func take_orders(kind):
+	if page!="career" or not career_ok: return
+	var sim
+	if career.data.phase=="port":
+		if kind<0: return
+		sim = career.depart(kind)
+		if not sim: return
+	else:
+		sim = Sim.new()
+		if not sim.restore_state(career.data.watch.duplicate(true)): return
+		sim.s.paused = true
+	plan_sector(0,sim.s.departure,sim.s.destination)
+	hull = 1
+	kit = 0
+	include_helo = true
+	begin(sim.s.number)
+	world = sim
+	patrol_plan.sailed = true
+	on_duty = true
+	ocean.lift = 0. if s.sortie==-1 else 1.
+	paper.setup(world)
+	say("Career restored. Space resumes." if s.paused else "Kingston departure. Course plotted.")
+
+func career_tick():
+	career.update(world)
+	if career.pending:
+		say(career.warning+" F5 retries settlement.")
+		return
+	if career.data.phase=="port":
+		on_duty = false
+		started = false
+		clean = false
+		page = "career"
+		remainder = 0.
+	elif career.changed or s.elapsed%300==0:
+		if not career.checkpoint(world):
+			s.paused = true
+			say(career.warning)
+
 func begin(number):
 	world = Sim.new(number,zone,hull,departure,destination)
 	world.fit_scout(kit,include_helo)
@@ -378,7 +438,12 @@ func _process(dt):
 			var airborne = s.sortie!=-1
 			var scout_out = s.scout.target!=-1
 			var wing_out = s.wing.target!=-1
-			world.step()
+			world.step(2,on_duty and career.data.phase=="return")
+			if on_duty:
+				career_tick()
+				if not on_duty or s.paused:
+					remainder = 0.
+					break
 			if airborne and s.sortie==-1 and s.air_left>0: audio.event("spindown",-20.)
 			if (scout_out and s.scout.target==-1 and not s.scout.lost) or (wing_out and s.wing.target==-1 and not s.wing.lost):
 				audio.event("dock",-14.)
@@ -674,6 +739,57 @@ var mix_open = false
 var preview_track = "sundown"
 
 func act(action):
+	if action=="career":
+		career_desk()
+		return
+	if action=="leave_desk":
+		if not patrol_plan.is_empty() and patrol_plan.get("sailed",false):
+			plan_sector(patrol_plan.zone,patrol_plan.start,patrol_plan.goal)
+			hull = patrol_plan.hull
+			kit = patrol_plan.kit
+			include_helo = patrol_plan.helo
+			begin(menu_seed)
+			started = false
+		page = "home"
+		return
+	if action in ["shakedown","patrol_order","resume_career"]:
+		take_orders(["shakedown","patrol_order"].find(action))
+		return
+	if on_duty:
+		if career.pending and action!="load":
+			if action=="save": career_tick()
+			else: say("F5 retries settlement. F9 reloads the last checkpoint.")
+			return
+		if action=="menu":
+			career_desk()
+			return
+		if action=="save":
+			say("Career saved" if career.checkpoint(world) else career.warning)
+			return
+		if action=="load":
+			var candidate = career.get_script().new()
+			candidate.path = career.path
+			if candidate.open() and candidate.data.phase!="port":
+				career = candidate
+				page = "career"
+				take_orders(-1)
+			else: say("No valid watch to restore.")
+			return
+		if action=="port": action = "report"
+		if action=="replot":
+			s.set_speed = int(world.unit.cruise)
+			say(world.route(s.departure if career.data.phase=="return" else s.destination))
+			return
+		if action=="confirm":
+			page = ""
+			say(career.inbound(world,"Early return"))
+			if not career.checkpoint(world):
+				s.paused = true
+				say(career.warning)
+			return
+		if (career.data.phase=="return" or not career.data.kind) and action in ["air","shadow","close","hail","inspect","release","seize","assist","port"]:
+			say("No active cases on this leg.")
+			return
 	if action.begins_with("listen/"):
 		preview_track = action.get_slice("/",1)
 		audio.sources[preview_track].stop()
@@ -877,6 +993,17 @@ func act(action):
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k = e.keycode
+		if page=="career":
+			if k==KEY_ESCAPE: act("leave_desk")
+			if k==KEY_F8: act("mute")
+			if k==KEY_ENTER: take_orders(0 if career.data.phase=="port" else -1)
+			return
+		if page=="home" and k==KEY_F10 and not started:
+			career_desk()
+			return
+		if on_duty and page=="" and k==KEY_ESCAPE and not clean and not placing:
+			career_desk()
+			return
 		if page=="home" and (k==KEY_F7 or (mix_open and k==KEY_ESCAPE)):
 			act("mixer")
 			return
@@ -1012,6 +1139,7 @@ func _input(e):
 		if world.geo:
 			var local = chart_local(p)
 			if e.button_index==2 and e.ctrl_pressed:
+				if on_duty and (career.data.phase=="return" or not career.data.kind): return
 				if s.has_helo:
 					var starting = s.sortie==-1
 					say(world.search_area(paper.inverse(local)))
@@ -1025,7 +1153,8 @@ func _input(e):
 				var loc = world.geo.ports[idx]
 				if xy(loc.site).distance_to(p)<12*chart_scale() or xy(loc.mooring).distance_to(p)<12*chart_scale():
 					if e.button_index==2:
-						say(world.port(idx))
+						if on_duty: act("report")
+						else: say(world.port(idx))
 					else:
 						say(loc.name+"  •  Right-click for port services")
 					return
@@ -1101,7 +1230,9 @@ func xy(p):
 func _draw():
 	buttons.clear()
 	if clean and page=="": return
-	if page=="home":
+	if page=="career":
+		draw_career()
+	elif page=="home":
 		home()
 	elif page=="brief":
 		brief()
@@ -1176,8 +1307,7 @@ func home():
 		btn(65,446,371,"New patrol","restart")
 	else:
 		btn(65,400,371,"Restore saved patrol     /     F9","load")
-		label(66,476,"EXERCISES",14,PINK)
-		box(159,470,277,1,EDGE)
+		btn(65,446,371,"F10   Career     /     Kingston","career",3,40)
 	btn(65,498,371,"F1   Island Passage      /      Interdiction","legacy")
 	btn(65,544,371,"F2   Southern Watch    /      Fleet defense","watch")
 	btn(65,590,371,"F6   Harbor Shield        /      Convoy escort","harbor")
@@ -1469,14 +1599,19 @@ func hud():
 	box(183,19,1,48,EDGE)
 	meter(203,72,190,s.elapsed/float(Sim.LIMIT),PINK)
 	label(65,39,"TRIDENT",23,PINK)
-	label(66,61,"BLUE CURRENT",14,AQUA)
-	label(202,36,world.stamp()+"  /  20:00",22)
+	label(66,61,"CAREER" if on_duty else "BLUE CURRENT",14,AQUA)
+	label(202,36,world.stamp()+("  /  RTB" if on_duty and career.data.phase=="return" else "  /  20:00"),22)
 	label(202,62,("SQUALL" if world.in_squall(s.own) else ("DUSK" if s.sunset else ("PORT" if ocean.shelter>.55 else "FAIR")))+"   •   ID %.1f NM"%world.visual_range(),14,MUTED)
 	btn(428,23,117,"V   "+("Deck" if chart else "Chart"),"chart",3)
 	btn(556,23,112,"C   Helo" if s.has_helo else "C   Kite","cam")
 	btn(680,23,109,"J   Log","log")
 	btn(800,23,114,"F1   Orders","help")
-	btn(925,23,140,"Stand down","report")
+	btn(925,23,140,"Return to port" if on_duty else "Stand down","report")
+	if on_duty:
+		var returning = career.data.phase=="return"
+		var goal = s.departure if returning else s.destination
+		var title = "KINGSTON" if returning else "CHECKPOINT" if not career.data.kind else "PATROL AREA"
+		label(430,76,"%s   /   %.2f NM      •      %d CP      •      F5  Save"%[title,s.own.distance_to(goal),career.data.points],14,AQUA)
 	btn(1076,23,180,"Esc   Command","menu")
 	if chart and world.geo:
 		draw_rect(chart_rect(),EDGE,false,1)
@@ -1492,32 +1627,52 @@ func hud():
 		btn(805,100,64,"M   Map","map",0,27)
 	var expanded = chart or not compact
 	panel(888,98,372,568 if expanded else 139)
-	label(906,129,"CASE DESK",15,AQUA)
-	label(1006,129,"%d / 3 closed"%closed(),14,MUTED)
+	var transit = on_duty and (career.data.kind==0 or career.data.phase=="return")
+	if transit:
+		label(906,129,"SAILING ORDERS",15,AQUA)
+	else:
+		label(906,129,"CASE DESK",15,AQUA)
+		label(1006,129,"%d / 3 closed"%closed(),14,MUTED)
 	if not chart:
 		btn(1113,107,128,"I   Fold" if expanded else "I   Expand","compact",3,27)
 	elif world.geo:
 		btn(1113,107,128,"–   Split map" if map_scale==1. else "–   Full map","resize_map",3,27)
 	else:
 		for n in 3: box(1146+32*n,120,27,5,AQUA if s.contacts[n].done else EDGE)
-	for n in 3:
-		var lead = s.contacts[n]
-		btn(905+n*114,144,106,world.code(n)+("  ✓" if lead.done else ("  ID" if lead.known else "  ?")),"pick"+str(n),3 if n==s.selected else 0)
-	var active = []
-	for id in s.calls:
-		if world.event_active(s.contacts[id]): active.append(id)
-	if active:
-		for j in active.size():
-			var i = active[j]
-			var left = maxi(0,s.contacts[i].deadline-s.elapsed)
-			btn(905+170*j,192,165,"SOS  %s   %02d:%02d"%[world.code(i),int(left/60.0),left%60],"pick"+str(i),2,32)
+	if transit:
+		var inbound = career.data.phase=="return"
+		var target = s.departure if inbound else s.destination
+		label(906,172,"Return to Kingston" if inbound else "Kingston shakedown",24)
+		label(906,211,"%.2f NM   /   %s"%[s.own.distance_to(target),"Mooring" if inbound else "Checkpoint"],19,GOLD)
+		if expanded:
+			box(905,235,337,1,EDGE)
+			label(906,277,career.data.reason if inbound else "Follow the plotted course.",19)
+			label(906,316,"Recover the MH-65 before arrival." if inbound else "The cutter turns home on arrival.",16,MUTED)
+			label(906,350,"Points settle at the mooring." if inbound else "Watch traffic and adjust speed.",16,MUTED)
+			btn(906,389,335,"Replot course","replot",1,43)
+			btn(906,446,335,"R    Recall helicopter","recall",3,39)
+			label(906,531,"MH-65    /    "+("On deck" if s.sortie==-1 else "Airborne"),17,AQUA)
+			label(906,579,"Use 60x for a faster crossing.",16)
+			label(906,618,"Esc saves and opens Career.",16,MUTED)
 	else:
-		label(906,214,"Rescues   %d / 2     •     Missed   %d"%[s.saved,s.missed],15,MUTED)
-	if expanded:
-		box(905,235,337,1,EDGE)
-		contact_panel()
-	elif world.geo:
-		deck_plot()
+		for n in 3:
+			var lead = s.contacts[n]
+			btn(905+n*114,144,106,world.code(n)+("  ✓" if lead.done else ("  ID" if lead.known else "  ?")),"pick"+str(n),3 if n==s.selected else 0)
+		var active = []
+		for id in s.calls:
+			if world.event_active(s.contacts[id]): active.append(id)
+		if active:
+			for j in active.size():
+				var i = active[j]
+				var left = maxi(0,s.contacts[i].deadline-s.elapsed)
+				btn(905+170*j,192,165,"SOS  %s   %02d:%02d"%[world.code(i),int(left/60.0),left%60],"pick"+str(i),2,32)
+		else:
+			label(906,214,"Rescues   %d / 2     •     Missed   %d"%[s.saved,s.missed],15,MUTED)
+		if expanded:
+			box(905,235,337,1,EDGE)
+			contact_panel()
+		elif world.geo:
+			deck_plot()
 	box(0,679,1280,121,Color("061125f5"))
 	box(0,679,1280,1,Color("38708a"))
 	for x in [281,439,586,1024]: box(x,694,1,61,EDGE)
@@ -1640,10 +1795,10 @@ func contact_panel():
 func overlay():
 	panel(96,62,900,672)
 	if page=="stand":
-		label(142,150,"Stand down?",42)
-		label(142,216,"%d of 3 cases closed. %d people assisted."%[closed(),s.saved],22)
-		label(142,268,"This ends the current watch. Unfinished objectives will cost points.",18,MUTED)
-		btn(142,338,255,"End and score watch","confirm",2,46)
+		label(142,150,"Return to Kingston?" if on_duty else "Stand down?",42)
+		label(142,216,"Return before the checkpoint earns no points." if on_duty and not career.data.kind and career.data.phase=="out" else "%d of 3 cases closed. %d people assisted."%[closed(),s.saved],22)
+		label(142,268,"Close orders, recall aircraft and plot a course home. No progress earns zero." if on_duty else "This ends the current watch. Unfinished objectives will cost points.",18,MUTED)
+		btn(142,338,255,"Plot return" if on_duty else "End and score watch","confirm",2,46)
 	elif page=="log":
 		label(142,130,"Radio log",34)
 		for i in mini(10,s.log.size()-log_offset):
@@ -1665,6 +1820,14 @@ func overlay():
 			"P plots to port. Press P on arrival with air aboard for one 12-minute resupply.",
 			"Kite    Q track    T area + click    Y repeat    N switch    K view    G recall / cancel",
 			"Space pauses. F5 saves one slot. F9 restores paused. Esc opens Command."]
+		if on_duty:
+			rows[8] = "P opens return orders. Recover your helicopter to settle at Kingston."
+			rows[9] = "Esc saves to the career desk. F5 saves this watch. F9 restores it paused."
+			rows[10] = "Space pauses. Use the clock buttons to accelerate the voyage."
+			if not career.data.kind or career.data.phase=="return":
+				rows = ["Follow the plotted course. Replot course restores it after a diversion.",
+					"Shakedown turns home automatically at the checkpoint. Patrol cases are closed.",
+					"Use R to recall aircraft before arrival."] + rows.slice(8)
 		for i in rows.size():
 			label(143,184+i*38,rows[i],17,WHITE if i%2==0 else MUTED)
 	label(488,667,"PAUSED" if s.paused else "LIVE    •    Space pauses",15,GOLD)
@@ -1702,3 +1865,44 @@ func report():
 	btn(410,652,225,"Replay this seed","retry",0,50)
 	btn(653,652,205,"Restore F9","load",0,50)
 	btn(875,652,180,"Command","menu",0,50)
+
+
+func draw_career():
+	var d = career.data
+	panel(44,44,660,710)
+	box(44,44,660,3,AQUA)
+	label(79,95,"CAREER     /     CARIBBEAN     •     WMEC 910",16,AQUA)
+	label(78,154,"Kingston",50,WHITE)
+	label(79,192,"USCGC Thetis     /     MH-65 Dolphin     /     Boarding team",18,MUTED)
+	label(79,238,"%03d   COMMAND POINTS"%d.points,21,GOLD)
+	label(421,238,"%02d   WATCHES"%d.ledger.size(),18,AQUA)
+	box(80,263,582,1,EDGE)
+	if career_ok and d.phase=="port":
+		label(79,310,"ORDERS    /    14:00 - 20:00    /    Offshore mooring",16,PINK)
+		btn(80,337,580,"Kingston shakedown      /      40 CP","shakedown",1,52)
+		label(80,420,"Reach the plotted checkpoint 2 NM offshore. Return automatically.",16)
+		label(80,448,"30 checkpoint    +    5 safe conduct    +    5 recovery",15,MUTED)
+		btn(80,486,580,"Blue Current patrol      /      100 CP","patrol_order",3,52)
+		label(80,570,"Resolve three leads and two distress calls. Return by sea.",16)
+		label(80,598,"55 cases    +    20 rescues    +    15 safety    +    10 recovery",15,MUTED)
+	elif career_ok:
+		label(80,319,"WATCH %02d     /     %s"%[d.mission,career.TITLES[d.kind]],24)
+		label(80,374,"%s      •      %.1f NM to base      •      %d%% fuel"%["Returning" if d.phase=="return" else "Underway",d.watch.own.distance_to(d.watch.departure),d.watch.fuel],18,AQUA)
+		btn(80,443,580,"Resume watch     /     Enter","resume_career",1,50)
+		label(80,537,"F5 saves this career. F9 restores the latest checkpoint.",16,MUTED)
+	if career.warning: label(80,644,career.warning,17,GOLD)
+	btn(80,676,209,"Esc   Main menu","leave_desk")
+	label(334,701,"Elapsed service    "+world.duration(d.time),15,MUTED)
+	if not d.ledger: return
+	var entry = d.ledger.back()
+	panel(754,140,468,484)
+	label(790,186,"LAST WATCH     /     %02d"%entry.id,16,AQUA)
+	label(790,230,career.TITLES[entry.kind],26)
+	label(790,267,entry.reason,18,GOLD)
+	label(790,297,("Returned" if entry.safe else "Assisted return")+"   /   %d%% fuel   /   "%entry.fuel+world.duration(entry.elapsed),16,MUTED)
+	for i in 4:
+		label(790,350+40*i,["Primary objective","Rescue","Safe conduct","Recovery"][i],18)
+		label(1110,350+40*i,"+%d"%entry.earned[i],18,AQUA)
+	box(790,501,383,1,EDGE)
+	label(790,548,"AWARDED     +%d CP"%entry.award,24,GOLD)
+	label(790,586,"Refueled   /   "+("1 h service" if entry.safe else "6 h assistance"),16,MUTED)

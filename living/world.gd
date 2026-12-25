@@ -99,7 +99,7 @@ func create(id,kind,p,v):
 
 func stamp(when=-1):
 	var seconds = s.elapsed if when<0 else when
-	return "%02d:%02d"%[14+int(seconds/3600.0),int(seconds/60.0)%60]
+	return "%02d:%02d"%[(14+int(seconds/3600.0))%24,int(seconds/60.0)%60]
 
 func duration(seconds):
 	return "%02dh %02dm"%[int(seconds/3600.0),int(seconds/60.0)%60]
@@ -742,7 +742,7 @@ func end_watch(reason="Stood down"):
 	s.paused = true
 	note("End of watch • "+reason)
 
-func step(seconds=2):
+func step(seconds=2,returning=false):
 	if s.paused or s.result!="":
 		return
 	s.elapsed += seconds
@@ -777,7 +777,10 @@ func step(seconds=2):
 		c.report = "Undeclared crates • no permit" if c.illicit else "Permit matches • seal replaced"
 		s.board = -1
 		note(code(c.id)+" • "+c.report,true)
-	evaluate_watch()
+	if returning:
+		if s.fuel<=0: end_watch("Fuel exhausted")
+		elif s.collisions>=3: end_watch("Relieved of command")
+	else: evaluate_watch()
 
 func evaluate_watch():
 	if s.fuel<=0:
@@ -807,6 +810,9 @@ func load_slot(path):
 		return false
 	var data = file.get_var(false)
 	file.close()
+	return restore_state(data)
+
+func restore_state(data):
 	if not data is Dictionary or data.get("version",0)!=1 or not data.get("contacts") is Array or data.contacts.size()!=45:
 		return false
 	if not data.has("zone"):

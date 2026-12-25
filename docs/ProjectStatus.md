@@ -4,6 +4,7 @@ The most complete player journey is Blue Current. The newest systems are in the 
 
 | Area | Playable today | Largest gap |
 |---|---|---|
+| Kingston career | Thetis shakedown and patrol, return, helicopter recovery, itemized command points, separate checkpoints and next assignment | One cutter, one port, no purchases or persistent damage yet |
 | Blue Current | Regional patrol, departure choices, moving civilian traffic, classification, interception, rescue, boarding, release or seizure, saves and debrief | Continuous voyages, validated traffic distributions, live AIS and incident feeds |
 | Island Passage | Introductory interdiction exercise | Separate controls and older presentation |
 | Southern Watch | Linked escort orders, loadout choices, layered defense, replay and damage control | Limited raid diversity and engagement balance |
@@ -17,7 +18,7 @@ See [Damage](Damage.md) for controls, source distinctions and exact assumptions.
 
 ## Next playable milestone
 
-The [career design](Career.md) adds a single-ship Kingston round trip, point settlement and a second assignment before fleet expansion. Run that work alongside the damage and catalogue priorities below. Standalone scenarios remain independent. Global play is a later goal.
+The next [career](Career.md) step is spending the first 40 points on a compatible Kite package, then carrying it through a patrol and reload. Keep standalone exercises independent.
 
 The damage build passed 31 automated runs. The Southern Watch matrix recorded 31 victories across 32 combinations of two seeds and paired equipment fits. That is a balance warning, not a general survival estimate.
 
