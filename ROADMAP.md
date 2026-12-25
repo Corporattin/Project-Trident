@@ -1,5 +1,15 @@
 # Project Trident roadmap
 
+## Product direction | 24 December 2026
+
+**Career / Campaign** is the long-term primary mode. Begin with one configured ship, earn command points through missions, acquire additional hulls and lead a flotilla or surface action group across a global chart. **Scenarios** provide independent historical or fictional exercises with no career requirements or rewards.
+
+Read the [career integration plan](docs/Career.md) for the proposed campaign loop, interface, progression examples, state ownership, migration and test gates. [Project status](docs/ProjectStatus.md) describes what ships today. [TASKS](TASKS.md) tracks work. No career mode is playable yet.
+
+**Immediate integration goal:** complete a Kingston patrol, return to port, receive one itemized award, save and carry the same ship into new orders. Start this alongside the survival and catalogue work. Connect combat after recovery, ship data and timekeeping are reliable.
+
+The milestone table below supersedes earlier M9–M11 numbering. Persistent theater logistics now fall under M11. Scenario editing and mod support remain future tools after the standalone scenario format is stable. Presentation, performance and distribution continue under M13.
+
 ## Sea rendering and readable ships
 
 The [spectral ocean](docs/SpectralOcean.md) combines a baked sea, a small real-time wind band and four long waves. [Wake effects](docs/WakeEffects.md) include moving contact spray. Next run blind motion tests, measure a full patrol and tune station keeping through turns. Compare a local foam buffer and larger GPU cascades independently against the [current benchmark](docs/SeaArt.md).
@@ -22,7 +32,7 @@ Prioritize roster and save migration, the briefing loadout editor and manual mix
 
 ## High priority · Drones across the fleet
 
-**Core design goal.** Most playable ships, including guided-missile destroyers, should be able to carry drones in modern scenarios. Make the player choose which mix to embark and when to risk losing it. Keep historical scenarios faithful to their period, with an explicit fictional refit option for experimentation. Everything in this section is planned.
+**Core design goal.** Most playable ships, including guided-missile destroyers, should be able to carry drones in modern scenarios. Make the player choose which mix to embark and when to risk losing it. Keep historical scenarios faithful to their period, with an explicit fictional refit option for experimentation. The Kite prototype covers the first reconnaissance workflows. Broader fleet coverage is planned.
 
 **First playable mission.** Give Gravely a small reusable reconnaissance aircraft alongside its helicopter in Blue Current. Launch the drone to identify a lead. When an SOS interrupts, send the helicopter to assist while the drone keeps the vessel in sight. Resume the investigation, recover both aircraft and see which platform contributed each identification in the report. Repeat on Thetis with a smaller allowance and test an interrupted recovery.
 
@@ -58,9 +68,9 @@ Planning review · 23 December 2026 · Baseline `a83a130` · The table tracks fu
 | High priority | Scope | First acceptance check |
 |---|---|---|
 | [ ] World scale and seabed · M1/M4 | One camera transform, terrain and water depth in meters | A known object keeps its chart bearing and clearance when cameras switch |
-| [ ] Water and lighting · M4/M11 | Shallows, reflections, waves, sky, shadows and weather | The same seabed changes appearance with view angle, daylight and water clarity |
-| [ ] UI and cameras · M1/M11 | Responsive command panels, contact priorities and unobstructed ship views | Complete a boarding and divert air to an SOS without losing the selected track |
-| [ ] Models and materials · M5/M11 | Upgrade the cutter, destroyer, aircraft, traffic and shore landmarks | Hulls, decks and silhouettes hold up in close view and at distance |
+| [ ] Water and lighting · M4/M13 | Shallows, reflections, waves, sky, shadows and weather | The same seabed changes appearance with view angle, daylight and water clarity |
+| [ ] UI and cameras · M1/M13 | Responsive command panels, contact priorities and unobstructed ship views | Complete a boarding and divert air to an SOS without losing the selected track |
+| [ ] Models and materials · M5/M13 | Upgrade the cutter, destroyer, aircraft, traffic and shore landmarks | Hulls, decks and silhouettes hold up in close view and at distance |
 | [ ] Motion and handling · M2/M6 | Vessel inertia, sea response, rotorcraft and wakes | A turning wake follows the actual course and speed. A stopped ship settles |
 | [ ] Shore combat · M7/M8 | Land-based anti-ship cruise missiles and friendly missile defence | An escort and a shore battery can defend the same relief ship, with results in replay |
 
@@ -88,11 +98,15 @@ F6 launches an independent fictional exercise with coastal launch sites, a frien
 | M6A | Fleet drone roster, air, surface and underwater operations | High priority. Start with shipboard recon and a concurrent helicopter rescue. |
 | M7 | Fleet defence, damage and combat replay | Southern Watch has auxiliary kits, damage feedback and timeline replay |
 | M8 | Multi-ship command, formations | Two-escort linked destinations in Southern Watch. Campaign group control pending |
-| M9 | Persistent theater campaign and logistics | Future |
-| M10 | Scenario editor and mod support | Future |
-| M11 | Audio, art, performance and distribution | Ongoing |
+| M9 | Damage and survivability | First four-zone build in F2 and F6. Next prove post-raid survival and port repair. |
+| M10 | Sourced vessel and equipment database | Two dated patrol packages. Validate variants, interfaces, availability and simulation values. |
+| M11 | Unified operations, career and scenarios | Planned C0–C4. One ship through global command, separate standalone missions. |
+| M12 | Expanded unmanned operations | Extend the Kite prototype to more hulls, domains, carrier operations and optional delegation. |
+| M13 | Models, presentation, audio, performance and distribution | Active. Preserve existing effects and three themes while improving visual and audio fidelity. |
 
-## Assessment and implementation plan
+## Earlier graphics assessment and implementation plan
+
+The following assessment records the original baseline. Consult the current [status](docs/ProjectStatus.md) and [acceptance tracker](TASKS.md) for progress.
 
 ### 1. Put the coast, ships and seabed in the same world
 
@@ -198,4 +212,4 @@ For patrols, let the melody breathe over a relaxed but steady beat. As contacts 
 
 ## Foundational sound effects
 
-Prioritize the [Blue Current sound plan](docs/Audio.md) before music. Start with ship movement, console feedback, identification and distress alerts. Test the mix at 1x and 60x.
+The [audio plan](docs/Audio.md) covers the current mix and three themes. Continue testing transitions at 1x and 60x. Preserve long quiet stretches and audible distress alerts.

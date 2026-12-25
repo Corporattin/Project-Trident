@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## Next build · Career foundation
+
+Planning only. [Career and scenarios](docs/Career.md) defines the target loop. Begin with C0–C1. Preserve the current patrol slot, separate career settlement from the watch score, prove a second assignment after reload and keep scenarios isolated. M9–M13 in [the roadmap](ROADMAP.md) supersede older numbering. No gameplay or save changes in this planning pass.
+
 ## Damage control
 
 See [damage controls, model assumptions and references](docs/Damage.md). D opens the panel and P cycles work priority. Review retains full damage snapshots. The original three-hit rule is retired. Test the limited-stores scenario for an example of a surviving escort losing its launcher.

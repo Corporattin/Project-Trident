@@ -15,7 +15,13 @@ The most complete player journey is Blue Current. The newest systems are in the 
 
 See [Damage](Damage.md) for controls, source distinctions and exact assumptions. In the limited-stores playthrough Glasgow survived two forward hits with 13% residual strength, a disabled launcher and feed, working radar and reduced drive. The mission ended with a fire and leak still active. This is the clearest reason to add a survival phase after the last threat.
 
-## Recommended sequence
+## Next playable milestone
+
+The [career design](Career.md) adds a single-ship Kingston round trip, point settlement and a second assignment before fleet expansion. Run that work alongside the damage and catalogue priorities below. Standalone scenarios remain independent. Global play is a later goal.
+
+The damage build passed 31 automated runs. The Southern Watch matrix recorded 31 victories across 32 combinations of two seeds and paired equipment fits. That is a balance warning, not a general survival estimate.
+
+## Recommended combat sequence
 
 1. Require the group to contain flooding and fires after the last raid. Score mobility, protection of the convoy and safe return separately. Add a scenario that can be won or lost through crew allocation alone.
 2. Build separate source cards and equipment layouts for the two escorts and Mercy. Validate plausible dependencies, damaged-side visuals, and power and firefighting redundancy. Keep measured facts distinct from tuning.

@@ -1,5 +1,7 @@
 # Project Trident | Coastal Watch alpha
 
+[Playable features](docs/ProjectStatus.md) · [Roadmap](ROADMAP.md) · [Planned career and scenarios](docs/Career.md)
+
 **Flight deck and audio.** Selecting a Kite package gives you drones only. Choose **Add helo** to carry both. A drone-only patrol must bring the ship to distress calls. Use **F7** on the home screen to adjust eight saved audio levels, including Music for the original Sundown, Night Watch and Late Light themes. Press **F8** to mute or restore effects. The preference carries over to Southern Watch and Harbor Shield, where the defensive missiles now have launch cues. See [audio sources](docs/Audio.md).
 
 **Ocean update.** Play Blue Current at 1× and press V to watch bow spray build with speed. Press X to see the wash disperse. The [ocean notes](docs/Ocean.md) link to the two engineering plans and performance measurements. All wave data is included.

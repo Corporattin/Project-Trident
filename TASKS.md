@@ -1,5 +1,44 @@
 # Living Caribbean acceptance tracker
 
+## Current delivery priorities
+
+The [roadmap](ROADMAP.md) defines milestone scope. Follow the [career plan](docs/Career.md) for C0–C4 and the [status report](docs/ProjectStatus.md) for current limitations. Earlier M6–M8 items below retain their historical labels.
+
+### M9 · Survivability
+
+- [x] Four-zone fleet damage, subsystem outages, crew priorities, fires, flooding, progressive loss and replay.
+- [ ] Add ship-specific side and overhead damage diagrams, asymmetric compartments, localized damage visuals, water spread and redundant electrical distribution with emergency generation.
+- [ ] Model multiple crew parties, availability, transit, isolation, repair limits and service dependencies. Demonstrate one casualty where crew choice changes survival.
+- [ ] Continue after the last raid. Track stabilization, mobility, tow, abandonment and return-to-port objectives. Carry damage through the voyage and workshop.
+- [ ] Expand raid seeds and timings. Compare survival, system losses and crew interventions against the initial 31/32 Southern Watch loadout result.
+
+### M10 · Vessel and equipment records
+
+- [ ] Distinguish sourced facts, analogues and fictional tuning for every vessel, weapon, munition and subsystem. Include date, variant, units, evidence, uncertainty and rights.
+- [ ] Separate Glasgow, Brilliant and Mercy layouts and verify modern patrol records before sharing equipment across eras.
+- [ ] Validate modular fit, deck, power, ammunition, service requirements, readiness and maintenance. Test rejected configurations and shared simulation parameters.
+
+### M11 · Career and scenarios
+
+- [ ] C0 · Introduce session ownership and isolated Career and Scenario saves. Retain direct access to all four existing exercises and version-1 patrols.
+- [ ] C1 · Launch one fixed-fit cutter, patrol Kingston, return, settle once and resume new orders. Test stand-down, duplicate settlement, failed write and recovery.
+- [ ] C2 · Spend points, refit at port, expand to a flotilla and form a SAG. Test independent orders, group stations, inventory, loss and relief command.
+- [ ] C3 · Bring fleet combat into Blue Current. Preserve contacts, aircraft, fuel, ammunition, damage and clocks through escalation, withdrawal, repairs and reload.
+- [ ] C4 · Link sectors, ports and theaters into a global career. Test transit, logistics, diversions, notices and offline continuity.
+- [ ] Publish reusable scenario definitions with isolated scoring and replay. Retain editor and mod support as later tooling.
+
+### M12 · Unmanned operations
+
+- [ ] Expand the roster and per-hull loadouts. Extend optional automation, patrol relief, servicing and flight-deck management across ships.
+- [ ] Add surface and underwater vehicles, surveys, fictional loitering and expendable roles, and coastal drone carrier operations. Apply the existing M6A test gates.
+
+### M13 · Presentation and delivery
+
+- [ ] Improve sourced ship and aircraft models, damage detail, atmospheric perspective, night lighting, dynamic weather transitions and responsive fleet panels.
+- [ ] Extend original score, radio and spatial audio. Profile crowded battles, test motion readability, verify clean installs and prepare distribution.
+
+
+
 ## Sea rendering
 
 - [x] Bake a shared FFT field, sample across tile boundaries and test periodicity.
