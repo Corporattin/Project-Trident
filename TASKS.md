@@ -13,7 +13,7 @@
 - [x] U3.1 Reproduce buoy and squall fixtures in Unreal with a chart probe.
 - [x] U3.2 Add moving fields, surface currents and coverage handling.
 - [x] U3.3 Couple [steering, fuel, ETA, spectral waves and relative wind](Unreal/Navigation.md) to the environment.
-- [ ] U3.4 Schedule merchant voyages and verify dwell and identity across actor removal.
+- [x] U3.4 [Schedule regional merchant voyages and verify dwell and identity across actor removal](Unreal/Traffic.md).
 - [ ] U3.5 Demonstrate separate visual and passive electronic reports in a squall.
 - [ ] U3.6 Verify replay, adverse cases, scale and the integrated exercise.
 

@@ -88,7 +88,7 @@ void AStudyPawn::BeginPlay()
     Terrain->FinishSpawning(Placement);
     Eye = bSmoke ? Kingston : Basin;
     InitTrip();
-    if(!Trial&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
+    if((!Trial||TrafficTrial)&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
     FrameLocation();
     UE_LOG(LogTemp, Display, TEXT("TRIDENT WGS84 round trip passed. Local terrain %s"), *File);
 }
@@ -129,7 +129,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
-    const FString File=FPaths::ProjectSavedDir()/(FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
+    const FString File=FPaths::ProjectSavedDir()/(TrafficTrial?TEXT("Civil.u1"):FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
     if(Press(EKeys::SpaceBar)) { Sim->Running=!Sim->Running; Notice=Sim->Running?TEXT("Voyage underway"):TEXT("Space to continue"); }
     if(Press(EKeys::Tab)) Sim->Rate=(Sim->Rate+1)%6;
     if(Press(EKeys::Up)) Sim->Speed=FMath::Min(24,Sim->Speed+1);
@@ -155,6 +155,28 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
         if(Press(EKeys::K))SelectWeather(Sim->SeaMode,Sim->SeaMode>=Trident::Front?16*3600:Sim->SeaMode==4?108*3600:94*360);
         const int Jump=int(Press(EKeys::Right))-int(Press(EKeys::Left));
         if(Jump)SelectWeather(Sim->SeaMode,FMath::Clamp(Sim->Seconds+Sim->Offset+Jump*3600,0,Sim->SeaMode==5?239*360:239*3600));
+    }
+    if(Press(EKeys::N))ShowTraffic=!ShowTraffic;
+    if(Press(EKeys::U)){
+        const auto* Fix=Fleet.Active.FindByPredicate([&](const auto& C){return Fleet.Trips[C.Trip].Id==SelectedTrip;});
+        if(Fix){Eye={Fix->LL.X,Fix->LL.Y,80000};Follow=false;ShowTraffic=true;}
+    }
+    if(Press(EKeys::I)){
+        ShowTraffic=true;
+        TArray<int> Candidates;
+        for(int I=0;I<Fleet.Active.Num();I++){
+            const auto& C=Fleet.Active[I];
+            if((C.LL-FVector2D(Eye.X,Eye.Y)).Size()<Eye.Z/100000.)Candidates.Add(I);
+        }
+        Candidates.Sort([&](int A,int B){
+            const FVector2D Center(Eye.X,Eye.Y);
+            return (Fleet.Active[A].LL-Center).SizeSquared()<(Fleet.Active[B].LL-Center).SizeSquared();
+        });
+        if(Candidates.Num()){
+            int Next=0;
+            for(int J=0;J<Candidates.Num();J++)if(Fleet.Trips[Fleet.Active[Candidates[J]].Trip].Id==SelectedTrip)Next=(J+1)%Candidates.Num();
+            SelectedTrip=Fleet.Trips[Fleet.Active[Candidates[Next]].Trip].Id;
+        }
     }
     if(Press(EKeys::V)) Follow=!Follow;
     if(Press(EKeys::One)||Press(EKeys::Two)||Press(EKeys::Three)) Follow=false;
@@ -227,7 +249,9 @@ void AStudyPawn::Tick(float DeltaSeconds)
     if (bSmoke) TestStep();
     else if(Trial) TrialStep();
     else { ReadControls(DeltaSeconds); Advance(DeltaSeconds); }
+    Fleet.Sample(Sim->Seconds+Sim->Fraction);
     PlaceShip();
+    SyncFleet();
     FrameLocation();
 }
 
@@ -240,7 +264,7 @@ void AStudyHUD::DrawHUD()
     const FLinearColor Ink(.29f, .92f, .82f);
     const FLinearColor Panel(.004f, .018f, .035f, .92f);
     if(!View->Problem.IsEmpty()){ DrawText(View->Problem,FLinearColor::Yellow,32,110);return; }
-    DrawWeather(View);
+    if(!View->TrafficFilm)DrawWeather(View);
     const auto& T=View->Track;
     const FLinearColor Gold(1,.65,.18);
     if(!View->Follow)
@@ -281,6 +305,8 @@ void AStudyHUD::DrawHUD()
             }
         }
     }
+    if(View->ShowTraffic&&View->Sim->SeaMode>=Trident::Front)DrawTraffic(View);
+    if(View->TrafficFilm)return;
     const int32 I=View->Index;
     const double Left=FMath::Max(0.,T.Last().Z-View->DistanceM())/1852.;
 

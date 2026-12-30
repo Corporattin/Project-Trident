@@ -1,8 +1,12 @@
 # Coastal Watch | alpha handoff
 
+## U3.4 | Civilian traffic
+
+[Controls, assumptions and results](Unreal/Traffic.md). Use P to clear weather arrows, I to cycle chart ships, U to center and N to toggle the traffic overlay. The regional fixture contains 1,913 voyages including warm-up. The Unreal restart and unload checks follow LPG voyage 100068. U3.5 should separate this development chart from actual observer reports.
+
 ## U3.3 | Navigation and fuel
 
-[Controls, model and results](Unreal/Navigation.md). The Unreal game now starts paused in regional hold-track mode. Space departs, T toggles hold heading and Y previews the route. The hour-16 restart reached Colon in 108,887 seconds with 108.14 t consumed. The weather scenario and propulsion coefficients remain fictional. Next is U3.4 merchant schedules and identity.
+[Controls, model and results](Unreal/Navigation.md). The Unreal game now starts paused in regional hold-track mode. Space departs, T toggles hold heading and Y previews the route. The hour-16 restart reached Colon in 108,887 seconds with 108.14 t consumed. The weather scenario and propulsion coefficients remain fictional.
 
 ## U3.2 | Regional weather
 

@@ -1,3 +1,5 @@
 *.mask binary
 Buoy42058.csv text eol=lf
 WeatherReference.csv text eol=lf
+Fleet_*.dat binary
+Traffic34.csv text eol=lf

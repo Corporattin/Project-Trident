@@ -65,4 +65,4 @@ The atlas has eight regional evidence cards. Panama and Suez have measured class
 4. Sample an event time and class conditioned on that region, season and operation. Pick a compatible hull, schedule and directional path. For initial occupancy use arrival rate per hour × mean hours present by class. Simulate service vessels as tasks attached to arrivals. Include fishing grounds and daily return windows separately. Keep fictional IDs and deterministic event seeds across saves and tile handoffs.
 5. Compare against held-out weeks by class count, traffic density, speed, waiting time and simultaneous occupancy. Log sample size and residual error. Reject double-counted events, invalid draft, routes crossing land or gaps and duplicate module identities. Expose unknown coverage in the editor.
 
-The charts currently summarize evidence. They do not create live AIS contacts or change the game's 45-contact generator.
+The [Unreal U3.4 schedule](../Unreal/Traffic.md) uses the annual transit mix and original models for simulated Caribbean traffic. The earlier 45-contact generator remains separate.

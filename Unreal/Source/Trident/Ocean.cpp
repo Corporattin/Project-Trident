@@ -231,6 +231,19 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         Trail[I]=Past|Right;
         Bend=FMath::Max(Bend,FMath::Abs(Trail[I]));
     }
+    struct FWash { FVector2D Center,Dir; double Stern,Strength; };
+    TArray<FWash> Washes;
+    if(Regional){
+        for(int K:Fleet.Nearby({ShipLLH.X,ShipLLH.Y},2200)){
+            const auto& C=Fleet.Active[K];
+            const auto& Trip=Fleet.Trips[C.Trip];
+            if(C.Knots<1||Trip.Model.IsEmpty())continue;
+            const FVector DeltaM=(WorldPoint({C.LL.X,C.LL.Y,0})-P)*.01;
+            const double Alpha=FMath::DegreesToRadians(C.Course-N.Heading);
+            const double Stern=Trip.Kind==TEXT("Tug")?14:Trip.Kind==TEXT("Container")?145:Trip.Kind==TEXT("Feeder")?90:114;
+            Washes.Add({{DeltaM|F,DeltaM|Right},{cos(Alpha),sin(Alpha)},Stern,FMath::Min(1.,C.Knots*.09)});
+        }
+    }
     Slope.SetNumUninitialized(XY.Num());
     Water->SetVectorParameterValue(TEXT("SeaMotion"),FLinearColor(Velocity,Hs,Time));
     for(int I=0;I<Grid.Num();I++)
@@ -253,6 +266,14 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         if(I<Width||I>=Grid.Num()-Width||I%Width==0||I%Width==Width-1)Q.Z=60000;
         State[I]=FVector2D(Hs,Q.Z);
         Motion[I]=FVector2D(Shift,Chop*Wave.Z.Y);
+        for(const auto& Wash:Washes){
+            const FVector2D RelativeXY=XY[I]-Wash.Center;
+            const double Behind=-(RelativeXY|Wash.Dir)-Wash.Stern;
+            if(Behind<0||Behind>700)continue;
+            const double Off=fabs(RelativeXY.X*Wash.Dir.Y-RelativeXY.Y*Wash.Dir.X);
+            const double WidthM=Wash.Stern*.14+sqrt(Behind);
+            if(Off<WidthM*2)Motion[I].Y+=Wash.Strength*.63*exp(-Behind/260-FMath::Square(Off/WidthM));
+        }
         Q.Z-=Q.SizeSquared2D()/12742000.;
         Q*=100;
     }

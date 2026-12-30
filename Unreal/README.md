@@ -1,5 +1,7 @@
 # Trident | Kingston to Panama
 
+**[U3.4 civilian shipping](Traffic.md)** | I selects a ship, U centers the chart, N toggles traffic.
+
 **[U3.3 navigation and fuel](Navigation.md)** | Space departs. T switches steering modes. Y previews the voyage.
 
 **[U3.2 regional weather](Regional.md)** | Press M then Space to sail, L to cycle chart layers.

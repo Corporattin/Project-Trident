@@ -17,7 +17,10 @@ void AStudyPawn::InitTrip()
     Trial=Resume||FParse::Param(FCommandLine::Get(),TEXT("TripTest"));
     WeatherTrial=FParse::Param(FCommandLine::Get(),TEXT("WeatherTest"))||FParse::Param(FCommandLine::Get(),TEXT("WeatherResume"));
     FieldTrial=FParse::Param(FCommandLine::Get(),TEXT("FieldTest"))||FParse::Param(FCommandLine::Get(),TEXT("FieldResume"))||FParse::Param(FCommandLine::Get(),TEXT("FieldClip"));
-    Trial|=WeatherTrial||FieldTrial;
+    TrafficTrial=FParse::Param(FCommandLine::Get(),TEXT("TrafficTest"))||FParse::Param(FCommandLine::Get(),TEXT("TrafficResume"))||FParse::Param(FCommandLine::Get(),TEXT("TrafficCold"))||FParse::Param(FCommandLine::Get(),TEXT("TrafficClip"));
+    TrafficFilm=FParse::Param(FCommandLine::Get(),TEXT("TrafficClip"));
+    Trial|=WeatherTrial||FieldTrial||TrafficTrial;
+    ShowTraffic=!Trial||TrafficTrial;
     Sim->Route.clear();
     if(!LoadEnvironment())return;
     Problem=TEXT("Invalid voyage assets");
@@ -34,46 +37,9 @@ void AStudyPawn::InitTrip()
         Bearings.Add(FCString::Atod(*V[3]));
         Legs.Add(FCString::Atoi(*V[4]));
     }
-    TArray<uint8> Bytes;
-    if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Merchant.dat")))) return;
-    FMemoryReader R(Bytes);
-    int32 Count=0;
-    R<<Count;
-    if(Count<1||Count>64)return;
     Ship=NewObject<UProceduralMeshComponent>(this);
-    Ship->SetAbsolute(true,true,true);
-    Ship->RegisterComponent();
-    auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_TridentHull.M_TridentHull"));
-    if(!Base)return;
-#if WITH_EDITOR
-    if(Trial)Base->EnsureIsComplete();
-#endif
-    for(int32 Part=0;Part<Count;Part++)
-    {
-        int32 N=0,M=0;
-        FLinearColor Color=FLinearColor::White;
-        R<<N<<M<<Color.R<<Color.G<<Color.B;
-        if(N<1||N>100000||M<3||M>500000||M%3||R.TotalSize()-R.Tell()<24*N+4*M)return;
-        TArray<FVector> Pos,Normals;
-        TArray<int32> Indices;
-        for(int32 J=0;J<N;J++)
-        {
-            float A[6];
-            R.Serialize(A,sizeof(A));
-            Pos.Emplace(A[0],A[1],A[2]);
-            Normals.Emplace(A[3],A[4],A[5]);
-        }
-        for(int32 J=0;J<M;J++)
-        {
-            int32 I=0; R<<I;
-            if(I<0||I>=N)return;
-            Indices.Add(I);
-        }
-        Ship->CreateMeshSection(Part,Pos,Indices,Normals,{},{},{},false);
-        auto* Mat=UMaterialInstanceDynamic::Create(Base,this);
-        Mat->SetVectorParameterValue(TEXT("Color"),Color);
-        Ship->SetMaterial(Part,Mat);
-    }
+    if(!LoadModel(Ship,TEXT("Merchant.dat")))return;
+    if(!Fleet.Build(Sim->Weather)){Problem=TEXT("Invalid traffic schedule");return;}
     Problem.Empty();
     Notice=TEXT("Space to depart");
     if(Resume && (!Restore(FPaths::ProjectSavedDir()/TEXT("Trial.u1"))||Sim->Seconds!=57600||Sim->Units!=1015384699LL))
@@ -143,7 +109,7 @@ bool AStudyPawn::Store(const FString& File)
     const int32 Nanos=FMath::Clamp(int32(Sim->Fraction*1.e9),0,999999999);
     FString Body=FString::Printf(TEXT("KCP4 %d %lld %d %d %d %d %d %d %lld %d"),Sim->Seconds,Sim->Units,Sim->Speed,Sim->Rate,Sim->SeaMode,Sim->Offset,Trident::Revision,Trident::Seed,(int64)Trident::Epoch,Nanos);
     if(Sim->SeaMode>=Trident::Front){
-        Body.ReplaceInline(TEXT("KCP4"),TEXT("KCP5"));
+        Body.ReplaceInline(TEXT("KCP4"),TEXT("KCP6-34"));
         Body+=TEXT("|"); Body+=UTF8_TO_TCHAR(Sim->Nav.Encode().c_str());
     }
     FString Temp=File+TEXT(".tmp");
@@ -157,13 +123,14 @@ bool AStudyPawn::Restore(const FString& File)
     TArray<FString> V;
     if(!FFileHelper::LoadFileToString(Body,*File))return false;
     Trident::Helm Saved;
-    const bool Dynamic=Body.StartsWith(TEXT("KCP5 "));
+    const bool Dynamic=Body.StartsWith(TEXT("KCP5 "))||Body.StartsWith(TEXT("KCP6-34 "));
     if(Dynamic){
         FString Base,Checksum,Header,Data;
         if(!Body.Split(TEXT(" "),&Base,&Checksum,ESearchCase::CaseSensitive,ESearchDir::FromEnd)||
            Checksum!=FString::Printf(TEXT("%u"),FCrc::StrCrc32(*Base))||
            !Base.Split(TEXT("|"),&Header,&Data)||!Saved.Decode(TCHAR_TO_UTF8(*Data)))return false;
         Header.ReplaceInline(TEXT("KCP5"),TEXT("KCP4"));
+        Header.ReplaceInline(TEXT("KCP6-34"),TEXT("KCP4"));
         Body=Header+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Header));
     }
     const int32 Fields=Body.ParseIntoArray(V,TEXT(" "));
@@ -196,6 +163,7 @@ void AStudyPawn::TrialStep()
     const double Now=FPlatformTime::Seconds();
     if(Now>Deadline){Problem=TEXT("Trial timeout");return;}
     if(!Follow && (Progress()<99.9f||VisibleMeshes()==0))return;
+    if(TrafficTrial){TrafficStep();return;}
     if(FieldTrial){FieldStep();return;}
     if(WeatherTrial){WeatherStep();return;}
     if(FParse::Param(FCommandLine::Get(),TEXT("OceanClip")))
@@ -366,4 +334,48 @@ void AStudyPawn::TrialStep()
         FPlatformMisc::RequestExit(false);
     }
     ++Step;
+}
+
+bool AStudyPawn::LoadModel(UProceduralMeshComponent* Mesh,const FString& File)
+{
+    TArray<uint8> Bytes;
+    if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/File))) return false;
+    FMemoryReader R(Bytes);
+    int32 Count=0;
+    R<<Count;
+    if(Count<1||Count>64)return false;
+    Mesh->SetAbsolute(true,true,true);
+    Mesh->RegisterComponent();
+    auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_TridentHull.M_TridentHull"));
+    if(!Base)return false;
+#if WITH_EDITOR
+    if(Trial)Base->EnsureIsComplete();
+#endif
+    for(int32 Part=0;Part<Count;Part++)
+    {
+        int32 N=0,M=0;
+        FLinearColor Color=FLinearColor::White;
+        R<<N<<M<<Color.R<<Color.G<<Color.B;
+        if(N<1||N>100000||M<3||M>500000||M%3||R.TotalSize()-R.Tell()<24*N+4*M)return false;
+        TArray<FVector> Pos,Normals;
+        TArray<int32> Indices;
+        for(int32 J=0;J<N;J++)
+        {
+            float A[6];
+            R.Serialize(A,sizeof(A));
+            Pos.Emplace(A[0],A[1],A[2]);
+            Normals.Emplace(A[3],A[4],A[5]);
+        }
+        for(int32 J=0;J<M;J++)
+        {
+            int32 I=0; R<<I;
+            if(I<0||I>=N)return false;
+            Indices.Add(I);
+        }
+        Mesh->CreateMeshSection(Part,Pos,Indices,Normals,{},{},{},false);
+        auto* Mat=UMaterialInstanceDynamic::Create(Base,this);
+        Mat->SetVectorParameterValue(TEXT("Color"),Color);
+        Mesh->SetMaterial(Part,Mat);
+    }
+    return true;
 }

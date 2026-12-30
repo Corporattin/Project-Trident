@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "MarineEnvironment.h"
+#include "Traffic.h"
 #include "WorldStudy.generated.h"
 
 class ACesiumGeoreference;
@@ -25,6 +26,7 @@ class AStudyHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     void DrawRegional(const class AStudyPawn* View,float X);
+    void DrawTraffic(const class AStudyPawn* View);
     void DrawWeather(const class AStudyPawn* View);
 };
 
@@ -49,6 +51,15 @@ public:
     bool LoadEnvironment();
     bool CheckEnvironment();
     void WeatherStep();
+    FCivilTraffic Fleet;
+    bool TrafficTrial=false, ShowTraffic=true, TrafficFilm=false;
+    FString FilmTitle,FilmNote;
+    int SelectedTrip=400000, MeshBudget=12;
+    UPROPERTY()
+    TMap<int,TObjectPtr<class UProceduralMeshComponent>> Models;
+    bool LoadModel(UProceduralMeshComponent* Mesh,const FString& File);
+    void SyncFleet();
+    void TrafficStep();
     bool FieldTrial=false;
     int Overlay=0, Preview=0, Arrival=-1, LastForecast=-1, ForecastMode=-1, ForecastOrder=-1;
     double ForecastFuel=0;
