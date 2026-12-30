@@ -62,7 +62,24 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
 {
     const double Time=Sim->Seconds+Sim->Fraction;
     const double Metres=DistanceM()+Sim->Fraction*ThroughWater()*1852/3600;
-    Hs=SeaHeight(Time);
+    const auto Air=Sim->At({ShipLLH.X,ShipLLH.Y},Time);
+    const bool Regional=Sim->SeaMode>=Trident::Front;
+    Hs=Air.Values.Hs;
+    const double Bright=Regional?.115+.885*Air.Daylight:1;
+
+    if(Regional || LastMode>=Trident::Front){
+        const double Cloud=Air.Cloud.value_or(0);
+        const double RangeM=Air.Visibility.value_or(42000);
+        const double Fog=FMath::Clamp(1-RangeM/5500.,0.,1.)*(1-.79*FMath::Clamp(Air.Rain.value_or(0)/12.,0.,1.));
+        const FLinearColor Horizon=FMath::Lerp(FLinearColor(.52,.69,.84),FLinearColor(.105,.14,.18),float(Cloud));
+        const FLinearColor Tint=FMath::Lerp(Horizon,FLinearColor(.46,.51,.54),float(Fog))*float(Bright);
+        for(int I=0;I<Ship->GetNumMaterials();I++){
+            if(auto* Hull=Cast<UMaterialInstanceDynamic>(Ship->GetMaterial(I))){
+                Hull->SetVectorParameterValue(TEXT("Haze"),Tint);
+                Hull->SetVectorParameterValue(TEXT("Loss"),FLinearColor(Regional&&Follow?3.912/RangeM:0.,0,0));
+            }
+        }
+    }
     const double Knots=DistanceM()>=Track.Last().Z?0.:ThroughWater();
     const double Velocity=Knots*1852/3600;
     // Independent deep-water swell and wind sea. Normalize total variance to (Hs/4)^2.
@@ -133,7 +150,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     Ship->SetWorldLocationAndRotation(P+100*Heave*Up,Basis*FRotator(Pitch,0,-Roll).Quaternion());
     Impact=FMath::Clamp((Bow-Heave-135*LongSlope+.25)/2.5,0.,1.)*FMath::Min(1.,Velocity/9.);
     if(Coast)Coast->SetVisibility(Follow);
-    Sun->GetLightComponent()->SetIntensity(Follow?float(4.-.42*Hs):4.f);
+    Sun->GetLightComponent()->SetIntensity(Follow?float(Regional?Bright*(4.6-3.3*Air.Cloud.value_or(0)):4.-.42*Hs):4.f);
     Terrain->SetActorHiddenInGame(Follow);
     if(Ocean)Ocean->SetVisibility(Follow);
     if(!Follow){LastOceanTime=-1; Sun->SetActorRotation(FRotator(-82,35,0));return;}
@@ -164,7 +181,12 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         Grid.SetNum(XY.Num()); State.SetNum(XY.Num()); Motion.SetNum(XY.Num());
     }
     Ocean->SetWorldLocationAndRotation(P,Basis);
-    const FVector Light=FVector(.65,-.69,.46+.2*cos(Time/9600)).GetSafeNormal();
+    const double HourAngle=((Air.ValidUtc-Trident::Epoch)/3600.+ShipLLH.X/15.+1./6.-12)*PI/12;
+    const FVector Light=Regional?FVector(-sin(HourAngle),.4,FMath::Max(.09,cos(HourAngle))).GetSafeNormal():FVector(.65,-.69,.46+.2*cos(Time/9600)).GetSafeNormal();
+    const auto Wind=Air.Wind.value_or(Trident::Flow{0,0});
+    const FVector LocalWind=Basis.UnrotateVector(FVector(Wind.East,-Wind.North,0));
+    Water->SetVectorParameterValue(TEXT("Climate"),FLinearColor(Air.Cloud.value_or(0),Air.Rain.value_or(0),Air.Visibility.value_or(0)));
+    Water->SetVectorParameterValue(TEXT("Airflow"),FLinearColor(LocalWind.X,LocalWind.Y,Air.Daylight));
     Sun->SetActorRotation((-Light).Rotation());
     Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
     Water->SetVectorParameterValue(TEXT("Weather"),FLinearColor(fmod(Metres,2048.),Time,Impact));
@@ -239,6 +261,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         double Energy=FMath::Clamp((Launch-Heave-135*LongSlope+.4)/2.8,0.,1.)*FMath::Min(Velocity/9.,1.);
         double Z=Launch+Age*((4+Rand.FRand()*9)*Energy-4.905*Age);
         FVector C(135-Rand.FRand()*18-Age*Velocity,Side*(10+Age*(5+12*Rand.FRand()))+Age*Age*2,Z);
+        if(Regional)C+=LocalWind*(.27*Age*Age);
         double Size=(.04+.21*Rand.FRand())*Energy*(1-.5*Age);
         if(Z<0||Size<.04)continue;
         int N=Drops.Num();

@@ -1,10 +1,14 @@
 # Coastal Watch | alpha handoff
 
+## U3.2 | Regional weather
+
+[Controls and verification](Unreal/Regional.md). Press M then Space for the regional voyage. L cycles chart layers. Unreal reached Colon in 111,196 simulated seconds across a restart. Wind and waves affect the ship. Next is U3.3 for current-driven navigation and drift.
+
 ## U3.0 and U3.1 | Offline replay
 
 [Controls and checks](Unreal/Replay.md). B opens the station replay. G selects the six-minute squall and K selects peak wind. Use P to toggle the probe. The world subsystem owns the simulation clock and provider. KCP4 persists weather and the fractional clock. Unreal matched 958 atlas samples including midpoints. At 1x, 60x and 7200x the 24-hour squall run reached 1,492,929,238 accumulator units. Two Unreal processes verified a paused half-second checkpoint. The U2 Auto regression still arrives after 111,480 seconds.
 
-Next is [U3.2](Unreal/U3.md). Replace uniform sampling with spatial conditions and currents. The current gradient is test-only. Keep historical station observations distinct from synthetic weather. Use third-party naval mods only for inspiration. Create original ship assets for Trident.
+Keep historical station observations distinct from synthetic weather. Use third-party naval mods only for inspiration. Create original ship assets for Trident.
 
 ## Pre-U3 | Spectral ocean
 

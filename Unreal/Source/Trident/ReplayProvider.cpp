@@ -60,6 +60,7 @@ Sample ReplayProvider::Query(GeoPoint P,double Utc,int Mode,int Version,bool Tai
         S.Current=Flow{P.Longitude/180.,P.Latitude/90.};
         return S;
     }
+    if(Mode>=Front&&Mode<=Crosswind)return Local(P,Utc,Mode);
     if(Mode!=Buoy&&Mode!=Squall)return S;
     const bool Observed=Mode==Buoy;
     if(Observed&&!Loaded)return S;
@@ -88,8 +89,8 @@ Sample ReplayProvider::Query(GeoPoint P,double Utc,int Mode,int Version,bool Tai
 
 int Simulation::MilliKnots() const
 {
-    // All playable U3.1 inputs are uniform. The spatial test provider is query-only.
-    const double H=At({0,0},Seconds).Values.Hs;
+    const GeoPoint Point=SeaMode>=Front?Position(DistanceM()):GeoPoint{0,0};
+    const double H=At(Point,Seconds).Values.Hs;
     const double Excess=std::max(0.,H*H-.38*.38);
     return int(std::round(1000.*Speed*std::pow((1+.0017*Excess)/(1+.0105*Excess),1./3.)));
 }
@@ -100,7 +101,12 @@ Simulation::Stop Simulation::Advance(double Dt,double EndM)
     Fraction+=Dt*Rates[Rate];
     while(Fraction>=1 && DistanceM()<EndM){
         if(SeaMode==Buoy&&Seconds+Offset>=239*3600)break;
-        Units+=MilliKnots();
+        const int Delta=MilliKnots();
+        if(SeaMode>=Front && (!At(Position(DistanceM()),Seconds).Valid()||
+            !At(Position((Units+Delta)*1852./3600000.),Seconds+1).Valid())){
+            Running=false; Fraction=0; return Stop::Coverage;
+        }
+        Units+=Delta;
         ++Seconds;
         Fraction-=1;
     }

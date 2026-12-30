@@ -11,7 +11,7 @@
 - [x] Draft the staged plan and acceptance cases.
 - [x] U3.0 Extract the simulation clock, environment query and legacy profile.
 - [x] U3.1 Reproduce buoy and squall fixtures in Unreal with a chart probe.
-- [ ] U3.2 Add moving fields, surface currents and coverage handling.
+- [x] U3.2 Add moving fields, surface currents and coverage handling.
 - [ ] U3.3 Couple steering, ETA, spectral waves and relative wind to the environment.
 - [ ] U3.4 Schedule merchant voyages and verify dwell and identity across actor removal.
 - [ ] U3.5 Demonstrate separate visual and passive electronic reports in a squall.

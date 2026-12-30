@@ -24,6 +24,7 @@ class AStudyHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawRegional(const class AStudyPawn* View,float X);
     void DrawWeather(const class AStudyPawn* View);
 };
 
@@ -48,6 +49,9 @@ public:
     bool LoadEnvironment();
     bool CheckEnvironment();
     void WeatherStep();
+    bool FieldTrial=false;
+    int Overlay=0;
+    void FieldStep();
     void SelectWeather(int Mode,int Elapsed);
     Trident::Sample ProbeSample() const;
     FString Notice;

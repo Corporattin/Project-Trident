@@ -23,6 +23,10 @@ bool AStudyPawn::LoadEnvironment()
                  FCString::Atod(*Fields[3]),FCString::Atod(*Fields[4])};
     }
     if(!Sim->Weather.Install(Rows))return false;
+    Problem=TEXT("Missing or invalid Caribbean.mask");
+    if(!FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("Caribbean.mask")))||Data.Num()!=64800||
+        !FSHA1::HashBuffer(Data.GetData(),Data.Num()).ToString().Equals(TEXT("ed11413cd3868438ef5bc68d1c8ec75462c6360e"),ESearchCase::IgnoreCase))return false;
+    Sim->Weather.InstallRegion(Data.GetData());
     Problem.Empty();
     return true;
 }
@@ -49,9 +53,10 @@ void AStudyHUD::DrawWeather(const AStudyPawn* View)
     const float X=Canvas->SizeX-374;
     if(!View->Probe){
         DrawRect(Panel,X,18,356,36);
-        DrawText(TEXT("P   Weather probe     B   Buoy     G   Squall"),Aqua,X+15,27);
+        DrawText(TEXT("M  Regional    P  Probe    B  Buoy    G  Squall"),Aqua,X+15,27);
         return;
     }
+    if(View->Sim->SeaMode>=Trident::Front){DrawRegional(View,X);return;}
     const auto Reading=View->ProbeSample();
     const auto& R=Reading.Values;
     const bool Station=Reading.Source==Trident::Quality::Station;

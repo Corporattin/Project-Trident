@@ -128,7 +128,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
-    const FString File=FPaths::ProjectSavedDir()/(WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
+    const FString File=FPaths::ProjectSavedDir()/(FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
     if(Press(EKeys::SpaceBar)) { Sim->Running=!Sim->Running; Notice=Sim->Running?TEXT("Following passage plan"):TEXT("Space to continue"); }
     if(Press(EKeys::Tab)) Sim->Rate=(Sim->Rate+1)%6;
     if(Press(EKeys::Up)) Sim->Speed=FMath::Min(24,Sim->Speed+1);
@@ -139,10 +139,15 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     if(Press(EKeys::P)) Probe=!Probe;
     if(Press(EKeys::B))SelectWeather(Trident::Buoy,108*3600);
     if(Press(EKeys::G))SelectWeather(Trident::Squall,0);
+    if(Press(EKeys::M))SelectWeather(Trident::Front,Sim->Seconds);
+    if(Press(EKeys::F))SelectWeather(Trident::Fog,16*3600);
+    if(Press(EKeys::J))SelectWeather(Trident::DrySwell,16*3600);
+    if(Press(EKeys::C))SelectWeather(Trident::Crosswind,16*3600);
+    if(Press(EKeys::L))Overlay=(Overlay+1)%4;
     if(Sim->SeaMode>=4){
-        if(Press(EKeys::K))SelectWeather(Sim->SeaMode,Sim->SeaMode==4?108*3600:94*360);
+        if(Press(EKeys::K))SelectWeather(Sim->SeaMode,Sim->SeaMode>=Trident::Front?16*3600:Sim->SeaMode==4?108*3600:94*360);
         const int Jump=int(Press(EKeys::Right))-int(Press(EKeys::Left));
-        if(Jump)SelectWeather(Sim->SeaMode,FMath::Clamp(Sim->Seconds+Sim->Offset+Jump*3600,0,Sim->SeaMode==4?239*3600:239*360));
+        if(Jump)SelectWeather(Sim->SeaMode,FMath::Clamp(Sim->Seconds+Sim->Offset+Jump*3600,0,Sim->SeaMode==5?239*360:239*3600));
     }
     if(Press(EKeys::V)) Follow=!Follow;
     if(Press(EKeys::One)||Press(EKeys::Two)||Press(EKeys::Three)) Follow=false;
@@ -228,6 +233,7 @@ void AStudyHUD::DrawHUD()
     const FLinearColor Ink(.29f, .92f, .82f);
     const FLinearColor Panel(.004f, .018f, .035f, .92f);
     if(!View->Problem.IsEmpty()){ DrawText(View->Problem,FLinearColor::Yellow,32,110);return; }
+    DrawWeather(View);
     const auto& T=View->Track;
     const FLinearColor Gold(1,.65,.18);
     if(!View->Follow)
@@ -264,13 +270,13 @@ void AStudyHUD::DrawHUD()
     DrawRect(Ink,34,128,352*(1-Left*1852/T.Last().Z),4);
     DrawText(Left<=0?FString(TEXT("Arrived offshore")):View->Notice,FLinearColor::White,34,143);
     DrawRect(Panel,18,175,395,43);
-    const TCHAR* Names[]={TEXT("Auto"),TEXT("Calm"),TEXT("Swell"),TEXT("Storm"),TEXT("Buoy"),TEXT("Squall")};
+    const TCHAR* Names[]={TEXT("Auto"),TEXT("Calm"),TEXT("Swell"),TEXT("Storm"),TEXT("Buoy"),TEXT("Squall"),TEXT("Test"),TEXT("Front"),TEXT("Fog"),TEXT("Swell"),TEXT("Wind")};
     DrawText(FString::Printf(TEXT("H   %s    |    Hs %.2f m     Roll %+.1f    Pitch %+.1f"),Names[View->Sim->SeaMode],View->Hs,View->Roll,View->Pitch),Ink,34,185);
     if(View->Follow){
         DrawRect(Panel,18,218,395,30);
         DrawText(FString::Printf(TEXT("Estimated shaft power   %.1f MW"),View->ShaftMW),Ink,34,222);
     }
-    DrawWeather(View);
+
     float Y=Canvas->SizeY-72;
     DrawRect(Panel,18,Y,735,56);
     DrawText(TEXT("Space  Run / pause     Tab  Time rate     Up / Down  Knots     V  Follow / chart     F5  Save     F9  Load"),Ink,32,Y+8);

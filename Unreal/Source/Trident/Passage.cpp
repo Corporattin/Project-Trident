@@ -16,7 +16,9 @@ void AStudyPawn::InitTrip()
     Resume=FParse::Param(FCommandLine::Get(),TEXT("TripResume"));
     Trial=Resume||FParse::Param(FCommandLine::Get(),TEXT("TripTest"));
     WeatherTrial=FParse::Param(FCommandLine::Get(),TEXT("WeatherTest"))||FParse::Param(FCommandLine::Get(),TEXT("WeatherResume"));
-    Trial|=WeatherTrial;
+    FieldTrial=FParse::Param(FCommandLine::Get(),TEXT("FieldTest"))||FParse::Param(FCommandLine::Get(),TEXT("FieldResume"))||FParse::Param(FCommandLine::Get(),TEXT("FieldClip"));
+    Trial|=WeatherTrial||FieldTrial;
+    Sim->Route.clear();
     if(!LoadEnvironment())return;
     Problem=TEXT("Invalid voyage assets");
     TArray<FString> Lines;
@@ -28,6 +30,7 @@ void AStudyPawn::InitTrip()
         FVector P(FCString::Atod(*V[1]),FCString::Atod(*V[2]),FCString::Atod(*V[0]));
         if(P.ContainsNaN() || (Track.Num() && P.Z<=Track.Last().Z)) return;
         Track.Add(P);
+        Sim->Route.push_back({{P.X,P.Y},P.Z});
         Bearings.Add(FCString::Atod(*V[3]));
         Legs.Add(FCString::Atoi(*V[4]));
     }
@@ -40,8 +43,11 @@ void AStudyPawn::InitTrip()
     Ship=NewObject<UProceduralMeshComponent>(this);
     Ship->SetAbsolute(true,true,true);
     Ship->RegisterComponent();
-    auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_TridentHull.M_TridentHull"));
     if(!Base)return;
+#if WITH_EDITOR
+    if(Trial)Base->EnsureIsComplete();
+#endif
     for(int32 Part=0;Part<Count;Part++)
     {
         int32 N=0,M=0;
@@ -83,7 +89,7 @@ void AStudyPawn::Advance(double Dt)
 {
     const auto Result=Sim->Advance(Dt,Track.Last().Z);
     if(Result==Trident::Simulation::Stop::Arrival)Notice=TEXT("ARRIVED  /  Colon offshore");
-    if(Result==Trident::Simulation::Stop::Coverage)Notice=TEXT("Buoy record ended. Choose G or H.");
+    if(Result==Trident::Simulation::Stop::Coverage)Notice=TEXT("Coverage ended. Choose G or H.");
 }
 
 FVector AStudyPawn::Route(double M) const
@@ -136,12 +142,12 @@ bool AStudyPawn::Restore(const FString& File)
     const bool Current=Extended || (Fields==7 && V[0]==TEXT("KCP3"));
     int32 Offset=0,Nanos=0;
     if(Extended && (!LexTryParseString(Offset,*V[6])||!LexTryParseString(Nanos,*V[10])||Nanos<0||Nanos>=1000000000))return false;
-    if(!Old && ((!Extended&&Fields!=7)||(!Current && V[0]!=TEXT("KCP2"))||!LexTryParseString(Mode,*V[5])||Mode<0||Mode>(Extended?5:3)))return false;
+    if(!Old && ((!Extended&&Fields!=7)||(!Current && V[0]!=TEXT("KCP2"))||!LexTryParseString(Mode,*V[5])||Mode<0||Mode==6||Mode>(Extended?Trident::Crosswind:3)))return false;
     int32 T,S,K;
     int64 D;
     if(!LexTryParseString(T,*V[1])||!LexTryParseString(D,*V[2])||!LexTryParseString(S,*V[3])||!LexTryParseString(K,*V[4]))return false;
     if((Mode<4 && Offset!=0)||T<0||T>3000000||Offset< -T||Offset>239*3600||
-        !Sim->Weather.Query({0,0},Trident::Epoch+T+Offset+Nanos*1.e-9,Mode,Trident::Revision,true).Valid())return false;
+        !Sim->Weather.Query(Sim->Position(D*1852./3600000.),Trident::Epoch+T+Offset+Nanos*1.e-9,Mode,Trident::Revision,true).Valid())return false;
     const FString Payload=Extended?FString::Printf(TEXT("KCP4 %d %lld %d %d %d %d %d %d %lld %d"),T,D,S,K,Mode,Offset,Trident::Revision,Trident::Seed,(int64)Trident::Epoch,Nanos):Old ? FString::Printf(TEXT("KCP1 %d %lld %d %d"),T,D,S,K)
         : FString::Printf(TEXT("%s %d %lld %d %d %d"),*V[0],T,D,S,K,Mode);
     if(Body!=Payload+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Payload)) || T<0||D<(Current?800LL:1LL)*T||D>(Current?24000LL:24LL)*T||
@@ -155,6 +161,7 @@ void AStudyPawn::TrialStep()
     const double Now=FPlatformTime::Seconds();
     if(Now>Deadline){Problem=TEXT("Trial timeout");return;}
     if(!Follow && (Progress()<99.9f||VisibleMeshes()==0))return;
+    if(FieldTrial){FieldStep();return;}
     if(WeatherTrial){WeatherStep();return;}
     if(FParse::Param(FCommandLine::Get(),TEXT("OceanClip")))
     {

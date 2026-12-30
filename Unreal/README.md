@@ -1,5 +1,7 @@
 # Trident | Kingston to Panama
 
+**[U3.2 regional weather](Regional.md)** | Press M then Space to sail, L to cycle chart layers.
+
 **[U2 ocean](Ocean.md)** · Press V, Space, then H to compare sea states at 1×.
 
 [Technical roadmap](ROADMAP.md) · [Terrain research](../docs/World.md) · [Original atlas](../world/Atlas.html)
