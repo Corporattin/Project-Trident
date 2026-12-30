@@ -5,17 +5,20 @@ void AStudyHUD::DrawRegional(const AStudyPawn* View,float X)
 {
     const FLinearColor Cyan(.28,.92,.84),White(.9,.96,1),Gold(1,.72,.23),Panel(.005,.019,.034,.94);
     const auto S=View->ProbeSample();
-    const FVector P=View->Follow?View->ShipLLH:View->Eye;
+    const bool Future=!View->Follow&&View->Preview>0;
+    const FVector P=Future?FVector(View->PreviewPoint.Longitude,View->PreviewPoint.Latitude,View->Eye.Z):View->Follow?View->ShipLLH:View->Eye;
+    const FVector CenterOfView=View->Eye;
     const int Layer=View->Overlay;
     const TCHAR* Labels[]={TEXT("WIND   /   m/s"),TEXT("CURRENT   /   kn"),TEXT("RAIN   /   mm/h"),TEXT("VISIBILITY   /   km")};
     if(!View->Follow){
+        const FVector Chart=CenterOfView;
         // Project both endpoints in Cesium so local north follows chart orientation.
         const double Stride=Layer>=2?FMath::Max(.025,P.Z/5300000.):FMath::Max(.04,P.Z/1240000.);
-        const double South=8.05+Stride*FMath::Max(0.,floor((P.Y-P.Z/100000.-8.05)/Stride));
-        const double West=-83.95+Stride*FMath::Max(0.,floor((P.X-P.Z/90000.+83.95)/Stride));
-        for(double Y=South;Y<20&&Y<P.Y+P.Z/100000.;Y+=Stride)
-        for(double Lon=West;Lon<-72&&Lon<P.X+P.Z/90000.;Lon+=Stride){
-            if(fabs(Y-P.Y)>P.Z/100000||fabs(Lon-P.X)>P.Z/90000)continue;
+        const double South=8.05+Stride*FMath::Max(0.,floor((Chart.Y-P.Z/100000.-8.05)/Stride));
+        const double West=-83.95+Stride*FMath::Max(0.,floor((Chart.X-P.Z/90000.+83.95)/Stride));
+        for(double Y=South;Y<20&&Y<Chart.Y+P.Z/100000.;Y+=Stride)
+        for(double Lon=West;Lon<-72&&Lon<Chart.X+P.Z/90000.;Lon+=Stride){
+            if(fabs(Y-Chart.Y)>P.Z/100000||fabs(Lon-Chart.X)>P.Z/90000)continue;
             const FVector Center=Project(View->WorldPoint({Lon,Y,0}));
             if(Center.X<0||Center.X>Canvas->SizeX||Center.Y<0||Center.Y>Canvas->SizeY)continue;
             if((Center.X<435&&Center.Y<242)||(Center.X>X-20&&Center.Y<388))continue;
@@ -51,9 +54,9 @@ void AStudyHUD::DrawRegional(const AStudyPawn* View,float X)
     DrawRect(Panel,X,18,356,View->Follow?298:350);
     DrawRect(Cyan,X,18,356,2);
     auto Line=[&](float Y,const FString& Text,FLinearColor Color){DrawText(Text,Color,X+16,Y);};
-    Line(32,TEXT("CARIBBEAN    /    SIMULATED"),Cyan);
+    Line(32,Future?FString::Printf(TEXT("PREVIEW  +%d h    /    SIMULATED"),View->Preview):FString(TEXT("CARIBBEAN    /    SIMULATED")),Cyan);
     Line(54,FDateTime::FromUnixTimestamp(int64(S.ValidUtc)).ToString(TEXT("%Y-%m-%d   %H:%M:%S UTC")),White);
-    Line(77,FString::Printf(TEXT("%s    %.3f N    %.3f W"),View->Follow?TEXT("SHIP"):TEXT("CHART CENTER"),P.Y,-P.X),Gold);
+    Line(77,FString::Printf(TEXT("%s    %.3f N    %.3f W"),Future?TEXT("FORECAST FIX"):View->Follow?TEXT("SHIP"):TEXT("CHART CENTER"),P.Y,-P.X),Gold);
     if(S.Valid()){
         const auto& R=S.Values;
         const auto Flow=*S.Current;

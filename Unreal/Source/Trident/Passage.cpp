@@ -89,7 +89,7 @@ void AStudyPawn::Advance(double Dt)
 {
     const auto Result=Sim->Advance(Dt,Track.Last().Z);
     if(Result==Trident::Simulation::Stop::Arrival)Notice=TEXT("ARRIVED  /  Colon offshore");
-    if(Result==Trident::Simulation::Stop::Coverage)Notice=TEXT("Coverage ended. Choose G or H.");
+    if(Result==Trident::Simulation::Stop::Coverage)Notice=TEXT("Unsafe route or coverage limit. Paused.");
 }
 
 FVector AStudyPawn::Route(double M) const
@@ -106,12 +106,29 @@ FVector AStudyPawn::Route(double M) const
 void AStudyPawn::PlaceShip()
 {
     if(!Ship||!Problem.IsEmpty())return;
-    const double M=DistanceM()+Sim->Fraction*ThroughWater()*1852/3600;
+    const double M=Sim->SeaMode>=Trident::Front?DistanceM():DistanceM()+Sim->Fraction*ThroughWater()*1852/3600;
+    while(Index>0 && Track[Index].Z>M)--Index;
     while(Index+2<Track.Num() && Track[Index+1].Z<=M)++Index;
+    const bool Active=Sim->SeaMode>=Trident::Front;
     ShipLLH=Route(M);
+    if(Active){
+        const auto& N=Sim->Nav;
+        const auto Fix=Trident::Move(N.Fix,N.Ground*Sim->Fraction);
+        ShipLLH={Fix.Longitude,Fix.Latitude,0};
+        if(N.Manual||N.Blocked){Arrival=-1; LastForecast=-1; Preview=0;}
+        else if(LastForecast<0||Sim->Seconds-LastForecast>=1800||ForecastMode!=Sim->SeaMode||ForecastOrder!=Sim->Speed){
+            Arrival=Sim->Forecast(Preview,PreviewPoint,ForecastFuel);
+            if(Arrival<Sim->Seconds+Preview*3600)Preview=0;
+            ForecastMode=Sim->SeaMode; ForecastOrder=Sim->Speed; LastForecast=Sim->Seconds;
+        }
+    }
     const FVector P=WorldPoint(ShipLLH);
     const FVector Up=(WorldPoint(ShipLLH+FVector(0,0,10))-P).GetSafeNormal();
-    const FVector F=FVector::VectorPlaneProject(WorldPoint(Route(M+240))-WorldPoint(Route(M-240)),Up).GetSafeNormal();
+    FVector F=FVector::VectorPlaneProject(WorldPoint(Route(M+240))-WorldPoint(Route(M-240)),Up).GetSafeNormal();
+    if(Active){
+        const auto Ahead=Trident::Move({ShipLLH.X,ShipLLH.Y},Trident::AxisOf(Sim->Nav.Heading)*100);
+        F=FVector::VectorPlaneProject(WorldPoint({Ahead.Longitude,Ahead.Latitude,0})-P,Up).GetSafeNormal();
+    }
     Observer=FRotator(Elevation,Orbit,0).Vector()*Range;
     UpdateOcean(P,F,Up);
     if(Follow)
@@ -125,6 +142,10 @@ bool AStudyPawn::Store(const FString& File)
 {
     const int32 Nanos=FMath::Clamp(int32(Sim->Fraction*1.e9),0,999999999);
     FString Body=FString::Printf(TEXT("KCP4 %d %lld %d %d %d %d %d %d %lld %d"),Sim->Seconds,Sim->Units,Sim->Speed,Sim->Rate,Sim->SeaMode,Sim->Offset,Trident::Revision,Trident::Seed,(int64)Trident::Epoch,Nanos);
+    if(Sim->SeaMode>=Trident::Front){
+        Body.ReplaceInline(TEXT("KCP4"),TEXT("KCP5"));
+        Body+=TEXT("|"); Body+=UTF8_TO_TCHAR(Sim->Nav.Encode().c_str());
+    }
     FString Temp=File+TEXT(".tmp");
     return FFileHelper::SaveStringToFile(Body+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Body)),*Temp)
         && IFileManager::Get().Move(*File,*Temp,true);
@@ -135,6 +156,16 @@ bool AStudyPawn::Restore(const FString& File)
     FString Body;
     TArray<FString> V;
     if(!FFileHelper::LoadFileToString(Body,*File))return false;
+    Trident::Helm Saved;
+    const bool Dynamic=Body.StartsWith(TEXT("KCP5 "));
+    if(Dynamic){
+        FString Base,Checksum,Header,Data;
+        if(!Body.Split(TEXT(" "),&Base,&Checksum,ESearchCase::CaseSensitive,ESearchDir::FromEnd)||
+           Checksum!=FString::Printf(TEXT("%u"),FCrc::StrCrc32(*Base))||
+           !Base.Split(TEXT("|"),&Header,&Data)||!Saved.Decode(TCHAR_TO_UTF8(*Data)))return false;
+        Header.ReplaceInline(TEXT("KCP5"),TEXT("KCP4"));
+        Body=Header+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Header));
+    }
     const int32 Fields=Body.ParseIntoArray(V,TEXT(" "));
     const bool Old=Fields==6 && V[0]==TEXT("KCP1");
     int32 Mode=0;
@@ -150,9 +181,13 @@ bool AStudyPawn::Restore(const FString& File)
         !Sim->Weather.Query(Sim->Position(D*1852./3600000.),Trident::Epoch+T+Offset+Nanos*1.e-9,Mode,Trident::Revision,true).Valid())return false;
     const FString Payload=Extended?FString::Printf(TEXT("KCP4 %d %lld %d %d %d %d %d %d %lld %d"),T,D,S,K,Mode,Offset,Trident::Revision,Trident::Seed,(int64)Trident::Epoch,Nanos):Old ? FString::Printf(TEXT("KCP1 %d %lld %d %d"),T,D,S,K)
         : FString::Printf(TEXT("%s %d %lld %d %d %d"),*V[0],T,D,S,K,Mode);
-    if(Body!=Payload+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Payload)) || T<0||D<(Current?800LL:1LL)*T||D>(Current?24000LL:24LL)*T||
+    if(Body!=Payload+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Payload)) || T<0||D<0||(!Dynamic&&(D<(Current?800LL:1LL)*T||D>(Current?24000LL:24LL)*T))||
         D>(Track.Last().Z*3600/1852+24)*(Current?1000:1)||S<1||S>24||K<0||K>=6)return false;
+    if(Dynamic&&(Mode<Trident::Front||D>33000LL*T+1||!Sim->Weather.Query(Saved.Fix,Trident::Epoch+Offset+T,Mode).Valid()))return false;
+    LastForecast=-1; Preview=0;
     Sim->Offset=Offset; Probe=Mode>=4; Sim->SeaMode=Mode; Sim->Seconds=T; Sim->Units=Current?D:D*1000; Sim->Speed=S; Sim->Rate=K; Sim->Running=false; Sim->Fraction=Nanos*1.e-9; Index=0;
+    if(Dynamic)Sim->Nav=std::move(Saved);
+    else if(Mode>=Trident::Front)Sim->StartHelm();
     return true;
 }
 

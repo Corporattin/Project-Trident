@@ -4,12 +4,12 @@ This is a deterministic offline scenario for gameplay. Its front, currents, gust
 
 ## Explore the weather
 
-Launch Play.cmd. M selects regional weather at the elapsed voyage time and pauses. The default launch still uses Legacy Auto. In chart view, press 3 and K to place the weather at hour 16 over the central Caribbean. Use L to cycle wind, current, rain and visibility. Arrows point in the direction of travel. The panel displays true wind **from** and surface flow **toward**. Red means faster flow, heavier rain or shorter visual range depending on the layer. The probe samples the gold crosshair in chart view and the ship in follow view. They may be hundreds of kilometres apart.
+Launch Play.cmd. M selects regional weather at the elapsed voyage time and pauses. Regional weather is the default in U3.3. In chart view, press 3 and K to place the weather at hour 16 over the central Caribbean. Use L to cycle wind, current, rain and visibility. Arrows point in the direction of travel. The panel displays true wind **from** and surface flow **toward**. Red means faster flow, heavier rain or shorter visual range depending on the layer. The probe samples the gold crosshair in chart view and the ship in follow view. They may be hundreds of kilometres apart.
 
 * Use Left and Right to shift forcing by an hour without changing your position. K selects hour 16. M realigns forcing to the elapsed voyage. P hides the probe and overlay.
 * To sail into the system, start a fresh passage with M and Space. Use Tab to accelerate on the chart. The ship meets the system near hours 12 to 18. Return to 1x and press V to see local conditions.
 * F selects calm fog, J dry high swell and C clear crosswind. Each selects hour 16. H returns to Legacy. F5 saves and F9 restores paused. Existing weather profiles remain available.
-* Local wave height drives spectral energy, hull response and wave resistance. Wind influences rain direction, spray and ripple strength. Current vectors are available for observation. The existing vessel follows its fixed route. Current compensation, leeway, advecting wakes and full directional wave forcing belong to U3.3. Optical visibility is an environmental input. Radar and ELINT detection are separate future systems.
+* Local wave height drives spectral energy, hull response and wave resistance. Wind influences rain direction, spray and ripple strength. See [U3.3 steering and fuel](Navigation.md) for current compensation, leeway, advecting wakes and directional wave forcing. Optical visibility is an environmental input. Radar and ELINT detection are separate future systems.
 
 ## Model and assumptions
 

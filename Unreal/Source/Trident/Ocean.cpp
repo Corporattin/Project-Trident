@@ -85,7 +85,9 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     // Independent deep-water swell and wind sea. Normalize total variance to (Hs/4)^2.
     const FVector Right=FVector::CrossProduct(Up,F);
     // Fixed tangent axes in Cesium's east-south-up frame, in metres.
-    const FVector Map=P*.01;
+    const auto& N=Sim->Nav;
+    const auto Path=N.WaterPath+(N.Ground-N.Set)*Sim->Fraction;
+    const FVector Map=Regional?FVector(Path.East,-Path.North,0):P*.01;
     if(!Spectrum){
         Spectrum=MakeShared<FSpectralSea>();
         if(Trial){
@@ -96,7 +98,11 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     if(Water)Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
     if(Follow && Ocean && LastOceanTime==Time && LastMode==Sim->SeaMode && LastUnits==Sim->Units && LastSpeed==Sim->Speed && LastOffset==Sim->Offset)return;
     const double Started=Trial && Follow?FPlatformTime::Seconds():0.;
-    Spectrum->Evaluate(Map,F,Right,Time,Hs,Follow);
+    const auto HeadingAxis=Trident::AxisOf(N.Heading);
+    const FVector LocalForward(HeadingAxis.East,-HeadingAxis.North,0);
+    const FVector LocalRight(HeadingAxis.North,HeadingAxis.East,0);
+    const FVector WaveF=Regional?LocalForward:F,WaveR=Regional?LocalRight:Right;
+    Spectrum->Evaluate(Map,WaveF,WaveR,Time,Hs,Follow,Regional?&Air:nullptr);
     if(Trial && Follow && Step>0 && Step%60==0){
         UE_LOG(LogTemp,Display,TEXT("Spectral evolution and FFT %.3f ms"),1000*(FPlatformTime::Seconds()-Started));
     }
@@ -112,14 +118,14 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     const double Wet=L*(Beam+2*Draft)*.86;
     const double Cf=.075/FMath::Square(log10(FMath::Max(1e5,Velocity*L/1.1e-6))-2);
     const double Resistance=.5*Rho*Wet*Velocity*Velocity*(1.26*Cf+.00045+.000023*Hs*Hs);
-    ShaftMW=Resistance*Velocity/.68e6;
+    ShaftMW=Regional?N.MW:Resistance*Velocity/.68e6;
     double Bow=0;
     Heave=0; double LongSlope=0,BeamSlope=0;
     SurfaceZ=0;
     for(const auto& B:Waves)
     {
         SurfaceZ+=B.A*sin(B.Phase);
-        const double Encounter=B.Omega-Velocity*B.X;
+        const double Encounter=B.Omega-Velocity*B.X-(Regional?N.Sway*B.Y:0.);
         Bow+=B.A*sin(B.Phase+B.X*135);
         const double R=Encounter/Rolling;
         auto Response=[&](double Omega){
@@ -184,6 +190,8 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     const double HourAngle=((Air.ValidUtc-Trident::Epoch)/3600.+ShipLLH.X/15.+1./6.-12)*PI/12;
     const FVector Light=Regional?FVector(-sin(HourAngle),.4,FMath::Max(.09,cos(HourAngle))).GetSafeNormal():FVector(.65,-.69,.46+.2*cos(Time/9600)).GetSafeNormal();
     const auto Wind=Air.Wind.value_or(Trident::Flow{0,0});
+    const auto Relative=Wind-N.Ground;
+    const FVector SprayWind(Trident::Dot(Relative,HeadingAxis),Trident::Dot(Relative,{HeadingAxis.North,-HeadingAxis.East}),0);
     const FVector LocalWind=Basis.UnrotateVector(FVector(Wind.East,-Wind.North,0));
     Water->SetVectorParameterValue(TEXT("Climate"),FLinearColor(Air.Cloud.value_or(0),Air.Rain.value_or(0),Air.Visibility.value_or(0)));
     Water->SetVectorParameterValue(TEXT("Airflow"),FLinearColor(LocalWind.X,LocalWind.Y,Air.Daylight));
@@ -191,7 +199,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
     Water->SetVectorParameterValue(TEXT("Weather"),FLinearColor(fmod(Metres,2048.),Time,Impact));
     Water->SetVectorParameterValue(TEXT("Origin"),FLinearColor(ShipLLH.X,ShipLLH.Y,FMath::Clamp((Hs-.45)/5.7,0.,1.)));
-    Water->SetVectorParameterValue(TEXT("SeaFrame"),FLinearColor(Map.X,Map.Y,atan2(F.Y,F.X)));
+    Water->SetVectorParameterValue(TEXT("SeaFrame"),FLinearColor(Map.X,Map.Y,atan2(WaveF.Y,WaveF.X)));
     Water->SetVectorParameterValue(TEXT("LightDir"),FLinearColor(Basis.UnrotateVector(Light)));
     // Reconstruct the last kilometres even after time compression or checkpoint reload.
     double Trail[Width]={};
@@ -199,6 +207,18 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     for(int I=0;I<Edge;I++){
         double Aft=FMath::Max(0.,-XY[I].X-138.);
         if(Aft<=0 || Aft>3000 || Metres<=0)continue;
+        if(Regional){
+            // Integrated water-relative positions carry old foam with the local current.
+            double X0=0,Y0=0;
+            for(auto It=N.Wake.rbegin();It!=N.Wake.rend();++It){
+                const auto Dxy=Path-*It;
+                const double X1=Trident::Dot(Dxy,HeadingAxis),Y1=Trident::Dot(Dxy,{-HeadingAxis.North,HeadingAxis.East});
+                if(X1>=Aft){Trail[I]=FMath::Lerp(Y0,Y1,(Aft-X0)/(X1-X0));break;}
+                X0=X1; Y0=Y1;
+            }
+            Bend=FMath::Max(Bend,FMath::Abs(Trail[I]));
+            continue;
+        }
         double D=Aft;
         FVector Past;
         for(int J=0;J<5;J++){
@@ -216,13 +236,13 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     for(int I=0;I<Grid.Num();I++)
     {
         FVector& Q=Grid[I];
-        const FVector Local=F*XY[I].X+Right*XY[I].Y;
+        const FVector Local=WaveF*XY[I].X+WaveR*XY[I].Y;
         const auto Wave=Spectrum->Sample(Map.X+Local.X,Map.Y+Local.Y,XY[I].Size());
         const double Chop=1.28;
         const FVector Offset(Wave.Offset.X,Wave.Offset.Y,0);
-        Q=FVector(XY[I].X+Chop*(Offset|F),XY[I].Y+Chop*(Offset|Right),Wave.Z.X);
+        Q=FVector(XY[I].X+Chop*(Offset|WaveF),XY[I].Y+Chop*(Offset|WaveR),Wave.Z.X);
         const FVector Gradient(Wave.Gradient.X,Wave.Gradient.Y,0);
-        Slope[I]=FVector2D(Gradient|F,Gradient|Right)/FMath::Clamp(1.-Chop*Wave.Z.Y,.48,1.5);
+        Slope[I]=FVector2D(Gradient|WaveF,Gradient|WaveR)/FMath::Clamp(1.-Chop*Wave.Z.Y,.48,1.5);
         const double Aft=FMath::Max(0.,140-Q.X);
         const double Shift=Trail[I%Width];
         const double Side=FMath::Abs(Q.Y-Shift);
@@ -243,7 +263,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     // All droplets share a short sampled history of bow encounters.
     double History[33]={};
     for(const auto& B:Waves){
-        const double PhaseStep=.05*(B.Omega-Velocity*B.X);
+        const double PhaseStep=.05*(B.Omega-Velocity*B.X-(Regional?N.Sway*B.Y:0.));
         double C=cos(PhaseStep),S=sin(PhaseStep);
         double X=B.A*cos(B.Phase+135*B.X),Y=B.A*sin(B.Phase+135*B.X);
         for(double& Value:History){
@@ -261,15 +281,15 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         double Energy=FMath::Clamp((Launch-Heave-135*LongSlope+.4)/2.8,0.,1.)*FMath::Min(Velocity/9.,1.);
         double Z=Launch+Age*((4+Rand.FRand()*9)*Energy-4.905*Age);
         FVector C(135-Rand.FRand()*18-Age*Velocity,Side*(10+Age*(5+12*Rand.FRand()))+Age*Age*2,Z);
-        if(Regional)C+=LocalWind*(.27*Age*Age);
+        if(Regional)C+=SprayWind*(.27*Age*Age);
         double Size=(.04+.21*Rand.FRand())*Energy*(1-.5*Age);
         if(Z<0||Size<.04)continue;
-        int N=Drops.Num();
+        int StartDrop=Drops.Num();
         for(FVector V : {FVector(-1,0,0),FVector(1,Side,0),FVector(0,0,1.7)}){
             Drops.Add((C+V*Size)*100);
             Spray.Emplace(-2,Age);
         }
-        Indices.Append({N,N+1,N+2});
+        Indices.Append({StartDrop,StartDrop+1,StartDrop+2});
     }
     if(Drops.Num())Ocean->CreateMeshSection(1,Drops,Indices,{},{},{},Spray,{},{},{},false);
     else if(Ocean->GetNumSections()>1)Ocean->ClearMeshSection(1);

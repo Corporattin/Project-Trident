@@ -88,6 +88,7 @@ void AStudyPawn::BeginPlay()
     Terrain->FinishSpawning(Placement);
     Eye = bSmoke ? Kingston : Basin;
     InitTrip();
+    if(!Trial&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
     FrameLocation();
     UE_LOG(LogTemp, Display, TEXT("TRIDENT WGS84 round trip passed. Local terrain %s"), *File);
 }
@@ -129,12 +130,18 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     if (!PC) return;
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
     const FString File=FPaths::ProjectSavedDir()/(FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
-    if(Press(EKeys::SpaceBar)) { Sim->Running=!Sim->Running; Notice=Sim->Running?TEXT("Following passage plan"):TEXT("Space to continue"); }
+    if(Press(EKeys::SpaceBar)) { Sim->Running=!Sim->Running; Notice=Sim->Running?TEXT("Voyage underway"):TEXT("Space to continue"); }
     if(Press(EKeys::Tab)) Sim->Rate=(Sim->Rate+1)%6;
     if(Press(EKeys::Up)) Sim->Speed=FMath::Min(24,Sim->Speed+1);
     if(Press(EKeys::Down)) Sim->Speed=FMath::Max(1,Sim->Speed-1);
     if(Press(EKeys::F5)) Notice=Store(File)?TEXT("Checkpoint saved"):TEXT("Save failed");
     if(Press(EKeys::F9)) Notice=Restore(File)?TEXT("Restored paused"):TEXT("No valid save");
+    if(Sim->SeaMode>=Trident::Front){
+        auto& N=Sim->Nav;
+        if(Press(EKeys::T)){N.Manual=!N.Manual; N.Order=N.Heading; LastForecast=-1; Preview=0;}
+        if(N.Manual)N.Order=fmod(360+N.Order+5*(int(Press(EKeys::Period))-int(Press(EKeys::Comma))),360.);
+        if(!Follow&&Press(EKeys::Y)){Preview=(Preview+3)%27;LastForecast=-1;}
+    }
     if(Press(EKeys::H)){Sim->SeaMode=Sim->SeaMode>=4?0:(Sim->SeaMode+1)%4; Sim->Offset=0; Notice=TEXT("Legacy sea preset");}
     if(Press(EKeys::P)) Probe=!Probe;
     if(Press(EKeys::B))SelectWeather(Trident::Buoy,108*3600);
@@ -257,6 +264,22 @@ void AStudyHUD::DrawHUD()
         FVector P=Point(View->ShipLLH);
         DrawRect(Panel,P.X-8,P.Y-8,16,16);
         DrawRect(Ink,P.X-5,P.Y-5,10,10);
+        if(View->Sim->SeaMode>=Trident::Front){
+            const auto& H=View->Sim->Nav;
+            auto Arrow=[&](double Degrees,double Size,FLinearColor Tint){
+                auto Fix=Trident::Move(H.Fix,Trident::AxisOf(Degrees)*1000);
+                const auto D=(Point({Fix.Longitude,Fix.Latitude,0})-P).GetSafeNormal2D();
+                const auto Tip=P+D*Size;
+                DrawLine(P.X,P.Y,Tip.X,Tip.Y,Tint,2);
+                for(int Sign:{-1,1})DrawLine(Tip.X,Tip.Y,Tip.X-7*D.X+Sign*4*D.Y,Tip.Y-7*D.Y-Sign*4*D.X,Tint,2);
+            };
+            Arrow(Trident::BearingOf(H.Ground),70,Gold);
+            Arrow(H.Heading,45,Ink);
+            if(View->Preview){
+                const auto Pt=Point({View->PreviewPoint.Longitude,View->PreviewPoint.Latitude,0});
+                DrawRect(Gold,Pt.X-5,Pt.Y-5,10,10);
+            }
+        }
     }
     const int32 I=View->Index;
     const double Left=FMath::Max(0.,T.Last().Z-View->DistanceM())/1852.;
@@ -264,7 +287,25 @@ void AStudyHUD::DrawHUD()
     DrawRect(Panel,18,18,395,157);
     DrawText(TEXT("TRIDENT    /    KINGSTON   >   COLON"),Ink,34,30,nullptr,1.25);
     DrawText(FString::Printf(TEXT("MV Meridian     %s   %dx    |    Leg %d / 4"),Left<=0?TEXT("ARRIVED"):View->Sim->Running?TEXT("UNDERWAY"):TEXT("PAUSED"),Trident::Rates[View->Sim->Rate],View->Legs[I]),Gold,34,58);
-    DrawText(FString::Printf(TEXT("%.1f / %d kn    %03.0f deg    %.1f NM    ETA %.1f h"),Left>0?View->ThroughWater():0.,View->Sim->Speed,View->Bearings[I],Left,Left/View->ThroughWater()),FLinearColor::White,34,81);
+    if(View->Sim->SeaMode>=Trident::Front){
+        using namespace Trident;
+        const auto& H=View->Sim->Nav;
+        const bool Valid=View->Arrival>0 && Left>0;
+        const FString Eta=Valid?FString::Printf(TEXT("ETA  %.2f h"),FMath::Max(0,View->Arrival-View->Sim->Seconds)/3600.):FString(TEXT("ETA  --"));
+        DrawText(FString::Printf(TEXT("%.1f NM left    %d kn ordered    %s"),Left,View->Sim->Speed,*Eta),Ink,34,81);
+        DrawRect(Panel,18,View->Follow?248:218,395,216);
+        const float Y0=View->Follow?256:226;
+        auto Row=[&](int J,FString Text,FLinearColor Color){DrawText(Text,Color,34,Y0+J*22);};
+        Row(0,H.Manual?FString::Printf(TEXT("HOLD HEADING   %05.1f T    , / .   Adjust"),H.Order):H.Blocked?FString(TEXT("TRACK INFEASIBLE")):FString(TEXT("HOLD TRACK    T   Switch steering")),Gold);
+        Row(1,FString::Printf(TEXT("HDG  %05.1f T      STW  %.2f kn"),H.Heading,H.Speed/Knot),Ink);
+        Row(2,FString::Printf(TEXT("COG  %05.1f T      SOG  %.2f kn    XTE  %+.0f m"),BearingOf(H.Ground),Length(H.Ground)/Knot,H.Cross),Gold);
+        Row(3,FString::Printf(TEXT("Set %03.0f T   %.2f kn    Along track  %+.2f kn"),BearingOf(H.Set),Length(H.Set)/Knot,H.Along/Knot),Ink);
+        Row(4,FString::Printf(TEXT("Apparent wind   %.1f kn   from %03.0f relative"),Length(H.Apparent)/Knot,fmod(720+BearingOf(H.Apparent*(-1))-H.Heading,360.)),Ink);
+        Row(5,FString::Printf(TEXT("Drag    Waves %.0f kN     Air %+.0f kN"),H.WaveKN,H.AirKN),FLinearColor::White);
+        Row(6,FString::Printf(TEXT("Fuel   %.0f kg/h    Used   %.2f t"),H.KgHour,H.Fuel*.001),FLinearColor::White);
+        Row(7,Valid?FString::Printf(TEXT("Forecast total %.2f t    Age %d min"),View->ForecastFuel*.001,(View->Sim->Seconds-View->LastForecast)/60):FString(TEXT("Voyage forecast unavailable")),Gold);
+        Row(8,View->Follow?TEXT("V   View route forecast"):TEXT("Y   Preview route +3 h steps    /    T   Helm"),Ink);
+    }else DrawText(FString::Printf(TEXT("%.1f / %d kn    %03.0f deg    %.1f NM    ETA %.1f h"),Left>0?View->ThroughWater():0.,View->Sim->Speed,View->Bearings[I],Left,Left/View->ThroughWater()),FLinearColor::White,34,81);
     DrawText(FString::Printf(TEXT("%s    %.4f N   %.4f W"),*FTimespan::FromSeconds(View->Sim->Seconds).ToString(),View->ShipLLH.Y,-View->ShipLLH.X),Ink,34,103);
     DrawRect(FLinearColor(.1,.2,.25),34,128,352,4);
     DrawRect(Ink,34,128,352*(1-Left*1852/T.Last().Z),4);

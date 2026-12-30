@@ -34,9 +34,16 @@ bool AStudyPawn::LoadEnvironment()
 void AStudyPawn::SelectWeather(int Mode,int Elapsed)
 {
     Sim->Running=false;
+    const bool Init=Sim->SeaMode<Trident::Front||Sim->Seconds==0;
+    LastForecast=-1; Preview=0;
     Sim->SeaMode=Mode;
     Sim->Offset=Elapsed-Sim->Seconds;
+    if(Mode>=Trident::Front && !Init){
+        const auto Air=Sim->At(Sim->Nav.Fix,Sim->Seconds);
+        if(Air.Valid()&&Sim->DistanceM()<Track.Last().Z)Sim->Navigate(0);
+    }
     if(Elapsed==239*3600)Sim->Fraction=0;
+    if(Mode>=Trident::Front && Init)Sim->StartHelm();
     Probe=true;
     Notice=TEXT("Weather set   /   Space to continue");
 }
@@ -44,6 +51,7 @@ void AStudyPawn::SelectWeather(int Mode,int Elapsed)
 Trident::Sample AStudyPawn::ProbeSample() const
 {
     const FVector Point=Follow?ShipLLH:Eye;
+    if(!Follow&&Preview&&Sim->SeaMode>=Trident::Front)return Sim->At(PreviewPoint,Sim->Seconds+Preview*3600);
     return Sim->At({Point.X,Point.Y},Sim->Seconds+Sim->Fraction);
 }
 

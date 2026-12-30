@@ -89,7 +89,8 @@ Sample ReplayProvider::Query(GeoPoint P,double Utc,int Mode,int Version,bool Tai
 
 int Simulation::MilliKnots() const
 {
-    const GeoPoint Point=SeaMode>=Front?Position(DistanceM()):GeoPoint{0,0};
+    if(SeaMode>=Front)return int(std::round(1000*Nav.Speed/Knot));
+    const GeoPoint Point{0,0};
     const double H=At(Point,Seconds).Values.Hs;
     const double Excess=std::max(0.,H*H-.38*.38);
     return int(std::round(1000.*Speed*std::pow((1+.0017*Excess)/(1+.0105*Excess),1./3.)));
@@ -101,12 +102,9 @@ Simulation::Stop Simulation::Advance(double Dt,double EndM)
     Fraction+=Dt*Rates[Rate];
     while(Fraction>=1 && DistanceM()<EndM){
         if(SeaMode==Buoy&&Seconds+Offset>=239*3600)break;
-        const int Delta=MilliKnots();
-        if(SeaMode>=Front && (!At(Position(DistanceM()),Seconds).Valid()||
-            !At(Position((Units+Delta)*1852./3600000.),Seconds+1).Valid())){
-            Running=false; Fraction=0; return Stop::Coverage;
-        }
-        Units+=Delta;
+        if(SeaMode>=Front){
+            if(!Navigate(1)){Running=false; Fraction=0; return Stop::Coverage;}
+        }else Units+=MilliKnots();
         ++Seconds;
         Fraction-=1;
     }

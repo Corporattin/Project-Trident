@@ -1,8 +1,12 @@
 # Coastal Watch | alpha handoff
 
+## U3.3 | Navigation and fuel
+
+[Controls, model and results](Unreal/Navigation.md). The Unreal game now starts paused in regional hold-track mode. Space departs, T toggles hold heading and Y previews the route. The hour-16 restart reached Colon in 108,887 seconds with 108.14 t consumed. The weather scenario and propulsion coefficients remain fictional. Next is U3.4 merchant schedules and identity.
+
 ## U3.2 | Regional weather
 
-[Controls and verification](Unreal/Regional.md). Press M then Space for the regional voyage. L cycles chart layers. Unreal reached Colon in 111,196 simulated seconds across a restart. Wind and waves affect the ship. Next is U3.3 for current-driven navigation and drift.
+[Controls and verification](Unreal/Regional.md). Press M then Space for the regional voyage. L cycles chart layers. Unreal reached Colon in 111,196 simulated seconds across a restart. Wind and waves affect the ship.
 
 ## U3.0 and U3.1 | Offline replay
 

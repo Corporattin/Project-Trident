@@ -19,6 +19,7 @@ FSpectralSea::FSpectralSea()
         if(I<N/2)Roots[I]=FVector2f(cos(Tau*I/N),sin(Tau*I/N));
     }
     FRandomStream Random(Trident::Seed);
+    FRandomStream RegionalSeed(271918);
     // Independent directional JONSWAP-shaped systems, SI units. Convert
     // S(omega) d-omega d-theta into density on a Cartesian k lattice.
     auto Init=[&](FLayer& Layer,double Span,double Period,double Direction,double Spread,
@@ -33,6 +34,9 @@ FSpectralSea::FSpectralSea()
             if(Radius==0 || Radius>Span/MinLength || Radius<Span/MaxLength)continue;
             const double K=Tau*Radius/Span, Omega=sqrt(9.81*K);
             const double Alignment=(X*cos(Direction)+Y*sin(Direction))/Radius;
+            auto IndexOf=[](int A,int B){return ((B+N)%N)*N+(A+N)%N;};
+            const double Scatter=sqrt(-log(FMath::Max(1.e-8,double(RegionalSeed.FRand()))));
+            Layer.Candidates.Add({IndexOf(X,Y),IndexOf(-X,-Y),Tau*X/Span,Tau*Y/Span,K,Omega,Tau*RegionalSeed.FRand(),Scatter});
             if(Alignment<=0)continue;
             const double Directional=pow(Alignment,Spread);
             if(Directional<.002)continue;
@@ -79,7 +83,7 @@ void FSpectralSea::Transform(TArray<FSample>& Field) const
     }
 }
 
-void FSpectralSea::Evaluate(FVector Map,FVector Forward,FVector Right,double Time,double Height,bool Render)
+void FSpectralSea::Evaluate(FVector Map,FVector Forward,FVector Right,double Time,double Height,bool Render,const Trident::Sample* Air)
 {
     Waves.Reset();
     const double Rough=FMath::Clamp(Height/6.4,0.,1.);
@@ -87,9 +91,33 @@ void FSpectralSea::Evaluate(FVector Map,FVector Forward,FVector Right,double Tim
     for(int L=0;L<3;L++){
         FLayer& Layer=Layers[L];
         if(Render)FMemory::Memzero(Layer.Field.GetData(),N*N*sizeof(FSample));
-        for(const FMode& M:Layer.Modes){
+        const auto& Modes=Air?Layer.Candidates:Layer.Modes;
+        double Scale=Height*sqrt(Energy[L]);
+        if(Air){
+            // Reweight the same bins in place. Neither a turn nor a wind shift resets phase.
+            const double Period=L==0?Air->SwellPeriod:L==1?Air->Values.Period:3.1;
+            const auto From=Trident::AxisOf(L?Air->Values.WaveFrom:Air->SwellFrom);
+            const double Spread=L==0?16.:L==1?5.+.4*Period:4.;
+            double Sum=0;
+            Layer.Amplitudes.Reset(Modes.Num());
+            for(const auto& M:Modes){
+                const double C=(-M.X*From.East+M.Y*From.North)/M.K;
+                double A=0;
+                if(C>0){
+                    const double R=M.Omega*Period/Tau;
+                    const double Bump=exp(-.5*FMath::Square((R-1)/(R<1?.07:.09)));
+                    const double Density=pow(R,-5)*exp(-1.25*pow(R,-4))*pow(3.3,Bump);
+                    A=M.Weight*sqrt(Density*pow(C,Spread)*M.Omega)/M.K;
+                }
+                Layer.Amplitudes.Add(A); Sum+=A*A;
+            }
+            Scale=(L?Air->WindSeaHs*sqrt(L==1?.97:.03):Air->SwellHs)/sqrt(FMath::Max(1.e-24,8*Sum));
+        }
+        int Id=0;
+        for(const FMode& M:Modes){
             const double Phase=M.Seed-M.Omega*Time;
-            const double Amp=M.Weight*Height*sqrt(Energy[L]);
+            const double Amp=(Air?Layer.Amplitudes[Id++]:M.Weight)*Scale;
+            if(Amp<1.e-9)continue;
             const FVector K(M.X,M.Y,0);
             // Motion solver uses sine convention, mesh uses real cosine coefficients.
             Waves.Add({K|Forward,K|Right,Phase+(K|Map)+Tau*.25,Amp,M.Omega});
@@ -100,8 +128,8 @@ void FSpectralSea::Evaluate(FVector Map,FVector Forward,FVector Right,double Tim
             const FVector2f Rev(D.X,-D.Y);
             const FVector2f H=Rev*float(M.X)+TimesI(Rev)*float(M.Y);
             const FVector2f Conj(C.X,-C.Y);
-            Layer.Field[M.Bin]={C+D*float(M.K),G/float(M.K),G};
-            Layer.Field[M.Mirror]={Conj+TimesI(Conj)*float(M.K),H/float(M.K),H};
+            Layer.Field[M.Bin]=Layer.Field[M.Bin]+FSample{C+D*float(M.K),G/float(M.K),G};
+            Layer.Field[M.Mirror]=Layer.Field[M.Mirror]+FSample{Conj+TimesI(Conj)*float(M.K),H/float(M.K),H};
         }
         if(Render)Transform(Layer.Field);
     }
@@ -153,6 +181,28 @@ bool FSpectralSea::Verify()
                FMath::Abs(Dy-S.Offset.Y)>1.e-4||FMath::Abs(Gx-S.Gradient.X)>1.e-4||
                FMath::Abs(Gy-S.Gradient.Y)>1.e-4)return false;
         }
+    }
+    // With no swell, reverse the wind and shift the peak while retaining every phase seed.
+    Trident::Sample TestSea;
+    TestSea.WindSeaHs=2.;
+    TestSea.SwellPeriod=12;
+    double Previous=0;
+    for(int J:{0,1}){
+        TestSea.Values.WaveFrom=J?270:90;
+        TestSea.Values.Period=J?8:5;
+        Evaluate(FVector::ZeroVector,FVector::ForwardVector,FVector::RightVector,17.25,2,true,&TestSea);
+        double Direction=0,Frequency=0,Energy=0;
+        for(const auto& Mode:Waves){
+            Direction+=Mode.X*Mode.A*Mode.A;
+            Frequency+=Mode.Omega*Mode.A*Mode.A;
+            Energy+=Mode.A*Mode.A;
+        }
+        if(fabs(8*Energy-4)>1.e-6||(J?Direction<=0:Direction>=0)||(J&&Frequency>=Previous))return false;
+        Previous=Frequency;
+        const auto Center=Sample(0,0,0);
+        double Direct=0;
+        for(const auto& Mode:Waves)Direct+=Mode.A*sin(Mode.Phase);
+        if(fabs(Direct-Center.Z.X)>1.e-4)return false;
     }
     return true;
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "MarineEnvironment.h"
 
 // Simulation coordinates are fixed east/south metres. Each field packs two
 // real inverse transforms into a complex one: (height, convergence),
@@ -20,7 +21,7 @@ public:
     };
     TArray<FWave> Waves;
     FSpectralSea();
-    void Evaluate(FVector Map,FVector Forward,FVector Right,double Time,double Height,bool Render);
+    void Evaluate(FVector Map,FVector Forward,FVector Right,double Time,double Height,bool Render,const Trident::Sample* Air=nullptr);
     FSample Sample(double X,double Y,double Radius) const;
     bool Verify();
 private:
@@ -33,7 +34,8 @@ private:
     struct FLayer
     {
         double Span;
-        TArray<FMode> Modes;
+        TArray<FMode> Modes, Candidates;
+        TArray<double> Amplitudes;
         TArray<FSample> Field;
         FSample Lookup(double X,double Y) const;
     };

@@ -10,7 +10,8 @@ def read(name):
         assert image.size==(1280,800)
         return np.asarray(image.convert('RGB'),dtype=np.int16)
 def scene(name):
-    return read(name)[330:720,:,:]
+    # Keep the navigation panel (x < 413, y < 464) out of scene contrast.
+    return read(name)[330:720,420:,:]
 
 replay=np.abs(scene('Field4')-scene('RegionalResume')).mean()
 fog,clear=scene('Field5'),scene('Field6')

@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <deque>
+#include <string>
 #include <memory>
 #include <vector>
 #include <cstdint>
@@ -44,6 +46,27 @@ public:
     Sample Query(GeoPoint Position,double Utc,int Mode,int Version=Revision,bool Tail=false) const;
 };
 
+constexpr double Knot=1852./3600.;
+inline Flow operator+(Flow A, Flow B){return {A.East+B.East,A.North+B.North};}
+inline Flow operator-(Flow A, Flow B){return {A.East-B.East,A.North-B.North};}
+inline Flow operator*(Flow A,double B){return {A.East*B,A.North*B};}
+double Dot(Flow A,Flow B);
+double Length(Flow A);
+double BearingOf(Flow A);
+Flow AxisOf(double Degrees);
+GeoPoint Move(GeoPoint P,Flow Metres);
+struct Helm
+{
+    GeoPoint Fix{};
+    Flow WaterPath{},Ground{},Apparent{},Set{};
+    double Heading=0,Order=0,Speed=0,Sway=0,Cross=0,Along=0;
+    double MW=0,KgHour=0,Fuel=0,WaveKN=0,AirKN=0;
+    bool Manual=false,Blocked=false;
+    std::deque<Flow> Wake;
+    std::string Encode() const;
+    bool Decode(const std::string& Text);
+    void Drive(const Sample& Air,double Course,double Command,double Dt);
+};
 struct Simulation
 {
     ReplayProvider Weather;
@@ -57,6 +80,10 @@ struct Simulation
     double DistanceM() const {return Units*1852.0/3600000;}
     double Utc(double Time) const {return Epoch+Offset+Time;}
     Sample At(GeoPoint Point,double Time) const {return Weather.Query(Point,Utc(Time),SeaMode,Revision,true);}
+    Helm Nav;
+    void StartHelm();
+    bool Navigate(int Dt);
+    int Forecast(int PreviewHour,GeoPoint& Point,double& FuelKg) const;
     int MilliKnots() const;
     enum class Stop { None, Arrival, Coverage };
     Stop Advance(double Dt,double EndM);

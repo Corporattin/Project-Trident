@@ -50,7 +50,9 @@ public:
     bool CheckEnvironment();
     void WeatherStep();
     bool FieldTrial=false;
-    int Overlay=0;
+    int Overlay=0, Preview=0, Arrival=-1, LastForecast=-1, ForecastMode=-1, ForecastOrder=-1;
+    double ForecastFuel=0;
+    Trident::GeoPoint PreviewPoint{};
     void FieldStep();
     void SelectWeather(int Mode,int Elapsed);
     Trident::Sample ProbeSample() const;
