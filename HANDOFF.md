@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## U3 | Planning only
+
+[U3 plan](Unreal/U3.md). Start with U3.0 and U3.1. Keep KCP3 compatibility, export reference weather and add a UTC chart probe. The atlas squall interval is six minutes. No U3 runtime work has shipped.
+
 ## Pre-U3 | Spectral ocean
 
 [Implementation, verification and controls](Unreal/Ocean.md). The ship view uses three CPU inverse FFT grids with 1,809 traveling modes. The chart skips surface generation. The Unreal trial checks FFT output against direct sums and verifies energy. Calm and storm samples measured 0.370 m and 6.331 m at an 18-knot order. Use Unreal/Setup.ps1, Check.ps1, TripCheck.ps1 and Capture.ps1. The latter records 720 HUD-free Spectrum frames at 24 simulated fps. The solver assumes deep water. Shallow-water propagation and calibrated hull response remain open.
