@@ -1,7 +1,8 @@
 # Living Caribbean acceptance tracker
 
 - [x] U2 · Add [open-water waves, hull response and speed-sensitive wakes](Unreal/Ocean.md).
-- [ ] Extend sea view to coastal scenery, world-fixed swell and persistent turning wakes.
+- [x] U2b [Ship camera, coast, geographic swell, curved wakes, weather, spray and merchant response](Unreal/Ocean.md).
+- [ ] Calibrate propulsion and motion against vessel data and improve nearshore resolution.
 
 ## First priority · Earth and civilian operations
 

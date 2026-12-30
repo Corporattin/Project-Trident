@@ -1,4 +1,4 @@
-"""Run after TripCheck.ps1. Optional --clip checks the 240-frame Unreal capture."""
+"""Run after TripCheck.ps1. Optional --clip checks the 480-frame Unreal capture."""
 from pathlib import Path
 import sys
 import numpy as np
@@ -21,11 +21,12 @@ error=np.abs(shot('Transit')-shot('Resume')).mean()
 print('Stern white fraction at 18 and 4 kn',fast,slow,'replay mean channel error',error)
 assert error<2
 if '--clip' in sys.argv:
-    last=shot('Ocean001')
-    changes=[]
-    for i in range(2,241):
-        frame=shot(f'Ocean{i:03d}')
-        changes.append(np.abs(frame-last).mean())
-        last=frame
-    print('Adjacent mean channel change',min(changes),max(changes))
-    assert min(changes)>0 and max(changes)<3*np.median(changes)
+    for start in (1,121,241,361):
+        last=shot(f'U2b{start:03d}')
+        changes=[]
+        for i in range(start+1,start+120):
+            frame=shot(f'U2b{i:03d}')
+            changes.append(np.abs(frame-last).mean())
+            last=frame
+        print(start,'Adjacent mean channel change',min(changes),np.median(changes),max(changes))
+        assert min(changes)>0 and max(changes)<3*np.median(changes)

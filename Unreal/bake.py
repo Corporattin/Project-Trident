@@ -39,6 +39,12 @@ def glb(name,vertices,rgba,indices):
     raw=struct.pack('<4sIIII',b'glTF',2,28+len(data)+len(header),len(header),0x4E4F534A)
     (dest/name).write_bytes(raw+header+struct.pack('<I4s',len(data),b'BIN\0')+data)
 
+# Keep a compact land grid for the ship camera, which has its own moving water.
+with (dest.parent/'Coasts.dat').open('wb') as coast:
+    for west,north in [(-80,20),(-85,10),(-80,10),(-80,15),(-85,15)]:
+        coast.write(struct.pack('<ii',west,north))
+        coast.write(grid(west,north).astype('<i2').tobytes())
+
 tiles=[]
 for north in [20,15,10]:
     for west in [-90,-85,-80,-75,-70]:

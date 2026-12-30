@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## U2b | Unreal voyage
+
+[Controls and assumptions](Unreal/Ocean.md). Play.cmd launches Unreal. V switches to ship view, Space runs, H cycles conditions, WASD or right drag orbit, Q/E or wheel zoom. U2b verification uses Unreal only. Setup.ps1 builds TridentEditor, Check.ps1 checks three Cesium views, TripCheck.ps1 runs a fresh voyage and a separate resume process, and test_ocean.py reads their rendered frames. One-hour calm and storm estimates measured 0.387 and 6.521 m. The 480-frame capture uses four separate shots at 24 simulated fps. The coast is low resolution and shaft power is advisory.
+
 ## U2 · Unreal ocean
 
 [Ocean controls, tests and limits](Unreal/Ocean.md). Play.cmd starts Unreal. Use V, Space, H and 1x. The two-process voyage, three survey views and 34 Godot regression checks passed. One-hour calm and storm samples measured 0.380 and 6.397 m significant height. The clip and image checks passed. Open work includes geographic wave directions, shore blending and a persistent wake through turns.

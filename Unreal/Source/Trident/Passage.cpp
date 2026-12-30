@@ -92,20 +92,31 @@ void AStudyPawn::Advance(double Dt)
     }
 }
 
+FVector AStudyPawn::Route(double M) const
+{
+    int I=Index;
+    while(I>0 && Track[I].Z>M)--I;
+    while(I+2<Track.Num() && Track[I+1].Z<=M)++I;
+    const FVector A=Track[I],B=Track[I+1];
+    FVector L=FMath::Lerp(A,B,FMath::Clamp((M-A.Z)/(B.Z-A.Z),0.,1.));
+    L.Z=0;
+    return L;
+}
+
 void AStudyPawn::PlaceShip()
 {
     if(!Ship||!Problem.IsEmpty())return;
-    while(Index+2<Track.Num() && Track[Index+1].Z<=DistanceM())++Index;
-    const FVector A=Track[Index], B=Track[Index+1];
-    ShipLLH=FMath::Lerp(A,B,FMath::Clamp((DistanceM()-A.Z)/(B.Z-A.Z),0.,1.));
-    ShipLLH.Z=0;
+    const double M=DistanceM()+Fraction*Speed*1852/3600;
+    while(Index+2<Track.Num() && Track[Index+1].Z<=M)++Index;
+    ShipLLH=Route(M);
     const FVector P=WorldPoint(ShipLLH);
     const FVector Up=(WorldPoint(ShipLLH+FVector(0,0,10))-P).GetSafeNormal();
-    const FVector F=(WorldPoint(FVector(B.X,B.Y,0))-WorldPoint(FVector(A.X,A.Y,0))).GetSafeNormal();
+    const FVector F=FVector::VectorPlaneProject(WorldPoint(Route(M+240))-WorldPoint(Route(M-240)),Up).GetSafeNormal();
+    Observer=FRotator(Elevation,Orbit,0).Vector()*Range;
     UpdateOcean(P,F,Up);
     if(Follow)
     {
-        const FVector Offset=(-F*240+FVector::CrossProduct(Up,F)*316+Up*128)*100;
+        const FVector Offset=(F*Observer.X+FVector::CrossProduct(Up,F)*Observer.Y+Up*Observer.Z)*100;
         SetActorLocationAndRotation(P+Offset,FRotationMatrix::MakeFromXZ(-Offset,Up).Rotator());
     }
 }
@@ -147,17 +158,43 @@ void AStudyPawn::TrialStep()
     {
         if(Step==0)
         {
-            Follow=true; Seconds=57600; Units=Seconds*18;
+            Follow=true; Seconds=120; Units=Seconds*18;
             Running=true; Rate=0; Notice=TEXT("Caribbean passage    /    Heavy swell");
             ReadyAt=Now; ++Step; return;
         }
         if(Now-ReadyAt<3||FScreenshotRequest::IsScreenshotRequested())return;
-        if(Step>240)
+        if(Step>480)
         {
             FPlatformMisc::RequestExit(false);return;
         }
+        const int Scene=(Step-1)/120;
+        const double T=((Step-1)%120)/120.;
+        if((Step-1)%120==0){
+            const int Times[]={120,100181,57600,57607};
+            Index=0; Fraction=0; Seconds=Times[Scene]; Units=Seconds*18;
+            SeaMode=Scene<2?0:3;
+            // Find a naturally occurring impact in the first storm minute.
+            if(Scene==2){
+                Follow=false;
+                double Peak=0;
+                int Best=57600;
+                for(int J=57600;J<57660;J++){
+                    Seconds=J; Units=J*18;
+                    PlaceShip();
+                    if(Impact>Peak){Best=J; Peak=Impact;}
+                }
+                Follow=true; Index=0;
+                Seconds=Best-2; Units=Seconds*18;
+            }
+        }
+        if(Scene==0){Orbit=-4+34*T;Elevation=5;Range=375-70*T;}
+        if(Scene==1){Orbit=22-22*T;Elevation=38-12*T;Range=540;}
+        if(Scene==2){Orbit=55+49*T;Elevation=8;Range=275;}
+        if(Scene==3){Orbit=125+37*T;Elevation=16+8*T;Range=360+80*T;}
+        if(Scene==2 && Step%12==0)UE_LOG(LogTemp,Display,TEXT("Bow impact %.2f"),Impact);
+        Notice=Scene==0?TEXT("Kingston departure"):Scene==1?TEXT("Turn toward Colon"):TEXT("Caribbean storm");
         Advance(1./24);
-        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Ocean%03d.png"),Step),false,false);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("U2b%03d.png"),Step),false,false);
         ++Step;
         return;
     }
@@ -205,9 +242,28 @@ void AStudyPawn::TrialStep()
     }
     if(!Resume && Step==8)
     {
-        Follow=false;
+        const double LowPower=ShaftMW;
+        ReadControls(1,EKeys::D);
+        ReadControls(5,EKeys::Q);
+        ReadControls(5,EKeys::W);
+        if(Orbit<160||Range!=175||Elevation!=86){Problem=TEXT("Orbit or zoom limit failed");return;}
+        ReadControls(5,EKeys::E);
+        ReadControls(5,EKeys::S);
+        if(Range!=1800||Elevation!=2){Problem=TEXT("Reverse camera limit failed");return;}
         Speed=18;
-        double CalmRoll=0;
+        PlaceShip();
+        const double StormPower=ShaftMW;
+        SeaMode=1;
+        PlaceShip();
+        if(StormPower<=ShaftMW||ShaftMW<=LowPower||!Coast||!Coast->GetNumSections())
+        {Problem=TEXT("Resistance or terrain failed");return;}
+        Seconds=100181; Units=Seconds*18;
+        PlaceShip();
+        if(Bend<100){Problem=TEXT("Wake lost previous course");return;}
+        UE_LOG(LogTemp,Display,TEXT("U2b orbit, coast, wake, resistance passed %.2f MW storm"),StormPower);
+        Index=0;
+        Follow=false;
+        double CalmRoll=0, PeakImpact=0;
         for(int Mode : {1,3})
         {
             SeaMode=Mode;
@@ -217,6 +273,7 @@ void AStudyPawn::TrialStep()
                 Seconds=57600+J;
                 Units=Seconds*18;
                 PlaceShip();
+                PeakImpact=FMath::Max(PeakImpact,Impact);
                 Sum+=SurfaceZ;
                 Squares+=SurfaceZ*SurfaceZ;
                 Rolls+=Roll*Roll; Pitches+=Pitch*Pitch; Heaves+=Heave*Heave;
@@ -227,6 +284,7 @@ void AStudyPawn::TrialStep()
             {Problem=TEXT("Sea response failed");return;}
             CalmRoll=Rolls;
         }
+        if(PeakImpact<.9){Problem=TEXT("No substantial bow impact");return;}
         if(!Restore(File)||SeaMode!=0){Problem=TEXT("Sea mode restore failed");return;}
         PlaceShip();
     }

@@ -60,6 +60,16 @@ public:
     int32 SeaMode=0, LastMode=-1, LastSpeed=-1;
     double LastOceanTime=-1;
     int64 LastUnits=-1;
+    UPROPERTY()
+    TObjectPtr<class UMaterialInstanceDynamic> Water;
+    UPROPERTY()
+    TObjectPtr<class UProceduralMeshComponent> Coast;
+    UPROPERTY()
+    TObjectPtr<class ADirectionalLight> Sun;
+    double Orbit=127.215, Elevation=17.88, Range=417, ShaftMW=0, Bend=0, Impact=0;
+    FVector Observer;
+    FVector Route(double M) const;
+    void BuildCoast();
     double SurfaceZ=0;
     void UpdateOcean(FVector P, FVector F, FVector Up);
     TArray<FVector> Grid;

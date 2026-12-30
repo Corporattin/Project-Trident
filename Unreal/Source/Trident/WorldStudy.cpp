@@ -39,7 +39,7 @@ void AStudyPawn::BeginPlay()
     bSmoke = FParse::Param(FCommandLine::Get(), TEXT("TridentSmoke")) && !GetWorld()->IsPlayInEditor();
     Deadline = FPlatformTime::Seconds() + 180.0;
     GetWorld()->GetWorldSettings()->bEnableWorldBoundsChecks = false;
-    ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-82, 35, 0));
+    Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-82, 35, 0));
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     Sun->GetLightComponent()->SetCastShadows(false);
     Sun->GetLightComponent()->SetIntensity(4.f);
@@ -141,6 +141,16 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     if (Press(EKeys::Three)) Eye = Basin;
     auto Held = [PC](const FKey& Key) { return PC->IsInputKeyDown(Key) ? 1.0 : 0.0; };
     double Wheel = PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
+    if(Follow)
+    {
+        float X=0,Y=0;
+        if(PC->IsInputKeyDown(EKeys::RightMouseButton))PC->GetInputMouseDelta(X,Y);
+        auto Axis=[&](FKey K){return Simulated.IsValid()?double(Simulated==K):Held(K);};
+        Orbit+=X*.24+(Axis(EKeys::D)-Axis(EKeys::A))*DeltaSeconds*42;
+        Elevation=FMath::Clamp(Elevation+Y*.2+(Axis(EKeys::W)-Axis(EKeys::S))*DeltaSeconds*30,2.,86.);
+        Range=FMath::Clamp(Range*exp((Axis(EKeys::E)-Axis(EKeys::Q))*DeltaSeconds-Wheel*.15),175.,1800.);
+        return;
+    }
     Eye.Z = FMath::Clamp(Eye.Z * FMath::Exp((Held(EKeys::E)-Held(EKeys::Q))*DeltaSeconds - Wheel*.18), 20000., 1450000.);
     const double PanSpeed = Eye.Z * DeltaSeconds / 150000.;
     Eye.Y = FMath::Clamp(Eye.Y + (Held(EKeys::W)-Held(EKeys::S))*PanSpeed, 5.1, 19.9);
@@ -245,8 +255,12 @@ void AStudyHUD::DrawHUD()
     DrawRect(Panel,18,175,395,43);
     const TCHAR* Names[]={TEXT("Auto"),TEXT("Calm"),TEXT("Swell"),TEXT("Storm")};
     DrawText(FString::Printf(TEXT("H   %s    |    Hs %.2f m     Roll %+.1f    Pitch %+.1f"),Names[View->SeaMode],View->Hs,View->Roll,View->Pitch),Ink,34,185);
+    if(View->Follow){
+        DrawRect(Panel,18,218,395,30);
+        DrawText(FString::Printf(TEXT("Estimated shaft power   %.1f MW"),View->ShaftMW),Ink,34,222);
+    }
     float Y=Canvas->SizeY-72;
     DrawRect(Panel,18,Y,735,56);
     DrawText(TEXT("Space  Run / pause     Tab  Time rate     Up / Down  Knots     V  Follow / chart     F5  Save     F9  Load"),Ink,32,Y+8);
-    DrawText(TEXT("1 Kingston   2 Colon   3 Basin    WASD pan    Q/E zoom     |    NOAA ETOPO 2022    Simulation only"),FLinearColor::White,32,Y+31);
+    DrawText(View->Follow?TEXT("RMB drag / WASD orbit     Wheel / Q E zoom     |    NOAA ETOPO 2022    Simulation only"):TEXT("1 Kingston   2 Colon   3 Basin    WASD pan    Q/E zoom     |    NOAA ETOPO 2022    Simulation only"),FLinearColor::White,32,Y+31);
 }
