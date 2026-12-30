@@ -1,5 +1,9 @@
 # Trident | playable alpha | 24 December 2026
 
+## World prototype · 29 December 2026
+
+[Offline atlas](../world/Atlas.html) · [research and limits](World.md) · [weather](MarineWeather.md) · [civilian models](Merchants.md). This separate prototype does not change the playable features listed below. The active world milestone is a continuous voyage. C2b remains the next career milestone.
+
 The most complete player journey is Blue Current. The newest systems are in the two fleet exercises. A player cannot yet take a configured Blue Current patrol group through a fleet engagement and carry the damage home.
 
 | Area | Playable today | Largest gap |

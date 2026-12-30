@@ -1,5 +1,14 @@
 # Living Caribbean acceptance tracker
 
+## First priority · Earth and civilian operations
+
+- [x] Build standalone Earth relief viewer, zoom-dependent tiles, detailed Panama inset, coordinate selection, draft area export and separately queryable heights.
+- [x] Compare real buoy conditions and a fictional wind event. Generate four original civilian ship studies and compare Panama and Suez traffic evidence.
+- [ ] Follow [World](docs/World.md) for a Kingston to offshore Colón crossing. Share geodetic state, time, contact identity and weather across camera and resolution changes. Verify save, resume, date line and missing data.
+- [ ] Compare Godot and Cesium for Unreal with identical inputs before committing to a migration. Measure residency, streaming stalls, frame time and coordinate drift.
+- [ ] Build a surveyed coastal pilot, masks, anchorages, land cover and validated water connectivity. Keep lock passage unavailable pending appropriate data and service logic.
+- [ ] Integrate [weather fields](docs/MarineWeather.md), vessel response and a [dated civilian population](docs/Merchants.md). Add LPG, geared cargo and separate large container hulls. Compare simulated counts with independent observations.
+
 ## Current delivery priorities
 
 The [roadmap](ROADMAP.md) defines milestone scope. Follow the [career plan](docs/Career.md) for C0–C4 and the [status report](docs/ProjectStatus.md) for current limitations. Earlier M6–M8 items below retain their historical labels.

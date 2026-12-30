@@ -1,5 +1,7 @@
 # Project Trident | Coastal Watch alpha
 
+**World study.** Open [World atlas](world/Atlas.html) locally in Chrome or Edge. Explore Earth's relief, compare Panama and Suez, rotate four civilian ships and replay observed or simulated waves. [Research](docs/World.md) · [Weather](docs/MarineWeather.md) · [Civilian ships](docs/Merchants.md). This is a separate prototype.
+
 [Playable features](docs/ProjectStatus.md) · [Roadmap](ROADMAP.md) · [Career and scenarios](docs/Career.md)
 
 **First command.** From the opening menu press **F10** for Kingston, then **Enter** for a two-mile shakedown aboard USCGC Thetis. Choose **60×** to see the round trip in about 17 seconds of uninterrupted sailing. After the debrief, choose **Blue Current patrol** to investigate three leads and respond to two distress calls. Press **P** to return early. **Esc** from the watch saves to the career desk. Your normal patrol slot is separate. Points carry over.

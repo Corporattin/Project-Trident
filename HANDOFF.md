@@ -1,5 +1,11 @@
 # Coastal Watch | alpha handoff
 
+## World study · 29 December 2026
+
+World generation is the active research priority. [Run the atlas](world/README.md) and read the [engine comparison](docs/World.md), [sea replay](docs/MarineWeather.md) and [vessel register](docs/Merchants.md). The next playable goal is one continuous Kingston to offshore Colón voyage with a deterministic save across a resolution change. Keep C2b in the career backlog. No engine migration or gameplay save changes in this pass.
+
+The separate atlas passed Chrome input checks covering all eight regions, locks, Suez years, weather, exported locations, coordinate validation and absent detail files. Inspected the globe, Panama, narrow viewport and four ship views. Numerical verification inflated 2,672 blocks. The existing Godot game passed 34 checks in an isolated copy. The world study is excluded from Godot import. Source rasters, temporary test files and numerical data live outside Git. The atlas is visual only. There is no validated canal transit, global game routing or live weather yet.
+
 ## Modular shipyard · C2a
 
 F10 then R in port opens the [shipyard](docs/Career.md#kingston-shipyard). Thetis has four stations, five purchasable alternatives and seven power units. Gravely is a separate seven-station sandbox. The catalogue and limits are fictional. The cutter fit and purchases persist in career schema 2. Restoring the career reapplies modules to world.gd. The standalone save and fleet exercise presets stay independent.

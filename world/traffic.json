@@ -1,0 +1,8 @@
+{
+ "annual":{"Container":2893,"Tankers":2662,"Dry bulk":2230,"LPG":1805,"Other":1689,"Vehicle / RoRo":871,"Refrigerated":516,"General cargo":463,"Passenger":214,"LNG":61},
+ "panamax":{"Container":267,"Dry bulk":531,"Chemical tanker":543,"LPG":202,"Vehicle / RoRo":210,"Refrigerated":121,"General cargo":105,"Crude / product":84,"Other":78,"Passenger":61,"LNG":2},
+ "neopanamax":{"Container":472,"Dry bulk":27,"Chemical tanker":2,"LPG":282,"Vehicle / RoRo":10,"Refrigerated":0,"General cargo":0,"Crude / product":8,"Other":3,"Passenger":14,"LNG":9},
+ "suez2023":{"Tankers":8435,"LNG":819,"Dry bulk":7186,"General cargo":2056,"Container":5847,"RoRo":207,"Car carriers":1077,"Passenger":106,"Other":701},
+ "suez2024":{"Tankers":4954,"LNG":119,"Dry bulk":4106,"General cargo":1437,"Container":1748,"RoRo":154,"Car carriers":122,"Passenger":19,"Other":554},
+ "lockSource":"https://pancanal.com/wp-content/uploads/2025/01/Cumulative-Monthly-Panama-Canal-Transits-by-Market-Segment-December-FY-2025.pdf"
+}

@@ -1,0 +1,22 @@
+{
+  "files": {
+    "42058h2024.txt.gz": [
+      680817,
+      "2cf7ed568890ace7c26a44ca22ea20cd145758ef27804a8bf2b95d8415b26636"
+    ],
+    "ETOPO_2022_v1_15s_N15W090_surface.tif": [
+      23311599,
+      "2e0f33efebcbe6cc50f3a6dc7c13c78f46e04f648b5f6f3a5ca180c8a5c2f35c"
+    ],
+    "ETOPO_2022_v1_60s_N90W180_surface.tif": [
+      465969062,
+      "9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e"
+    ]
+  },
+  "sample_m": {
+    "Andes": 3833,
+    "Pacific": -4168,
+    "Panama": 211,
+    "Caribbean": -4157
+  }
+}

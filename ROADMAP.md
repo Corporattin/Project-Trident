@@ -1,5 +1,9 @@
 # Project Trident roadmap
 
+## Current world priority · 29 December 2026
+
+Start with a portable [world model and geographic scenario tools](docs/World.md). Preserve the existing Godot game while testing an engine-independent height store and common voyage. A globe viewer, weather experiments and four civilian studies are available in [World atlas](world/Atlas.html). See [regional population design](docs/Merchants.md) and [ocean forcing](docs/MarineWeather.md). The campaign plan below remains the longer-term goal.
+
 ## Product direction | 24 December 2026
 
 **Career / Campaign** is the long-term primary mode. Begin with one configured ship, earn command points through missions, acquire additional hulls and lead a flotilla or surface action group across a global chart. **Scenarios** provide independent historical or fictional exercises with no career requirements or rewards.

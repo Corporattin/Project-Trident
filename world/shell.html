@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Trident · World atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07131f;color:#edf5f9;font:14px/1.45 "Segoe UI",sans-serif;--line:#253946;--ink:#80e4d1;--gold:#f4c37b}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:62px;padding:0 24px;background:#0b1926;border-bottom:1px solid var(--line)}
+strong{letter-spacing:4px;font-size:18px}header b{color:var(--ink);font-size:24px}header span{margin-left:18px;color:#a5b9c6}
+small,label,.mono,footer{font:11px/1.55 Consolas,monospace;letter-spacing:1.1px;color:#95b0c0;text-transform:uppercase}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(368px,31vw,480px);height:calc(100dvh - 62px)}
+#map{position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#112f47,#040d17 76%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none}
+.pin{pointer-events:auto;position:absolute;transform:translate(-8px,-50%);padding:4px 8px 4px 0;font-weight:600;font-size:12px;color:white;background:#061321c9;border:0;white-space:nowrap}
+.pin:before{content:'';display:inline-block;width:9px;height:9px;border:2px solid white;border-radius:50%;margin:0 7px 0 2px;vertical-align:-1px;background:#127d83}
+.pin.active{color:var(--gold);z-index:1}.pin.active:before{background:var(--gold);box-shadow:0 0 0 5px #ffbc6244}
+.tools,footer,#legend{position:absolute;left:20px;display:flex;gap:6px;align-items:center}
+.tools{top:18px;flex-wrap:wrap;right:16px}#legend{bottom:58px;background:#051524df;padding:9px 13px;border-radius:6px;gap:10px}
+#ramp{width:118px;height:7px;background:linear-gradient(90deg,#081c32,#196080,#74c7bf,#c6c49b,#567b5a,#b99877,#fff)}
+footer{bottom:16px;right:20px;background:#051524e8;padding:7px 12px;border-radius:5px;letter-spacing:.6px}
+aside{background:#0c1c2a;border-left:1px solid var(--line);overflow:auto;scrollbar-width:thin;scrollbar-color:#426272 transparent}
+section{padding:17px 21px;border-bottom:1px solid var(--line)}
+h2{font-size:21px;margin:6px 0 4px;font-weight:600}p{margin:6px 0;color:#b1c6d3;font-size:13px}
+button,select{background:#102839;color:#e1eef7;border:1px solid #375065;border-radius:5px;padding:8px 11px;cursor:pointer;font:600 13px "Segoe UI",sans-serif}
+button:hover,select:hover,button.on{color:var(--ink);border-color:var(--ink)}select{max-width:100%}
+a,.accent{color:var(--ink)}a{text-decoration:none}a:hover{text-decoration:underline}
+#ship{height:clamp(152px,21vh,265px);margin:9px -21px;width:calc(100% + 42px);background:linear-gradient(#47667c,#c3dee0 55%,#335a73)}
+#bars{display:grid;grid-template-columns:auto 1fr auto;gap:4px 9px;align-items:center;font-size:12px;margin-top:10px}
+#bars i{display:block;background:linear-gradient(90deg,#3b8f9d,#7de3ce);height:5px;border-radius:2px}
+#bars em{color:var(--gold);font-style:normal;font:12px Consolas}
+input[type=number]{padding:9px;background:#061523;color:white;border:1px solid #416072;font-size:16px}input{accent-color:var(--ink);width:100%;margin:10px 0}
+#metrics{display:flex;justify-content:space-between;gap:10px}#metrics b{font-size:18px;font-weight:500;display:block}
+#plot{height:44px;cursor:default}
+.note{color:#88a6b6;font-size:12px;margin-top:8px}
+@media(max-width:800px){main{display:block;height:auto}#map{height:62vh;min-height:450px}header span,header small,#hint{display:none}#ship{height:245px}footer{font-size:10px;left:6px;right:6px}.tools{left:8px}button{padding:7px}aside{overflow:visible}}
+</style></head>
+<body>
+<header><div class="line"><b>♆</b><strong>TRIDENT</strong><span>World atlas</span></div><small>FIELD STUDY &nbsp; / &nbsp; 01 &nbsp; · &nbsp; OFFLINE</small></header>
+<dialog id="coords" style="border-radius:10px;border:1px solid #426272;background:#102839;color:#fff;padding:24px"><form id="jump">
+<h2>Go to coordinates</h2><p>Decimal degrees · South and west are negative.</p>
+<label>Latitude<input type="number" required step="any" min="-90" max="90" id="north"></label>
+<label>Longitude<input type="number" required step="any" min="-180" max="180" id="east"></label>
+<div class="line"><button type="button" id="dismiss">Cancel</button><button type="submit" class="on">Center globe</button></div></form></dialog>
+<main><div id="map"><canvas id="globe" aria-label="Interactive Earth relief globe"></canvas><div id="labels"></div>
+<div class="tools"><button id="home">Global</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="grid" class="on">Grid</button><button id="ports" class="on">Regions</button><button id="focus">Focus region ↗</button><button id="locate">Go to…</button><button id="save" title="Download a draft study area centered on the globe">Save area ↓</button></div>
+<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;font:18px Consolas;color:#fff;text-shadow:0 1px 3px #000">+</div><div id="legend"><small>Deep</small><div id="ramp"></div><small>High</small><small id="res" class="accent"></small></div>
+<footer><div id="pos"></div><div id="hint">Drag · Scroll to zoom · Double-click to center</div></footer></div>
+<aside><section>
+<div class="line"><label for="region" class="accent">Region study</label><select id="region"></select></div>
+<h2 id="title"></h2><p id="desc"></p><div id="split" class="line"><label for="series">Transits</label><select id="series"><option>FY 2025 · all</option><option>Panamax · Dec YTD</option><option>Neopanamax · Dec YTD</option></select></div>
+<div id="bars"></div><div class="note" id="source"></div></section>
+<section><div class="line"><label for="type" class="accent">Civilian fleet</label><select id="type"></select></div>
+<canvas id="ship" aria-label="Drag to rotate the civilian ship"></canvas>
+<div class="line"><b id="size"></b><small id="dims"></small></div>
+<div id="role" class="note"></div></section>
+<section><div class="line"><select id="mode" aria-label="Weather source"><option>Caribbean replay</option><option>Simulated squall</option></select><button id="play">▶ Play</button></div>
+<p id="stamp"></p><canvas id="plot"></canvas>
+<input id="hour" type="range" aria-label="Buoy observation hour" min="0" max="239" step=".01" value="108">
+<div id="metrics"></div>
+<p class="note" id="caption">Buoy 42058 · One fixed station for every region. Wave height, period and direction drive an illustrative sea. Drag the ship to orbit.</p>
+</section><section><p class="note">Relief derived from NOAA NCEI ETOPO 2022. Wave observations from NOAA NDBC. Regional markers are approximate. Simulation only. Unsuitable for navigation.</p>
+<a href="../docs/World.md">Research &amp; data credits ↗</a> &nbsp; <a href="../docs/Merchants.md">Model references ↗</a></section></aside></main>
+<script>/*BUNDLE*/</script></body></html>
