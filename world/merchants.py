@@ -96,7 +96,7 @@ def house(x,z,B,tug):
     for off,d,col in ((0,10,'slate'),(10,4,'ochre'),(14,2,'carbon')):
         block(x-12*s,0,z+off*s,6*s,B*.25,d*s,col)
 
-def build(name,L,B,D,F,c):
+def build(name,L,B,D,F,c,detail=None):
     global vertices, faces, colors
     vertices,faces,colors = [],[],[]
     bpy.ops.object.select_all(action='SELECT')
@@ -145,6 +145,7 @@ def build(name,L,B,D,F,c):
         for s in (-1,1):
             for x in range(-10,10,2):
                 pipe((x,s*B*.47,F-.63),(x,s*B*.47,F+.05),.76,'carbon')
+    if detail: detail()
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata(vertices,[],faces)
     for m in materials.values():
@@ -157,7 +158,8 @@ def build(name,L,B,D,F,c):
     bpy.ops.export_scene.gltf(filepath=str(OUT/(name+'.glb')),export_format='GLB',export_cameras=False)
     print(name,len(vertices),len(faces))
 
-build('container',290,32.2,11.5,10,'blue')
-build('tanker',228,32.2,11,7,'green')
-build('bulk',229,32.26,11.8,8,'rust')
-build('tug',27.6,12.9,4.4,2.5,'red')
+if __name__=='__main__':
+    build('container',290,32.2,11.5,10,'blue')
+    build('tanker',228,32.2,11,7,'green')
+    build('bulk',229,32.26,11.8,8,'rust')
+    build('tug',27.6,12.9,4.4,2.5,'red')

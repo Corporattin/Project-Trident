@@ -2,7 +2,8 @@
 
 - [x] U2 · Add [open-water waves, hull response and speed-sensitive wakes](Unreal/Ocean.md).
 - [x] U2b [Ship camera, coast, geographic swell, curved wakes, weather, spray and merchant response](Unreal/Ocean.md).
-- [ ] Calibrate propulsion and motion against vessel data and improve nearshore resolution.
+- [x] Pre-U3 Unreal realism pass. Improve nearshore terrain, lighting, spray, wind ripples, merchant geometry and speed loss in waves.
+- [ ] Validate merchant resistance and motion against sea trials. Add machinery transients and directional resistance.
 
 ## First priority · Earth and civilian operations
 

@@ -10,7 +10,7 @@ m.set_editor_property('shading_model',u.MaterialShadingModel.MSM_UNLIT)
 node=lib.create_material_expression(m,u.MaterialExpressionCustom,-450,0)
 node.set_editor_property('code',(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Sea.hlsl').read_text())
 inputs=[]
-for name in ['XY','Slope','State','Motion','Observer','Weather','Origin','LightDir']:
+for name in ['XY','Slope','State','Motion','Observer','Weather','Origin','LightDir','SeaFrame']:
     param=u.CustomInput()
     param.set_editor_property('input_name',name)
     inputs.append(param)
@@ -19,7 +19,7 @@ for i,name in enumerate(['XY','Slope','State','Motion']):
     uv=lib.create_material_expression(m,u.MaterialExpressionTextureCoordinate,-900,i*200)
     uv.set_editor_property('coordinate_index',i)
     assert lib.connect_material_expressions(uv,'',node,name)
-for i,name in enumerate(['Observer','Weather','Origin','LightDir']):
+for i,name in enumerate(['Observer','Weather','Origin','LightDir','SeaFrame']):
     v=lib.create_material_expression(m,u.MaterialExpressionVectorParameter,-1200,i*220)
     v.set_editor_property('parameter_name',name)
     assert lib.connect_material_expressions(v,'',node,name)

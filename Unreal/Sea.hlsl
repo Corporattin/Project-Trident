@@ -23,19 +23,19 @@ float storm=saturate((hs-.45)/5.7);
 float3 V=normalize(Observer.xyz-float3(XY,State.y));
 float dist=length(XY-Observer.xy);
 float3 sunlight=normalize(LightDir.xyz);
-float3 horizon=lerp(float3(.68,.84,.93),float3(.24,.30,.36),storm);
-float3 sky=lerp(float3(.107,.35,.62),float3(.09,.135,.19),storm);
+float3 horizon=lerp(float3(.45,.59,.69),float3(.14,.18,.22),storm);
+float3 sky=lerp(float3(.042,.17,.38),float3(.032,.052,.082),storm);
 float clockSec=Weather.y;
 if(hs<0) {
- if(hs< -1.5) return float3(.76,.86,.89)*(.85+.15*Slope.x);
+ if(hs< -1.5) return float3(.76,.86,.89)*(1-.38*State.y);
  float km=length((XY-Origin.xy)*float2(107,111));
  float3 forest=lerp(float3(.025,.09,.055),float3(.19,.25,.19),saturate(State.y/1800));
- return lerp(forest*(.68+.65*Slope.x),horizon,1-exp(-km*(.014+pow(saturate(Origin.z),3)*.32)));
+ return lerp(forest*(.32+1.14*Slope.x)*(.68+.55*sn.fb(XY*180)),horizon,1-exp(-km*(.009+pow(saturate(Origin.z),3)*.32)));
 }
 float2 screenRay=float2(dot(V.xy,normalize(float2(-Observer.y,Observer.x))),0);
 float2 rainUV=float2(screenRay.x+.18*V.z,V.z)*float2(760,62);
 rainUV.y-=frac(clockSec/128)*3072;
-float rain=smoothstep(.68,1,storm)*smoothstep(.74,.99,sn.n(rainUV))*.095;
+float rain=smoothstep(.68,1,storm)*smoothstep(.74,.99,sn.n(rainUV))*.048;
 if(State.y>25) {
  float v=max(0.,-V.z);
  // March through a drifting slab of varying density.
@@ -43,35 +43,47 @@ if(State.y>25) {
  [unroll] for(int j=0;j<9;j++){
   float3 s=-V*(1+.085*j)/(v+.08)+float3(clockSec*.006,0,0);
   float d=sn.volume(s*1.4)+.42*sn.volume(s*4)+.16*sn.volume(s*13);
-  float alpha=saturate((d-.91+.29*storm-.014*abs(j-4))*1.7);
-  lit+=(1-clouds)*alpha*(.55+.08*j);
+  float alpha=saturate((d-.96+.33*storm-.025*abs(j-4))*1.7);
+  lit+=(1-clouds)*alpha*(.27+.12*j+.18*sn.volume(s*5+sunlight));
   clouds+=(1-clouds)*alpha;
  }
  float3 air=lerp(horizon,sky,saturate(pow(v,.6)*1.85));
- air=lerp(air,lerp(float3(1,.97,.91),float3(.26,.30,.36),storm)*lit/max(.01,clouds),clouds*smoothstep(0,.08,v));
+ air=lerp(air,lerp(float3(1,.97,.91),float3(.135,.17,.20),storm)*lit/max(.01,clouds),clouds*smoothstep(0,.08,v));
  return air+rain+float3(1,.87,.64)*pow(saturate(dot(-V,sunlight)),190)*(1-storm);
 }
 // Advect toward the stern. Blend between repeating strips to conceal wrap.
 float2 p=XY+float2(t,0);
 float fade=smoothstep(1730.,2048.,t);
-float2 q=p*float2(.28,.53);
-float2 cap=float2(sn.fb(q),sn.fb(q.yx+13))-.5;
-float ripple=sn.fb(p*.075);
-if(fade>0) {
- float2 alt=q-float2(2048*.28,0);
- cap=lerp(cap,float2(sn.fb(alt),sn.fb(alt.yx+13))-.5,fade);
- ripple=lerp(ripple,sn.fb((p-float2(2048,0))*.075),fade);
-}
-float2 slope=Slope+cap*(.19+.27*storm)*saturate(520/dist);
+// Wind ripples travel independently of the ship.
+float cs=cos(SeaFrame.z),ss=sin(SeaFrame.z);
+float2 east=float2(cs,-ss),south=float2(ss,cs);
+float2 m=SeaFrame.xy+float2(dot(XY,east),dot(XY,south));
+float2 uv=float2(dot(m,float2(.82,-.57)),dot(m,float2(.57,.82)));
+float2 a=uv*float2(.19,.057)-clockSec*float2(.39,.013);
+float2 b=uv.yx*float2(.24,.48)+clockSec*float2(.09,-.53);
+float ripple=sn.fb(a*.42);
+float2 cap=float2(sn.fb(a+ripple),sn.fb(b+3*ripple))-.5;
+float2 chop=float2(sn.n(a*2.7+cap),sn.n(b*1.9+cap))-.5;
+float2 micro=(cap+.36*chop)*(.24+.21*storm)*rsqrt(1+dist*.0018);
+float2 slope=Slope+east*micro.x+south*micro.y;
 float3 N=normalize(float3(-slope,1));
 float3 R=reflect(-V,N);
-float fr=.023+.977*pow(1-saturate(dot(V,N)),5);
-float3 reflection=lerp(horizon,sky,saturate(R.z*1.85));
-float3 water=lerp(float3(.004,.087,.125),float3(.006,.036,.055),storm);
-water+=float3(.001,.065,.068)*saturate(.32+State.y/max(.5,hs)+slope.y);
-float3 col=lerp(water,reflection,fr);
+float fr=.022+.978*pow(1-saturate(dot(V,N)),5);
+float cloud=sn.fb(R.xy*3.6/(abs(R.z)+.23)+clockSec*.006);
+float3 reflection=lerp(horizon,sky,saturate(abs(R.z)*2.5));
+reflection=lerp(reflection,horizon*1.26,smoothstep(.42,.72,cloud)*.7);
+float3 water=lerp(float3(.0018,.026,.055),float3(.002,.015,.022),storm);
+float crest=saturate(.13+State.y/max(.4,hs)+slope.y);
+water+=float3(.001,.052,.061)*crest*crest*(.6+.7*ripple);
+float3 col=lerp(water,reflection,fr)*(.62+.65*sn.fb(m*.0017+clockSec*.006));
 float shine=saturate(dot(R,sunlight));
-col+=float3(1,.88,.65)*(4*pow(shine,550)+.14*pow(shine,48))*(1-.8*storm);
+col+=float3(1,.83,.60)*(6*pow(shine,980)+.12*pow(shine,68))*(1-.96*storm);
+// Approximate hull reflection along each reflected ray.
+float hit=(sign(XY.y)*15-XY.y)/(abs(R.y)<.001?.001:R.y);
+float hullX=XY.x+hit*R.x;
+float hullZ=State.y+hit*R.z;
+float shade=(1-smoothstep(100,145,abs(hullX)))*(1-smoothstep(7,24,hullZ))*step(0,hit)*step(-1,hullZ);
+col=lerp(col,float3(.004,.013,.021),shade*.76);
 float x=XY.x,y=abs(XY.y-Motion.x);
 float aft=max(0,-x-138),bow=max(0,143-x);
 float sp=saturate(speed/10.);
@@ -82,13 +94,13 @@ float wash=exp(-aft/211)*smoothstep(0,14,aft)*(1-smoothstep(.35,1.25,abs(y-6)/wa
 float bank=16*saturate(sqrt(bow/43.))+.092*bow;
 float spray=exp(-abs(y-bank)/(2+bow*.021))*exp(-bow/248)*smoothstep(0,5,bow);
 float diverge=exp(-abs(y-15-aft*.34)/(2+aft*.036))*exp(-aft/390)*smoothstep(0,26,aft);
-float white=smoothstep(.49,.85,State.y/max(.3,hs)+.55*(ripple-.5))*storm;
-float breaker=smoothstep(.083,.24,length(Slope))*smoothstep(.24,.6,State.y/max(hs,.1)+.26*ripple);
+float white=smoothstep(.61,.94,State.y/max(.3,hs)+.55*(ripple-.5))*storm;
+float breaker=smoothstep(.105,.235,length(Slope))*smoothstep(.33,.65,State.y/max(hs,.1)+.26*ripple);
 spray*=1+Weather.z*2;
 float foam=saturate(breaker+(wash*1.04+spray*1.55+diverge*.76)*sp+white);
 float patch=smoothstep(.35,.79,turbulence+.28*(ripple-.5)+.21*foam);
 float contact=(1-smoothstep(14,35,y))*(1-smoothstep(115,156,abs(x)));
 col*=1-.62*contact;
-col=lerp(col,float3(.11,.43,.45),saturate(wash*sp*.68));
+col=lerp(col,float3(.032,.21,.22),saturate(wash*sp*.68));
 col=lerp(col,float3(.84,.92,.94),foam*patch);
-return rain+lerp(col,horizon,smoothstep(670,lerp(16000,3100,storm),dist));
+return rain+lerp(col,horizon,1-exp(-dist*lerp(.000051,.00036,storm)));

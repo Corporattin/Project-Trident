@@ -247,7 +247,7 @@ void AStudyHUD::DrawHUD()
     DrawRect(Panel,18,18,395,157);
     DrawText(TEXT("TRIDENT    /    KINGSTON   >   COLON"),Ink,34,30,nullptr,1.25);
     DrawText(FString::Printf(TEXT("MV Meridian     %s   %dx    |    Leg %d / 4"),Left<=0?TEXT("ARRIVED"):View->Running?TEXT("UNDERWAY"):TEXT("PAUSED"),Rates[View->Rate],View->Legs[I]),Gold,34,58);
-    DrawText(FString::Printf(TEXT("%d kn     %03.0f deg     %.2f NM left     ETA %.1f h"),View->Speed,View->Bearings[I],Left,Left/View->Speed),FLinearColor::White,34,81);
+    DrawText(FString::Printf(TEXT("%.1f / %d kn    %03.0f deg    %.1f NM    ETA %.1f h"),Left>0?View->ThroughWater():0.,View->Speed,View->Bearings[I],Left,Left/View->ThroughWater()),FLinearColor::White,34,81);
     DrawText(FString::Printf(TEXT("%s    %.4f N   %.4f W"),*FTimespan::FromSeconds(View->Seconds).ToString(),View->ShipLLH.Y,-View->ShipLLH.X),Ink,34,103);
     DrawRect(FLinearColor(.1,.2,.25),34,128,352,4);
     DrawRect(Ink,34,128,352*(1-Left*1852/T.Last().Z),4);

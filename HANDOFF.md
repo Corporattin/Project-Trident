@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## Pre-U3 | Unreal ocean and speed
+
+[Ocean controls, model limits and capture instructions](Unreal/Ocean.md). Speed on the HUD is achieved / ordered. At 18 kn ordered the automatic weather voyage takes 111480 simulated seconds. The test compares 1x and 60x clocks, exercises KCP1 and KCP2 migration and restarts from KCP3. One-hour sample heights were 0.370 m and 6.579 m. Use Setup.ps1 then Check.ps1 and TripCheck.ps1 under Unreal. Capture.ps1 requests 600 frames across five views. All new verification runs in Unreal. The new ship source is Unreal/merchant.py, with generation instructions in Unreal/README.md. The chart retains the original relief resolution. U3 remains separate.
+
 ## U2b | Unreal voyage
 
 [Controls and assumptions](Unreal/Ocean.md). Play.cmd launches Unreal. V switches to ship view, Space runs, H cycles conditions, WASD or right drag orbit, Q/E or wheel zoom. U2b verification uses Unreal only. Setup.ps1 builds TridentEditor, Check.ps1 checks three Cesium views, TripCheck.ps1 runs a fresh voyage and a separate resume process, and test_ocean.py reads their rendered frames. One-hour calm and storm estimates measured 0.387 and 6.521 m. The 480-frame capture uses four separate shots at 24 simulated fps. The coast is low resolution and shaft power is advisory.

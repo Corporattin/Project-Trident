@@ -69,18 +69,33 @@ void AStudyPawn::InitTrip()
     }
     Problem.Empty();
     Notice=TEXT("Space to depart");
-    if(Resume && (!Restore(FPaths::ProjectSavedDir()/TEXT("Trial.u1"))||Seconds!=57600||Units!=1036800))
+    if(Resume && (!Restore(FPaths::ProjectSavedDir()/TEXT("Trial.u1"))||Seconds!=57600||Units!=1015384699LL))
         Problem=TEXT("Checkpoint restart failed");
+}
+
+double AStudyPawn::SeaHeight(double T) const
+{
+    const double Heights[]={1.25+4.65*exp(-FMath::Square((T/3600.-16.)/4.5)),.38,2.7,6.4};
+    return Heights[SeaMode];
+}
+
+int32 AStudyPawn::MilliKnots() const
+{
+    // Equilibrium with limited reserve. The engine recovers some added wave drag.
+    const double H=SeaHeight(Seconds);
+    const double Excess=FMath::Max(0.,H*H-.38*.38);
+    const double Drag=1+.0105*Excess;
+    return FMath::RoundToInt(1000.*Speed*pow((1+.0017*Excess)/Drag,1./3.));
 }
 
 void AStudyPawn::Advance(double Dt)
 {
     if(!Running)return;
     Fraction+=Dt*Rates[Rate];
-    // One unit is one knot-second. Only whole simulation seconds affect position.
+    // One unit is one thousandth of a knot-second. Only whole simulation seconds affect position.
     while(Fraction>=1 && DistanceM()<Track.Last().Z)
     {
-        Units+=Speed;
+        Units+=MilliKnots();
         ++Seconds;
         Fraction-=1;
     }
@@ -106,7 +121,7 @@ FVector AStudyPawn::Route(double M) const
 void AStudyPawn::PlaceShip()
 {
     if(!Ship||!Problem.IsEmpty())return;
-    const double M=DistanceM()+Fraction*Speed*1852/3600;
+    const double M=DistanceM()+Fraction*ThroughWater()*1852/3600;
     while(Index+2<Track.Num() && Track[Index+1].Z<=M)++Index;
     ShipLLH=Route(M);
     const FVector P=WorldPoint(ShipLLH);
@@ -123,7 +138,7 @@ void AStudyPawn::PlaceShip()
 
 bool AStudyPawn::Store(const FString& File)
 {
-    FString Body=FString::Printf(TEXT("KCP2 %d %lld %d %d %d"),Seconds,Units,Speed,Rate,SeaMode);
+    FString Body=FString::Printf(TEXT("KCP3 %d %lld %d %d %d"),Seconds,Units,Speed,Rate,SeaMode);
     FString Temp=File+TEXT(".tmp");
     return FFileHelper::SaveStringToFile(Body+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Body)),*Temp)
         && IFileManager::Get().Move(*File,*Temp,true);
@@ -137,15 +152,16 @@ bool AStudyPawn::Restore(const FString& File)
     const int32 Fields=Body.ParseIntoArray(V,TEXT(" "));
     const bool Old=Fields==6 && V[0]==TEXT("KCP1");
     int32 Mode=0;
-    if(!Old && (Fields!=7||V[0]!=TEXT("KCP2")||!LexTryParseString(Mode,*V[5])||Mode<0||Mode>3))return false;
+    const bool Current=Fields==7 && V[0]==TEXT("KCP3");
+    if(!Old && (Fields!=7||(!Current && V[0]!=TEXT("KCP2"))||!LexTryParseString(Mode,*V[5])||Mode<0||Mode>3))return false;
     int32 T,S,K;
     int64 D;
     if(!LexTryParseString(T,*V[1])||!LexTryParseString(D,*V[2])||!LexTryParseString(S,*V[3])||!LexTryParseString(K,*V[4]))return false;
     const FString Payload=Old ? FString::Printf(TEXT("KCP1 %d %lld %d %d"),T,D,S,K)
-        : FString::Printf(TEXT("KCP2 %d %lld %d %d %d"),T,D,S,K,Mode);
-    if(Body!=Payload+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Payload)) || T<0||D<T||D>24LL*T||
-        D>Track.Last().Z*3600/1852+24||S<1||S>24||K<0||K>=6)return false;
-    SeaMode=Mode; Seconds=T; Units=D; Speed=S; Rate=K; Running=false; Fraction=0; Index=0;
+        : FString::Printf(TEXT("%s %d %lld %d %d %d"),*V[0],T,D,S,K,Mode);
+    if(Body!=Payload+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Payload)) || T<0||D<(Current?800LL:1LL)*T||D>(Current?24000LL:24LL)*T||
+        D>(Track.Last().Z*3600/1852+24)*(Current?1000:1)||S<1||S>24||K<0||K>=6)return false;
+    SeaMode=Mode; Seconds=T; Units=Current?D:D*1000; Speed=S; Rate=K; Running=false; Fraction=0; Index=0;
     return true;
 }
 
@@ -158,41 +174,42 @@ void AStudyPawn::TrialStep()
     {
         if(Step==0)
         {
-            Follow=true; Seconds=120; Units=Seconds*18;
+            Follow=true; Seconds=120; Units=Seconds*18000LL;
             Running=true; Rate=0; Notice=TEXT("Caribbean passage    /    Heavy swell");
             ReadyAt=Now; ++Step; return;
         }
         if(Now-ReadyAt<3||FScreenshotRequest::IsScreenshotRequested())return;
-        if(Step>480)
+        if(Step>600)
         {
             FPlatformMisc::RequestExit(false);return;
         }
         const int Scene=(Step-1)/120;
         const double T=((Step-1)%120)/120.;
         if((Step-1)%120==0){
-            const int Times[]={120,100181,57600,57607};
-            Index=0; Fraction=0; Seconds=Times[Scene]; Units=Seconds*18;
-            SeaMode=Scene<2?0:3;
+            const int Times[]={120,100181,57600,57607,20200};
+            Index=0; Fraction=0; Seconds=Times[Scene]; Units=Seconds*18000LL;
+            SeaMode=Scene<2?0:Scene==4?2:3;
             // Find a naturally occurring impact in the first storm minute.
             if(Scene==2){
                 Follow=false;
                 double Peak=0;
                 int Best=57600;
                 for(int J=57600;J<57660;J++){
-                    Seconds=J; Units=J*18;
+                    Seconds=J; Units=J*18000LL;
                     PlaceShip();
                     if(Impact>Peak){Best=J; Peak=Impact;}
                 }
                 Follow=true; Index=0;
-                Seconds=Best-2; Units=Seconds*18;
+                Seconds=Best-2; Units=Seconds*18000LL;
             }
         }
-        if(Scene==0){Orbit=-4+34*T;Elevation=5;Range=375-70*T;}
+        if(Scene==0){Orbit=4+32*T;Elevation=5;Range=344-76*T;}
         if(Scene==1){Orbit=22-22*T;Elevation=38-12*T;Range=540;}
-        if(Scene==2){Orbit=55+49*T;Elevation=8;Range=275;}
+        if(Scene==2){Orbit=54+44*T;Elevation=6;Range=232;}
         if(Scene==3){Orbit=125+37*T;Elevation=16+8*T;Range=360+80*T;}
+        if(Scene==4){Orbit=146-29*T;Elevation=9+4*T;Range=204+45*T;}
         if(Scene==2 && Step%12==0)UE_LOG(LogTemp,Display,TEXT("Bow impact %.2f"),Impact);
-        Notice=Scene==0?TEXT("Kingston departure"):Scene==1?TEXT("Turn toward Colon"):TEXT("Caribbean storm");
+        Notice=Scene==4?TEXT("Trade wind swell"):Scene==0?TEXT("Kingston departure"):Scene==1?TEXT("Turn toward Colon"):TEXT("Caribbean storm");
         Advance(1./24);
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("U2b%03d.png"),Step),false,false);
         ++Step;
@@ -206,12 +223,18 @@ void AStudyPawn::TrialStep()
     {
         if(!Resume)
         {
+            const FString Legacy=File+TEXT(".legacy");
+            for(const FString& Body : {FString(TEXT("KCP1 100 1800 18 0")),FString(TEXT("KCP2 100 1800 18 0 0"))}){
+                FFileHelper::SaveStringToFile(Body+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Body)),*Legacy);
+                if(!Restore(Legacy)||Units!=1800000||Seconds!=100){Problem=TEXT("Legacy voyage migration failed");return;}
+            }
+            Units=0; Seconds=0;
             ReadControls(0,EKeys::Up);
             if(Speed!=19){Problem=TEXT("Speed control failed");return;}
             ReadControls(0,EKeys::Down);
             ReadControls(0,EKeys::SpaceBar);
             for(int J=0;J<57600;J++) Advance(1);
-            if(Units!=1036800||Seconds!=57600){Problem=TEXT("1x clock failed");return;}
+            if(Units!=1015384699LL||Seconds!=57600){Problem=TEXT("1x clock failed");return;}
             Units=0; Seconds=0;
             ReadControls(0,EKeys::Tab);
             ReadControls(0,EKeys::Tab);
@@ -219,10 +242,10 @@ void AStudyPawn::TrialStep()
             ReadControls(0,EKeys::SpaceBar);
             Advance(100);
             ReadControls(0,EKeys::F5);
-            if(Running||Units!=1036800||Notice!=TEXT("Checkpoint saved")){Problem=TEXT("Trial save failed");return;}
+            if(Running||Units!=1015384699LL||Notice!=TEXT("Checkpoint saved")){Problem=TEXT("Trial save failed");return;}
             const FString Broken=File+TEXT(".bad");
             FFileHelper::SaveStringToFile(TEXT("KCP1 0 0 1 1 1"),*Broken);
-            if(Restore(Broken)||Store(Broken/TEXT("child"))||Units!=1036800){Problem=TEXT("Failure guard failed");return;}
+            if(Restore(Broken)||Store(Broken/TEXT("child"))||Units!=1015384699LL){Problem=TEXT("Failure guard failed");return;}
         }
         Notice=Resume?TEXT("Checkpoint restored"):TEXT("Checkpoint saved");
         ReadControls(0,EKeys::V);
@@ -253,11 +276,14 @@ void AStudyPawn::TrialStep()
         Speed=18;
         PlaceShip();
         const double StormPower=ShaftMW;
+        const double Rough=ThroughWater();
+        UE_LOG(LogTemp,Display,TEXT("Storm speed %.3f at 18 ordered"),Rough);
+        if(Rough>=17||Rough<=14){Problem=TEXT("Wave resistance speed failed");return;}
         SeaMode=1;
         PlaceShip();
-        if(StormPower<=ShaftMW||ShaftMW<=LowPower||!Coast||!Coast->GetNumSections())
+        if(ThroughWater()!=18||StormPower<=ShaftMW||ShaftMW<=LowPower||!Coast||!Coast->GetNumSections())
         {Problem=TEXT("Resistance or terrain failed");return;}
-        Seconds=100181; Units=Seconds*18;
+        Seconds=100181; Units=Seconds*18000LL;
         PlaceShip();
         if(Bend<100){Problem=TEXT("Wake lost previous course");return;}
         UE_LOG(LogTemp,Display,TEXT("U2b orbit, coast, wake, resistance passed %.2f MW storm"),StormPower);
@@ -271,7 +297,8 @@ void AStudyPawn::TrialStep()
             for(int J=0;J<3600;J++)
             {
                 Seconds=57600+J;
-                Units=Seconds*18;
+                if(!J){Index=0;Units=1015384699LL;}
+                else Units+=MilliKnots();
                 PlaceShip();
                 PeakImpact=FMath::Max(PeakImpact,Impact);
                 Sum+=SurfaceZ;
@@ -302,7 +329,7 @@ void AStudyPawn::TrialStep()
         for(int J=0;J<3;J++)ReadControls(0,EKeys::Tab);
         ReadControls(0,EKeys::SpaceBar);
         for(int J=0;J<640;J++) { Advance(1./64); PlaceShip(); }
-        if(Running||Seconds!=109115||DistanceM()<Track.Last().Z){Problem=TEXT("Arrival timing failed");return;}
+        if(Running||Seconds!=111480||DistanceM()<Track.Last().Z){Problem=TEXT("Arrival timing failed");return;}
     }
     if((Step==8&&!Resume)||Step==4)
     {

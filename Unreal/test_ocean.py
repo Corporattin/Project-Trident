@@ -1,4 +1,4 @@
-"""Run after TripCheck.ps1. Optional --clip checks the 480-frame Unreal capture."""
+"""Run after TripCheck.ps1. Optional --clip checks the 600-frame Unreal capture."""
 from pathlib import Path
 import sys
 import numpy as np
@@ -18,10 +18,10 @@ fast,slow=foam('Storm'),foam('Slow')
 assert fast>slow+.1,(fast,slow)
 assert np.abs(shot('Storm')-shot('Calm')).mean()>10
 error=np.abs(shot('Transit')-shot('Resume')).mean()
-print('Stern white fraction at 18 and 4 kn',fast,slow,'replay mean channel error',error)
+print('Stern white fraction at 18 and 4 kn ordered',fast,slow,'replay mean channel error',error)
 assert error<2
 if '--clip' in sys.argv:
-    for start in (1,121,241,361):
+    for start in (1,121,241,361,481):
         last=shot(f'U2b{start:03d}')
         changes=[]
         for i in range(start+1,start+120):

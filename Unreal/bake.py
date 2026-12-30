@@ -39,11 +39,17 @@ def glb(name,vertices,rgba,indices):
     raw=struct.pack('<4sIIII',b'glTF',2,28+len(data)+len(header),len(header),0x4E4F534A)
     (dest/name).write_bytes(raw+header+struct.pack('<I4s',len(data),b'BIN\0')+data)
 
-# Keep a compact land grid for the ship camera, which has its own moving water.
+# Ship camera only. Native 15 arcsecond NOAA ETOPO, shared edges.
+from PIL import Image
 with (dest.parent/'Coasts.dat').open('wb') as coast:
-    for west,north in [(-80,20),(-85,10),(-80,10),(-80,15),(-85,15)]:
-        coast.write(struct.pack('<ii',west,north))
-        coast.write(grid(west,north).astype('<i2').tobytes())
+    for west,north in [(-78,18.75),(-76.75,18.75),(-81.25,10),(-80,10)]:
+        tile=30 if north>15 else 15
+        with Image.open(source/f'ETOPO_2022_v1_15s_N{tile}W090_surface.tif') as im:
+            x,y=round((west+90)*240),round((tile-north)*240)
+            data=np.array(im.crop((x,y,x+301,y+301)))
+            assert data.min()<0<data.max() and np.isfinite(data).all()
+            coast.write(struct.pack('<ii',round(west*240),round(north*240)))
+            coast.write(np.rint(data).astype('<i2').tobytes())
 
 tiles=[]
 for north in [20,15,10]:

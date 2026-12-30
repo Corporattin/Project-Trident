@@ -48,7 +48,10 @@ public:
     FVector ShipLLH;
     UPROPERTY()
     TObjectPtr<class UProceduralMeshComponent> Ship;
-    double DistanceM() const { return Units*1852.0/3600; }
+    double SeaHeight(double T) const;
+    int32 MilliKnots() const;
+    double ThroughWater() const { return MilliKnots()*.001; }
+    double DistanceM() const { return Units*1852.0/3600000; }
     FVector WorldPoint(FVector LLH) const;
     void InitTrip();
     void Advance(double Dt);

@@ -30,7 +30,7 @@ else: raise AssertionError()
 out=here/'Content'
 rows=route([(17.78,-76.85),(16,-76.9),(13,-77.6),(10.3,-79.9),(9.55,-79.9)])
 (out/'Passage.csv').write_text('\n'.join(rows))
-raw=(here.parent/'world/container.glb').read_bytes()
+raw=(here/'Saved/container.glb').read_bytes()
 n=struct.unpack_from('<I',raw,12)[0]
 doc=json.loads(raw[20:20+n])
 def read(i):

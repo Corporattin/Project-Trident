@@ -13,12 +13,12 @@ struct Band
 {
     double X,Y,Phase,A;
 };
-constexpr int Edge=120;
+constexpr int Edge=156;
 constexpr int Width=Edge*2+1;
 double Axis(int I)
 {
     const double D=FMath::Abs(I-Edge);
-    return FMath::Sign(I-Edge)*(1.85*D+360*FMath::Pow(D/Edge,5.)+57000*FMath::Pow(D/Edge,32.));
+    return FMath::Sign(I-Edge)*(1.55*D+520*FMath::Pow(D/Edge,5.)+57000*FMath::Pow(D/Edge,32.));
 }
 }
 
@@ -26,13 +26,13 @@ void AStudyPawn::BuildCoast()
 {
     TArray<uint8> Data;
     if(!FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("Coasts.dat"))) ||
-       Data.Num()!=5*(8+301*301*2)){Problem=TEXT("Invalid shore grid");return;}
+       Data.Num()!=4*(8+301*301*2)){Problem=TEXT("Invalid shore grid");return;}
     FMemoryReader Reader(Data);
     Coast=NewObject<UProceduralMeshComponent>(this);
     Coast->SetAbsolute(true,true,true);
     Coast->RegisterComponent();
     Coast->SetCastShadow(false);
-    for(int Tile=0;Tile<5;Tile++){
+    for(int Tile=0;Tile<4;Tile++){
         int32 West,North;
         Reader<<West<<North;
         TArray<int16> Z;
@@ -44,10 +44,10 @@ void AStudyPawn::BuildCoast()
         TArray<int32> Tri;
         auto Vertex=[&](int I){
             if(int* Found=Lookup.Find(I))return *Found;
-            FVector2D L(West+(I%301+.5)/60,North-(I/301+.5)/60);
+            FVector2D L((West+I%301+.5)/240,(North-I/301-.5)/240);
             LL.Add(L);
             Land.Emplace(-1,Z[I]);
-            Shade.Emplace(FMath::Clamp(.5+(Z[I]-Z[FMath::Max(0,I-1)])/900.,0.,1.),0);
+            Shade.Emplace(FMath::Clamp(.5+(Z[I]-Z[FMath::Max(0,I-1)])/260.,0.,1.),0);
             int N=Pos.Add(WorldPoint(FVector(L,Z[I])));
             Lookup.Add(I,N);
             return N;
@@ -64,11 +64,9 @@ void AStudyPawn::BuildCoast()
 void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
 {
     const double Time=Seconds+Fraction;
-    const double Metres=DistanceM()+Fraction*Speed*1852/3600;
-    const double Storm=FMath::Exp(-FMath::Square((Time/3600.-16.)/4.5));
-    const double Heights[]={1.25+4.65*Storm,.38,2.7,6.4};
-    Hs=Heights[SeaMode];
-    const double Knots=DistanceM()>=Track.Last().Z?0.:Speed;
+    const double Metres=DistanceM()+Fraction*ThroughWater()*1852/3600;
+    Hs=SeaHeight(Time);
+    const double Knots=DistanceM()>=Track.Last().Z?0.:ThroughWater();
     const double Velocity=Knots*1852/3600;
     // Independent deep-water swell and wind sea. Normalize total variance to (Hs/4)^2.
     const FVector Right=FVector::CrossProduct(Up,F);
@@ -147,6 +145,10 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     {
         auto* SeaMaterial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_TridentSea.M_TridentSea"));
         if(!SeaMaterial){Problem=TEXT("Missing ocean material");return;}
+#if WITH_EDITOR
+        // Cold shader caches can otherwise produce checkerboard reference images.
+        if(Trial)SeaMaterial->EnsureIsComplete();
+#endif
         Ocean=NewObject<UProceduralMeshComponent>(this);
         Ocean->SetAbsolute(true,true,true);
         Ocean->RegisterComponent();
@@ -169,6 +171,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
     Water->SetVectorParameterValue(TEXT("Weather"),FLinearColor(fmod(Metres,2048.),Time,Impact));
     Water->SetVectorParameterValue(TEXT("Origin"),FLinearColor(ShipLLH.X,ShipLLH.Y,FMath::Clamp((Hs-.45)/5.7,0.,1.)));
+    Water->SetVectorParameterValue(TEXT("SeaFrame"),FLinearColor(Map.X,Map.Y,atan2(F.Y,F.X)));
     Water->SetVectorParameterValue(TEXT("LightDir"),FLinearColor(Basis.UnrotateVector(Light)));
     // Reconstruct the last kilometres even after time compression or checkpoint reload.
     double Trail[Width]={};
@@ -220,6 +223,10 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         const double Side=FMath::Abs(Q.Y-Shift);
         const double Crest=Side-.34*Aft-8;
         const double Amplitude=.006*Velocity*Velocity*exp(-Aft/400.-FMath::Abs(Crest)/18.)*FMath::Min(1.,Aft/20.);
+        // Sharpen crests and flatten troughs without moving the hull reference.
+        const double Sharp=.17*Hs;
+        Q.X-=Sharp*Slope[I].X;
+        Q.Y-=Sharp*Slope[I].Y;
         Q.Z+=Amplitude*cos(.47*Crest);
         Slope[I].Y-=.47*Amplitude*sin(.47*Crest)*FMath::Sign(Q.Y-Shift);
         if(I<Width||I>=Grid.Num()-Width||I%Width==0||I%Width==Width-1)Q.Z=60000;
@@ -233,7 +240,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     TArray<FVector2D> Spray;
     TArray<int32> Indices;
     FRandomStream Rand(231);
-    for(int I=0;I<900;I++){
+    for(int I=0;I<2900;I++){
         double Age=fmod(Time+Rand.FRand()*1.6,1.6);
         double Side=I%2?1.:-1.;
         double Launch=0;
@@ -241,13 +248,13 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
             Launch+=B.A*sin(B.Phase+135*B.X+Age*(sqrt(9.81*hypot(B.X,B.Y))-Velocity*B.X));
         double Energy=FMath::Clamp((Launch-Heave-135*LongSlope+.4)/2.8,0.,1.)*FMath::Min(Velocity/9.,1.);
         double Z=Launch+Age*((4+Rand.FRand()*9)*Energy-4.905*Age);
-        FVector C(135-Rand.FRand()*18-Age*Velocity,Side*(13+Age*(4+11*Rand.FRand())),Z);
-        double Size=(.12+.55*Rand.FRand())*Energy;
+        FVector C(135-Rand.FRand()*18-Age*Velocity,Side*(10+Age*(5+12*Rand.FRand()))+Age*Age*2,Z);
+        double Size=(.04+.21*Rand.FRand())*Energy*(1-.5*Age);
         if(Z<0||Size<.04)continue;
         int N=Drops.Num();
         for(FVector V : {FVector(-1,0,0),FVector(1,Side,0),FVector(0,0,1.7)}){
             Drops.Add((C+V*Size)*100);
-            Spray.Emplace(-2,0);
+            Spray.Emplace(-2,Age);
         }
         Indices.Append({N,N+1,N+2});
     }
