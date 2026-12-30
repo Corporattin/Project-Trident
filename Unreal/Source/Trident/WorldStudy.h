@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
+#include "MarineEnvironment.h"
 #include "WorldStudy.generated.h"
 
 class ACesiumGeoreference;
@@ -23,6 +24,7 @@ class AStudyHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawWeather(const class AStudyPawn* View);
 };
 
 UCLASS()
@@ -40,18 +42,21 @@ public:
     TArray<FVector> Track;
     TArray<double> Bearings;
     TArray<int32> Legs;
-    int32 Seconds=0, Speed=18, Rate=0, Index=0;
-    int64 Units=0;
-    bool Follow=false, Running=false, Trial=false, Resume=false;
-    double Fraction=0;
+    Trident::Simulation* Sim=nullptr;
+    int32 Index=0;
+    bool Follow=false,Trial=false,Resume=false,Probe=false,WeatherTrial=false;
+    bool LoadEnvironment();
+    bool CheckEnvironment();
+    void WeatherStep();
+    void SelectWeather(int Mode,int Elapsed);
+    Trident::Sample ProbeSample() const;
     FString Notice;
     FVector ShipLLH;
     UPROPERTY()
     TObjectPtr<class UProceduralMeshComponent> Ship;
     double SeaHeight(double T) const;
-    int32 MilliKnots() const;
-    double ThroughWater() const { return MilliKnots()*.001; }
-    double DistanceM() const { return Units*1852.0/3600000; }
+    double ThroughWater() const { return Sim->MilliKnots()*.001; }
+    double DistanceM() const { return Sim->DistanceM(); }
     FVector WorldPoint(FVector LLH) const;
     void InitTrip();
     void Advance(double Dt);
@@ -60,9 +65,10 @@ public:
     UPROPERTY()
     TObjectPtr<class UProceduralMeshComponent> Ocean;
     double Hs=0, Roll=0, Pitch=0, Heave=0;
-    int32 SeaMode=0, LastMode=-1, LastSpeed=-1;
+    int32 LastMode=-1, LastSpeed=-1;
     double LastOceanTime=-1;
     int64 LastUnits=-1;
+    int32 LastOffset=0;
     UPROPERTY()
     TObjectPtr<class UMaterialInstanceDynamic> Water;
     UPROPERTY()

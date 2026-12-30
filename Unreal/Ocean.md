@@ -2,7 +2,7 @@
 
 Launch Play.cmd, press V for ship view, then Space to run. Drag with the right mouse button or hold WASD to orbit. Wheel or Q/E zoom from 175 to 1800 m. Elevation stops at 2 and 86 degrees. Use 1× for natural motion. H cycles Auto, Calm (0.38 m), Swell (2.70 m) and Storm (6.40 m). Up and Down change the speed order. The HUD shows achieved / ordered knots. ETA assumes present conditions persist. Pause to compare conditions in the same place. Tab accelerates the entire simulation, so waves can appear to jump at high rates. Accelerate on the chart and return to 1× before watching the hull.
 
-Auto runs a fictional weather event. The significant wave height Hs starts near 1.25 m and peaks at 5.90 m after 16 simulation hours. Hs describes a distribution of waves. Individual crests vary. The HUD shows the target height and signed roll and pitch in degrees. F5 saves the mode and F9 restores it paused. Older U1 checkpoints default to Auto. Only whole simulation seconds are saved, so a fractional second of wave phase can be lost.
+Auto runs a fictional weather event. The significant wave height Hs starts near 1.25 m and peaks at 5.90 m after 16 simulation hours. Hs describes a distribution of waves. Individual crests vary. The HUD shows the target height and signed roll and pitch in degrees. F5 saves the mode and F9 restores it paused. Older U1 checkpoints default to Auto. KCP4 also records the subsecond remainder. See [weather replay](Replay.md) for the new controls.
 
 ## Implementation
 

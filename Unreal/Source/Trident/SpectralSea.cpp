@@ -1,4 +1,5 @@
 #include "SpectralSea.h"
+#include "MarineEnvironment.h"
 
 namespace
 {
@@ -17,7 +18,7 @@ FSpectralSea::FSpectralSea()
         for(int B=1;B<N;B*=2)Reverse[I]=Reverse[I]*2+((I&B)!=0);
         if(I<N/2)Roots[I]=FVector2f(cos(Tau*I/N),sin(Tau*I/N));
     }
-    FRandomStream Random(78192);
+    FRandomStream Random(Trident::Seed);
     // Independent directional JONSWAP-shaped systems, SI units. Convert
     // S(omega) d-omega d-theta into density on a Cartesian k lattice.
     auto Init=[&](FLayer& Layer,double Span,double Period,double Direction,double Spread,

@@ -53,11 +53,15 @@ The Unreal check uses the actual graphics renderer offscreen. Inspect Saved/Stud
 Final U0 verification passed the editor build and three offscreen camera checks. A faint shading seam is visible near Colón because gradient colors are computed per tile. Share one cell of overlap for shading before close-range work. Coastlines are visibly coarse at high zoom.
 
 
+## U3 weather replay
+
+[Offline replay and chart probe](Replay.md). B selects the buoy replay, G selects the squall and H returns to the legacy sea presets.
+
 ## U1 voyage
 
 The fictional MV Meridian uses the enhanced container model. Start offshore at 17.78 N, 76.85 W. Four fixed WGS84 legs end at 9.55 N, 79.90 W offshore from Colon. The cyan track marks completed segments, gold marks remaining ones. At 18 knots ordered in Auto allow 30 h 58 min of simulation, about 15 seconds at 7200x. Relaunch for a fresh departure. F9 reads Saved/Passage.u1. Only F5 writes that manual slot. New sessions start paused. The elapsed clock displays days on longer passages.
 
-The simulation counts whole seconds and sums speed in thousandths of a knot-second (KCP3 saves, with KCP1 and KCP2 import). One knot sustained for 3600 seconds covers one nautical mile. This keeps the route independent of the rendering frame rate. The checkpoint includes a route version, speed, distance accumulator, time, rate and checksum. Loading reconstitutes the active leg and position. Subsecond wall time and camera placement are transient. Save replacement uses a temporary file, with no backup generation.
+The simulation counts whole seconds and sums speed in thousandths of a knot-second (KCP4 saves, with KCP1 through KCP3 import). One knot sustained for 3600 seconds covers one nautical mile. This keeps the route independent of the rendering frame rate. The checkpoint includes a route version, speed, distance accumulator, time, rate and checksum. Loading reconstitutes the active leg and position. Camera placement is transient. The simulation saves fractional seconds. Save replacement uses a temporary file, with no backup generation.
 
 Run Unreal/TripCheck.ps1 in PowerShell for the isolated two-process test. Check.ps1 still covers geographic views. To regenerate Passage.csv and Merchant.dat first run `blender --background --factory-startup --python Unreal/merchant.py` with Blender 5.3 from the repository root to generate Unreal/Saved/container.glb. Then use Python with geographiclib 2.1 and run python Unreal/voyage.py ../TridentWorldData from the project root. The source GLB uses Y up and metres. The converter swaps Y/Z and scales geometry to Unreal centimetres. The route builder checks cells every 200 m against the study relief and rejects elevations at or above -30 m. This sampled screen is not a depth guarantee. The fine regional data and coarser rendered mesh differ near shore. No canal transit is included.
 

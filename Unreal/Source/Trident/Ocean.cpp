@@ -60,8 +60,8 @@ void AStudyPawn::BuildCoast()
 
 void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
 {
-    const double Time=Seconds+Fraction;
-    const double Metres=DistanceM()+Fraction*ThroughWater()*1852/3600;
+    const double Time=Sim->Seconds+Sim->Fraction;
+    const double Metres=DistanceM()+Sim->Fraction*ThroughWater()*1852/3600;
     Hs=SeaHeight(Time);
     const double Knots=DistanceM()>=Track.Last().Z?0.:ThroughWater();
     const double Velocity=Knots*1852/3600;
@@ -77,7 +77,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         }
     }
     if(Water)Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
-    if(Follow && Ocean && LastOceanTime==Time && LastMode==SeaMode && LastUnits==Units && LastSpeed==Speed)return;
+    if(Follow && Ocean && LastOceanTime==Time && LastMode==Sim->SeaMode && LastUnits==Sim->Units && LastSpeed==Sim->Speed && LastOffset==Sim->Offset)return;
     const double Started=Trial && Follow?FPlatformTime::Seconds():0.;
     Spectrum->Evaluate(Map,F,Right,Time,Hs,Follow);
     if(Trial && Follow && Step>0 && Step%60==0){
@@ -138,7 +138,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     if(Ocean)Ocean->SetVisibility(Follow);
     if(!Follow){LastOceanTime=-1; Sun->SetActorRotation(FRotator(-82,35,0));return;}
     const bool First=!Ocean;
-    LastOceanTime=Time; LastMode=SeaMode; LastUnits=Units; LastSpeed=Speed;
+    LastOceanTime=Time; LastMode=Sim->SeaMode; LastUnits=Sim->Units; LastSpeed=Sim->Speed; LastOffset=Sim->Offset;
     if(First)
     {
         auto* SeaMaterial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/M_TridentSea.M_TridentSea"));
