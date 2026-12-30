@@ -43,6 +43,10 @@ void AStudyPawn::BeginPlay()
     Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     Sun->GetLightComponent()->SetCastShadows(false);
     Sun->GetLightComponent()->SetIntensity(4.f);
+    ADirectionalLight* Fill = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-28, 45, 0));
+    Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+    Fill->GetLightComponent()->SetCastShadows(false);
+    Fill->GetLightComponent()->SetIntensity(1.65f);
     Reference = ACesiumGeoreference::GetDefaultGeoreference(this);
     if (!Reference)
     {
@@ -129,6 +133,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     if(Press(EKeys::Down)) Speed=FMath::Max(1,Speed-1);
     if(Press(EKeys::F5)) Notice=Store(File)?TEXT("Checkpoint saved"):TEXT("Save failed");
     if(Press(EKeys::F9)) Notice=Restore(File)?TEXT("Restored paused"):TEXT("No valid save");
+    if(Press(EKeys::H)) SeaMode=(SeaMode+1)%4;
     if(Press(EKeys::V)) Follow=!Follow;
     if(Press(EKeys::One)||Press(EKeys::Two)||Press(EKeys::Three)) Follow=false;
     if (Press(EKeys::One)) Eye = Kingston;
@@ -237,6 +242,9 @@ void AStudyHUD::DrawHUD()
     DrawRect(FLinearColor(.1,.2,.25),34,128,352,4);
     DrawRect(Ink,34,128,352*(1-Left*1852/T.Last().Z),4);
     DrawText(Left<=0?FString(TEXT("Arrived offshore")):View->Notice,FLinearColor::White,34,143);
+    DrawRect(Panel,18,175,395,43);
+    const TCHAR* Names[]={TEXT("Auto"),TEXT("Calm"),TEXT("Swell"),TEXT("Storm")};
+    DrawText(FString::Printf(TEXT("H   %s    |    Hs %.2f m     Roll %+.1f    Pitch %+.1f"),Names[View->SeaMode],View->Hs,View->Roll,View->Pitch),Ink,34,185);
     float Y=Canvas->SizeY-72;
     DrawRect(Panel,18,Y,735,56);
     DrawText(TEXT("Space  Run / pause     Tab  Time rate     Up / Down  Knots     V  Follow / chart     F5  Save     F9  Load"),Ink,32,Y+8);

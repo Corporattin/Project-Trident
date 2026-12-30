@@ -102,17 +102,17 @@ void AStudyPawn::PlaceShip()
     const FVector P=WorldPoint(ShipLLH);
     const FVector Up=(WorldPoint(ShipLLH+FVector(0,0,10))-P).GetSafeNormal();
     const FVector F=(WorldPoint(FVector(B.X,B.Y,0))-WorldPoint(FVector(A.X,A.Y,0))).GetSafeNormal();
-    Ship->SetWorldLocationAndRotation(P,FRotationMatrix::MakeFromXZ(F,Up).Rotator());
+    UpdateOcean(P,F,Up);
     if(Follow)
     {
-        const FVector Offset=(-F*210+FVector::CrossProduct(Up,F)*320+Up*255)*100;
+        const FVector Offset=(-F*240+FVector::CrossProduct(Up,F)*316+Up*128)*100;
         SetActorLocationAndRotation(P+Offset,FRotationMatrix::MakeFromXZ(-Offset,Up).Rotator());
     }
 }
 
 bool AStudyPawn::Store(const FString& File)
 {
-    FString Body=FString::Printf(TEXT("KCP1 %d %lld %d %d"),Seconds,Units,Speed,Rate);
+    FString Body=FString::Printf(TEXT("KCP2 %d %lld %d %d %d"),Seconds,Units,Speed,Rate,SeaMode);
     FString Temp=File+TEXT(".tmp");
     return FFileHelper::SaveStringToFile(Body+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Body)),*Temp)
         && IFileManager::Get().Move(*File,*Temp,true);
@@ -122,14 +122,19 @@ bool AStudyPawn::Restore(const FString& File)
 {
     FString Body;
     TArray<FString> V;
-    if(!FFileHelper::LoadFileToString(Body,*File)||Body.ParseIntoArray(V,TEXT(" "))!=6||V[0]!=TEXT("KCP1"))return false;
+    if(!FFileHelper::LoadFileToString(Body,*File))return false;
+    const int32 Fields=Body.ParseIntoArray(V,TEXT(" "));
+    const bool Old=Fields==6 && V[0]==TEXT("KCP1");
+    int32 Mode=0;
+    if(!Old && (Fields!=7||V[0]!=TEXT("KCP2")||!LexTryParseString(Mode,*V[5])||Mode<0||Mode>3))return false;
     int32 T,S,K;
     int64 D;
     if(!LexTryParseString(T,*V[1])||!LexTryParseString(D,*V[2])||!LexTryParseString(S,*V[3])||!LexTryParseString(K,*V[4]))return false;
-    const FString Payload=FString::Printf(TEXT("KCP1 %d %lld %d %d"),T,D,S,K);
+    const FString Payload=Old ? FString::Printf(TEXT("KCP1 %d %lld %d %d"),T,D,S,K)
+        : FString::Printf(TEXT("KCP2 %d %lld %d %d %d"),T,D,S,K,Mode);
     if(Body!=Payload+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Payload)) || T<0||D<T||D>24LL*T||
         D>Track.Last().Z*3600/1852+24||S<1||S>24||K<0||K>=6)return false;
-    Seconds=T; Units=D; Speed=S; Rate=K; Running=false; Fraction=0; Index=0;
+    SeaMode=Mode; Seconds=T; Units=D; Speed=S; Rate=K; Running=false; Fraction=0; Index=0;
     return true;
 }
 
@@ -137,7 +142,25 @@ void AStudyPawn::TrialStep()
 {
     const double Now=FPlatformTime::Seconds();
     if(Now>Deadline){Problem=TEXT("Trial timeout");return;}
-    if(Progress()<99.9f||VisibleMeshes()==0)return;
+    if(!Follow && (Progress()<99.9f||VisibleMeshes()==0))return;
+    if(FParse::Param(FCommandLine::Get(),TEXT("OceanClip")))
+    {
+        if(Step==0)
+        {
+            Follow=true; Seconds=57600; Units=Seconds*18;
+            Running=true; Rate=0; Notice=TEXT("Caribbean passage    /    Heavy swell");
+            ReadyAt=Now; ++Step; return;
+        }
+        if(Now-ReadyAt<3||FScreenshotRequest::IsScreenshotRequested())return;
+        if(Step>240)
+        {
+            FPlatformMisc::RequestExit(false);return;
+        }
+        Advance(1./24);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Ocean%03d.png"),Step),false,false);
+        ++Step;
+        return;
+    }
     if(!ReadyAt) ReadyAt=Now;
     if(Now-ReadyAt<2)return;
     ReadyAt=0;
@@ -168,6 +191,45 @@ void AStudyPawn::TrialStep()
         ReadControls(0,EKeys::V);
         if(!Follow){Problem=TEXT("Follow control failed");return;}
     }
+    if(!Resume && Step>=2 && Step<=7)
+    {
+        if(Step==2) ReadControls(0,EKeys::H);
+        if(Step==3||Step==5||Step==7)
+        {
+            const TCHAR* Name=Step==3?TEXT("Calm"):Step==5?TEXT("Storm"):TEXT("Slow");
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString(Name).Append(TEXT(".png")),false,false);
+        }
+        if(Step==4){ReadControls(0,EKeys::H); ReadControls(0,EKeys::H);}
+        if(Step==6)Speed=4;
+        ++Step; return;
+    }
+    if(!Resume && Step==8)
+    {
+        Follow=false;
+        Speed=18;
+        double CalmRoll=0;
+        for(int Mode : {1,3})
+        {
+            SeaMode=Mode;
+            double Sum=0, Squares=0, Rolls=0, Pitches=0, Heaves=0;
+            for(int J=0;J<3600;J++)
+            {
+                Seconds=57600+J;
+                Units=Seconds*18;
+                PlaceShip();
+                Sum+=SurfaceZ;
+                Squares+=SurfaceZ*SurfaceZ;
+                Rolls+=Roll*Roll; Pitches+=Pitch*Pitch; Heaves+=Heave*Heave;
+            }
+            double Measured=4*sqrt(Squares/3600-FMath::Square(Sum/3600));
+            UE_LOG(LogTemp,Display,TEXT("SEA Hs=%.2f measured=%.3f RMS roll=%.3f pitch=%.3f heave=%.3f"),Hs,Measured,sqrt(Rolls/3600),sqrt(Pitches/3600),sqrt(Heaves/3600));
+            if(!FMath::IsFinite(Measured+Rolls+Pitches+Heaves)||FMath::Abs(Measured-Hs)>.15*Hs||Pitches<=0||Heaves<=0||Rolls<=CalmRoll*4)
+            {Problem=TEXT("Sea response failed");return;}
+            CalmRoll=Rolls;
+        }
+        if(!Restore(File)||SeaMode!=0){Problem=TEXT("Sea mode restore failed");return;}
+        PlaceShip();
+    }
     if(Step==1||Step==3)
     {
         const FString Label=Step==3?TEXT("Arrival"):(Resume?TEXT("Resume"):TEXT("Transit"));
@@ -184,7 +246,7 @@ void AStudyPawn::TrialStep()
         for(int J=0;J<640;J++) { Advance(1./64); PlaceShip(); }
         if(Running||Seconds!=109115||DistanceM()<Track.Last().Z){Problem=TEXT("Arrival timing failed");return;}
     }
-    if((Step==2&&!Resume)||Step==4)
+    if((Step==8&&!Resume)||Step==4)
     {
         UE_LOG(LogTemp,Display,TEXT("TRIDENT voyage passed %d seconds leg %d"),Seconds,Legs[Index]);
         FPlatformMisc::RequestExit(false);

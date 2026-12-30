@@ -10,3 +10,4 @@ Plugins/CesiumForUnreal/
 .idea/
 .vscode/
 cesium-request-cache.sqlite*
+/Content/CesiumSettings/

@@ -1,5 +1,7 @@
 # Trident | Kingston to Panama
 
+**[U2 ocean](Ocean.md)** · Press V, Space, then H to compare sea states at 1×.
+
 [Technical roadmap](ROADMAP.md) · [Terrain research](../docs/World.md) · [Original atlas](../world/Atlas.html)
 
 Run **Play.cmd** in the repository root or **Survey.cmd** here on the configured Windows workstation. This starts the Unreal developer build in a window. On first use, shader compilation can take several minutes. In the editor, open **Trident.uproject** and press Play. The Entry map starts empty because the game mode creates the terrain and camera at runtime. Do not import the corridor GLBs through the Content Browser. Cesium reads them directly from the tileset.
@@ -18,7 +20,7 @@ Run **Play.cmd** in the repository root or **Survey.cmd** here on the configured
 | Q / E or wheel | Descend / ascend or zoom |
 | Alt+F4 | Close standalone survey |
 
-This viewer covers a rectangle from roughly 5° to 20° N and 90° to 65° W. Outside the region the background is empty. U1 follows a fixed route. It has no collision mesh, dynamic ocean, live data, harbor pilotage or Godot save migration.
+This viewer covers a rectangle from roughly 5° to 20° N and 90° to 65° W. Outside the region the background is empty. U1 follows a fixed route. It has no collision mesh, live data, harbor pilotage or Godot save migration.
 
 ## Reproduce on Windows
 

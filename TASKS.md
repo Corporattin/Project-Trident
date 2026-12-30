@@ -1,5 +1,8 @@
 # Living Caribbean acceptance tracker
 
+- [x] U2 · Add [open-water waves, hull response and speed-sensitive wakes](Unreal/Ocean.md).
+- [ ] Extend sea view to coastal scenery, world-fixed swell and persistent turning wakes.
+
 ## First priority · Earth and civilian operations
 
 - [x] U0 · Build an Unreal + Cesium regional survey from local ETOPO data. Test three geographic views and the mesh boundaries.

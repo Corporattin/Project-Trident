@@ -1,5 +1,7 @@
 # Project Trident | Coastal Watch alpha
 
+**[Unreal ocean](Unreal/Ocean.md)** · Press V for ship view, Space to run and H to change sea conditions.
+
 **Unreal development.** Start [Kingston to Panama](Play.cmd) on a configured PC. [Setup and controls](Unreal/README.md) · [Technical roadmap](Unreal/ROADMAP.md). The original Godot game below remains available through Play-Godot.cmd.
 
 **World study.** Open [World atlas](world/Atlas.html) locally in Chrome or Edge. Explore Earth's relief, compare Panama and Suez, rotate four civilian ships and replay observed or simulated waves. [Research](docs/World.md) · [Weather](docs/MarineWeather.md) · [Civilian ships](docs/Merchants.md). This is a separate prototype.

@@ -54,6 +54,17 @@ public:
     void Advance(double Dt);
     void PlaceShip();
     void TrialStep();
+    UPROPERTY()
+    TObjectPtr<class UProceduralMeshComponent> Ocean;
+    double Hs=0, Roll=0, Pitch=0, Heave=0;
+    int32 SeaMode=0, LastMode=-1, LastSpeed=-1;
+    double LastOceanTime=-1;
+    int64 LastUnits=-1;
+    double SurfaceZ=0;
+    void UpdateOcean(FVector P, FVector F, FVector Up);
+    TArray<FVector> Grid;
+    TArray<int32> Faces;
+    TArray<FVector2D> XY, Slope, State, Motion;
     bool Store(const FString& File);
     bool Restore(const FString& File);
 
