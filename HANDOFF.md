@@ -1,5 +1,11 @@
 # Coastal Watch | alpha handoff
 
+## U1 · Kingston to Panama
+
+[Play.cmd](Play.cmd) launches Unreal. The legacy Godot launcher is [Play-Godot.cmd](Play-Godot.cmd). See [voyage controls](Unreal/README.md). Space starts MV Meridian, Tab cycles acceleration, V follows the hull and F5/F9 use a separate U1 checkpoint. U2 next adds a close-range ocean and hull response.
+
+The fixed 545.57 NM WGS84 route ends offshore. The baker sampled 5,054 points and rejected a land crossing. The Unreal trial compares 1x and 60x, pauses at 16 hours, rejects a malformed save and unavailable write target, restarts in a new process and arrives at 109,115 simulated seconds. It injects key actions directly into the input handler. Physical keyboard mapping, manual course editing, surveyed clearance and crash-safe save backup remain unverified or outside scope. The three survey captures and 34 legacy Godot checks remain separate.
+
 ## Unreal and Cesium migration · 29 December 2026
 
 The project owner selected Unreal and Cesium. [Start the survey](Unreal/README.md) and follow the [migration roadmap](Unreal/ROADMAP.md). Begin the next pass with U1, one vessel on a persistent open-water voyage. Keep Godot scenarios and saves intact.

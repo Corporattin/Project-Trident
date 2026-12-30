@@ -81,6 +81,7 @@ void AStudyPawn::BeginPlay()
     Terrain->SetCreatePhysicsMeshes(false);
     Terrain->FinishSpawning(Placement);
     Eye = bSmoke ? Kingston : Basin;
+    InitTrip();
     FrameLocation();
     UE_LOG(LogTemp, Display, TEXT("TRIDENT WGS84 round trip passed. Local terrain %s"), *File);
 }
@@ -92,6 +93,7 @@ void AStudyPawn::FrameLocation()
     {
         return Reference->TransformLongitudeLatitudeHeightPositionToUnreal(Point);
     };
+    if (Follow) return;
     const FVector Here = Project(Eye);
     const FVector Down = Project(FVector(Eye.X, Eye.Y, 0)) - Here;
     const FVector North = Project(Eye + FVector(0, 0.001, 0)) - Here;
@@ -115,19 +117,29 @@ int32 AStudyPawn::VisibleMeshes() const
     return Count;
 }
 
-void AStudyPawn::ReadControls(float DeltaSeconds)
+void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
 {
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;
-    if (PC->WasInputKeyJustPressed(EKeys::One)) Eye = Kingston;
-    if (PC->WasInputKeyJustPressed(EKeys::Two)) Eye = Colon;
-    if (PC->WasInputKeyJustPressed(EKeys::Three)) Eye = Basin;
+    auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
+    const FString File=FPaths::ProjectSavedDir()/(Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
+    if(Press(EKeys::SpaceBar)) { Running=!Running; Notice=Running?TEXT("Following passage plan"):TEXT("Space to continue"); }
+    if(Press(EKeys::Tab)) Rate=(Rate+1)%6;
+    if(Press(EKeys::Up)) Speed=FMath::Min(24,Speed+1);
+    if(Press(EKeys::Down)) Speed=FMath::Max(1,Speed-1);
+    if(Press(EKeys::F5)) Notice=Store(File)?TEXT("Checkpoint saved"):TEXT("Save failed");
+    if(Press(EKeys::F9)) Notice=Restore(File)?TEXT("Restored paused"):TEXT("No valid save");
+    if(Press(EKeys::V)) Follow=!Follow;
+    if(Press(EKeys::One)||Press(EKeys::Two)||Press(EKeys::Three)) Follow=false;
+    if (Press(EKeys::One)) Eye = Kingston;
+    if (Press(EKeys::Two)) Eye = Colon;
+    if (Press(EKeys::Three)) Eye = Basin;
     auto Held = [PC](const FKey& Key) { return PC->IsInputKeyDown(Key) ? 1.0 : 0.0; };
     double Wheel = PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
     Eye.Z = FMath::Clamp(Eye.Z * FMath::Exp((Held(EKeys::E)-Held(EKeys::Q))*DeltaSeconds - Wheel*.18), 20000., 1450000.);
-    const double Speed = Eye.Z * DeltaSeconds / 150000.;
-    Eye.Y = FMath::Clamp(Eye.Y + (Held(EKeys::W)-Held(EKeys::S))*Speed, 5.1, 19.9);
-    Eye.X = FMath::Clamp(Eye.X + (Held(EKeys::D)-Held(EKeys::A))*Speed / FMath::Cos(FMath::DegreesToRadians(Eye.Y)), -89.9, -65.1);
+    const double PanSpeed = Eye.Z * DeltaSeconds / 150000.;
+    Eye.Y = FMath::Clamp(Eye.Y + (Held(EKeys::W)-Held(EKeys::S))*PanSpeed, 5.1, 19.9);
+    Eye.X = FMath::Clamp(Eye.X + (Held(EKeys::D)-Held(EKeys::A))*PanSpeed / FMath::Cos(FMath::DegreesToRadians(Eye.Y)), -89.9, -65.1);
 }
 
 void AStudyPawn::TestStep()
@@ -172,11 +184,13 @@ void AStudyPawn::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     if (!Problem.IsEmpty())
     {
-        if (bSmoke) TestStep();
+        if (bSmoke || Trial) TestStep();
         return;
     }
     if (bSmoke) TestStep();
-    else ReadControls(DeltaSeconds);
+    else if(Trial) TrialStep();
+    else { ReadControls(DeltaSeconds); Advance(DeltaSeconds); }
+    PlaceShip();
     FrameLocation();
 }
 
@@ -187,13 +201,44 @@ void AStudyHUD::DrawHUD()
     if (!Canvas || !View) return;
     const FLinearColor Ink(.29f, .92f, .82f);
     const FLinearColor Panel(.004f, .018f, .035f, .92f);
-    DrawRect(Panel, 18, 18, 374, 73);
-    DrawText(TEXT("TRIDENT     /     CARIBBEAN SURVEY"), Ink, 33, 29, nullptr, 1.25f);
-    const FVector& P = View->Eye;
-    const FString Status = FString::Printf(TEXT("%.3f N    %.3f W    %.0f km    |    %.0f%%"), P.Y, -P.X, P.Z/1000, View->Progress());
-    DrawText(Status, FLinearColor::White, 33, 59, nullptr, 1.1f);
-    DrawRect(Panel, 18, Canvas->SizeY-72, 640, 55);
-    DrawText(TEXT("1  Kingston      2  Colon      3  Basin        WASD  Pan       Q/E or wheel  Zoom"), Ink, 32, Canvas->SizeY-65, nullptr, 1.12f);
-    DrawText(TEXT("NOAA ETOPO 2022    /    60 arcsec    /    Regional preview only    /    Not for navigation"), FLinearColor::White, 32, Canvas->SizeY-43);
-    if (!View->Problem.IsEmpty()) DrawText(View->Problem, FLinearColor::Yellow, 28, 110, nullptr, 1.5f);
+    if(!View->Problem.IsEmpty()){ DrawText(View->Problem,FLinearColor::Yellow,32,110);return; }
+    const auto& T=View->Track;
+    const FLinearColor Gold(1,.65,.18);
+    if(!View->Follow)
+    {
+        auto Point=[&](FVector P){P.Z=0;return Project(View->WorldPoint(P));};
+        FVector Prev=Point(T[0]);
+        for(int i=1;i<T.Num();i++)
+        {
+            if(i%20 && i!=T.Num()-1 && View->Legs[i]==View->Legs[i-1])continue;
+            FVector Next=Point(T[i]);
+            DrawLine(Prev.X,Prev.Y,Next.X,Next.Y,i<=View->Index?Ink:Gold,2);
+            if(View->Legs[i]!=View->Legs[i-1])DrawRect(Gold,Next.X-4,Next.Y-4,8,8);
+            Prev=Next;
+        }
+        for(int i:{0,T.Num()-1})
+        {
+            FVector P=Point(T[i]);
+            DrawRect(Panel,P.X+8,P.Y-12,98,24);
+            DrawText(i?TEXT("COLON"):TEXT("KINGSTON"),Ink,P.X+16,P.Y-8);
+        }
+        FVector P=Point(View->ShipLLH);
+        DrawRect(Panel,P.X-8,P.Y-8,16,16);
+        DrawRect(Ink,P.X-5,P.Y-5,10,10);
+    }
+    const int32 I=View->Index;
+    const double Left=FMath::Max(0.,T.Last().Z-View->DistanceM())/1852.;
+    const int32 Rates[]={1,10,60,600,3600,7200};
+    DrawRect(Panel,18,18,395,157);
+    DrawText(TEXT("TRIDENT    /    KINGSTON   >   COLON"),Ink,34,30,nullptr,1.25);
+    DrawText(FString::Printf(TEXT("MV Meridian     %s   %dx    |    Leg %d / 4"),Left<=0?TEXT("ARRIVED"):View->Running?TEXT("UNDERWAY"):TEXT("PAUSED"),Rates[View->Rate],View->Legs[I]),Gold,34,58);
+    DrawText(FString::Printf(TEXT("%d kn     %03.0f deg     %.2f NM left     ETA %.1f h"),View->Speed,View->Bearings[I],Left,Left/View->Speed),FLinearColor::White,34,81);
+    DrawText(FString::Printf(TEXT("%s    %.4f N   %.4f W"),*FTimespan::FromSeconds(View->Seconds).ToString(),View->ShipLLH.Y,-View->ShipLLH.X),Ink,34,103);
+    DrawRect(FLinearColor(.1,.2,.25),34,128,352,4);
+    DrawRect(Ink,34,128,352*(1-Left*1852/T.Last().Z),4);
+    DrawText(Left<=0?FString(TEXT("Arrived offshore")):View->Notice,FLinearColor::White,34,143);
+    float Y=Canvas->SizeY-72;
+    DrawRect(Panel,18,Y,735,56);
+    DrawText(TEXT("Space  Run / pause     Tab  Time rate     Up / Down  Knots     V  Follow / chart     F5  Save     F9  Load"),Ink,32,Y+8);
+    DrawText(TEXT("1 Kingston   2 Colon   3 Basin    WASD pan    Q/E zoom     |    NOAA ETOPO 2022    Simulation only"),FLinearColor::White,32,Y+31);
 }

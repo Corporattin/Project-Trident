@@ -2,7 +2,7 @@
 
 ## Unreal development · 29 December 2026
 
-[Caribbean survey](../Unreal/README.md) · [Technical roadmap](../Unreal/ROADMAP.md). The new runtime starts with regional terrain inspection. The gameplay matrix below describes the Godot alpha.
+[Caribbean survey](../Unreal/README.md) · [Technical roadmap](../Unreal/ROADMAP.md). The new runtime includes a [continuous merchant voyage](../Unreal/README.md) from Kingston to offshore Colon. The gameplay matrix below describes the Godot alpha.
 
 ## World prototype · 29 December 2026
 

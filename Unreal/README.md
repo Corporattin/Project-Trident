@@ -1,11 +1,16 @@
-# Trident | Caribbean survey
+# Trident | Kingston to Panama
 
 [Technical roadmap](ROADMAP.md) · [Terrain research](../docs/World.md) · [Original atlas](../world/Atlas.html)
 
-Run **Survey.cmd** on the configured Windows workstation. This starts the Unreal developer build in a window. On first use, shader compilation can take several minutes. In the editor, open **Trident.uproject** and press Play. The Entry map starts empty because the game mode creates the terrain and camera at runtime. Do not import the corridor GLBs through the Content Browser. Cesium reads them directly from the tileset.
+Run **Play.cmd** in the repository root or **Survey.cmd** here on the configured Windows workstation. This starts the Unreal developer build in a window. On first use, shader compilation can take several minutes. In the editor, open **Trident.uproject** and press Play. The Entry map starts empty because the game mode creates the terrain and camera at runtime. Do not import the corridor GLBs through the Content Browser. Cesium reads them directly from the tileset.
 
 | Input | Action |
 |---|---|
+| Space | Depart or pause |
+| Tab | Cycle 1, 10, 60, 600, 3600 and 7200 times real time |
+| Up / Down | Increase or decrease speed between 1 and 24 knots |
+| V | Toggle between the chart and ship camera |
+| F5 / F9 | Save a checkpoint / restore paused |
 | 1 | Kingston |
 | 2 | Colón |
 | 3 | Wider Caribbean |
@@ -13,7 +18,7 @@ Run **Survey.cmd** on the configured Windows workstation. This starts the Unreal
 | Q / E or wheel | Descend / ascend or zoom |
 | Alt+F4 | Close standalone survey |
 
-This viewer covers a rectangle from roughly 5° to 20° N and 90° to 65° W. Outside the region the background is empty. The percentage is Cesium's current load progress. It is independent of coverage and rendering quality. The preview has no playable vessel, mission, collision mesh, sea physics, live data or save migration yet.
+This viewer covers a rectangle from roughly 5° to 20° N and 90° to 65° W. Outside the region the background is empty. U1 follows a fixed route. It has no collision mesh, dynamic ocean, live data, harbor pilotage or Godot save migration.
 
 ## Reproduce on Windows
 
@@ -44,3 +49,12 @@ The test decodes all fifteen GLBs, checks dimensions and ECEF positions, compare
 
 The Unreal check uses the actual graphics renderer offscreen. Inspect Saved/Study0.png, Study1.png and Study2.png and Saved/Logs/SurveyCheck.log. A coordinate round trip, registered meshes and 100% loading are necessary but insufficient. The image checks also require ocean, land and color variation away from the HUD. Tests move the camera through the presets directly and do not exercise physical key events. The Windows editor game target has been the development focus. A packaged executable is a separate deliverable.
 Final U0 verification passed the editor build and three offscreen camera checks. A faint shading seam is visible near Colón because gradient colors are computed per tile. Share one cell of overlap for shading before close-range work. Coastlines are visibly coarse at high zoom.
+
+
+## U1 voyage
+
+The fictional MV Meridian uses the original container model. Start offshore at 17.78 N, 76.85 W. Four fixed WGS84 legs end at 9.55 N, 79.90 W offshore from Colon. The cyan track marks completed segments, gold marks remaining ones. At 18 knots allow 30 h 18 min 35 s of simulation, about 15 seconds at 7200x. Relaunch for a fresh departure. F9 reads Saved/Passage.u1. Only F5 writes that manual slot. New sessions start paused. The elapsed clock displays days on longer passages.
+
+The simulation counts whole seconds and sums speed in knot-seconds. One knot sustained for 3600 seconds covers one nautical mile. This keeps the route independent of the rendering frame rate. The checkpoint includes a route version, speed, distance accumulator, time, rate and checksum. Loading reconstitutes the active leg and position. Subsecond wall time and camera placement are transient. Save replacement uses a temporary file, with no backup generation.
+
+Run Unreal/TripCheck.ps1 in PowerShell for the isolated two-process test. Check.ps1 still covers geographic views. To regenerate Passage.csv and Merchant.dat use Python with geographiclib 2.1 and run python Unreal/voyage.py ../TridentWorldData from the project root. The source GLB uses Y up and metres. The converter swaps Y/Z and scales geometry to Unreal centimetres. The route builder checks cells every 200 m against the study relief and rejects elevations at or above -30 m. This sampled screen is not a depth guarantee. The fine regional data and coarser rendered mesh differ near shore. No canal transit is included.

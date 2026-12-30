@@ -37,6 +37,25 @@ public:
     float Progress() const;
     int32 VisibleMeshes() const;
     FString Problem;
+    TArray<FVector> Track;
+    TArray<double> Bearings;
+    TArray<int32> Legs;
+    int32 Seconds=0, Speed=18, Rate=0, Index=0;
+    int64 Units=0;
+    bool Follow=false, Running=false, Trial=false, Resume=false;
+    double Fraction=0;
+    FString Notice;
+    FVector ShipLLH;
+    UPROPERTY()
+    TObjectPtr<class UProceduralMeshComponent> Ship;
+    double DistanceM() const { return Units*1852.0/3600; }
+    FVector WorldPoint(FVector LLH) const;
+    void InitTrip();
+    void Advance(double Dt);
+    void PlaceShip();
+    void TrialStep();
+    bool Store(const FString& File);
+    bool Restore(const FString& File);
 
 private:
     UPROPERTY()
@@ -46,7 +65,7 @@ private:
     TObjectPtr<ACesium3DTileset> Terrain;
 
     void FrameLocation();
-    void ReadControls(float DeltaSeconds);
+    void ReadControls(float DeltaSeconds, FKey Simulated = EKeys::Invalid);
     void TestStep();
     bool bSmoke = false;
     int32 Step = 0;

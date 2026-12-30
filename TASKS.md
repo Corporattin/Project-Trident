@@ -3,7 +3,7 @@
 ## First priority · Earth and civilian operations
 
 - [x] U0 · Build an Unreal + Cesium regional survey from local ETOPO data. Test three geographic views and the mesh boundaries.
-- [ ] U1 · Simulate a single persistent merchant voyage. Verify fixed ticks, ordered waypoints, time acceleration, blocked routes, save failure and a cross-process resume.
+- [x] U1 · Simulate a single persistent merchant voyage. Verify fixed ticks, ordered waypoints, time acceleration, blocked routes, save failure and a cross-process resume.
 
 - [x] Build standalone Earth relief viewer, zoom-dependent tiles, detailed Panama inset, coordinate selection, draft area export and separately queryable heights.
 - [x] Compare real buoy conditions and a fictional wind event. Generate four original civilian ship studies and compare Panama and Suez traffic evidence.
