@@ -1,0 +1,12 @@
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/CesiumForUnreal/
+.vs/
+*.sln
+*.slnx
+*.VC.db
+.idea/
+.vscode/
+cesium-request-cache.sqlite*

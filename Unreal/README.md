@@ -1,0 +1,46 @@
+# Trident | Caribbean survey
+
+[Technical roadmap](ROADMAP.md) · [Terrain research](../docs/World.md) · [Original atlas](../world/Atlas.html)
+
+Run **Survey.cmd** on the configured Windows workstation. This starts the Unreal developer build in a window. On first use, shader compilation can take several minutes. In the editor, open **Trident.uproject** and press Play. The Entry map starts empty because the game mode creates the terrain and camera at runtime. Do not import the corridor GLBs through the Content Browser. Cesium reads them directly from the tileset.
+
+| Input | Action |
+|---|---|
+| 1 | Kingston |
+| 2 | Colón |
+| 3 | Wider Caribbean |
+| W A S D | Pan north, west, south, east |
+| Q / E or wheel | Descend / ascend or zoom |
+| Alt+F4 | Close standalone survey |
+
+This viewer covers a rectangle from roughly 5° to 20° N and 90° to 65° W. Outside the region the background is empty. The percentage is Cesium's current load progress. It is independent of coverage and rendering quality. The preview has no playable vessel, mission, collision mesh, sea physics, live data or save migration yet.
+
+## Reproduce on Windows
+
+Use UE 5.7.4, a compatible Visual Studio C++ toolchain and Windows SDK. The first setup downloads the pinned [Cesium for Unreal v2.33.0 release](https://github.com/CesiumGS/cesium-unreal/releases/tag/v2.33.0), checks its SHA-256, extracts it under this project's Plugins folder and compiles the editor target. The archive is about 1.42 GB. This project does not use ion terrain or a token. The plugin, dependency cache, binaries, screenshots and user files stay out of Git.
+
+Run these commands from the repository root in PowerShell 7.
+
+```powershell
+.\Unreal\Setup.ps1
+.\Unreal\Check.ps1
+.\Unreal\Survey.cmd
+```
+
+Use -Engine with the Engine directory path on both PowerShell scripts for a custom engine location. Update the launcher path if necessary. Setup accepts -Zip with a predownloaded archive path. On this machine VS 2026 Insiders 14.52 and Windows SDK 10.0.26100 compiled the project. Unreal recommends 14.44 for this engine release. Setup applies a project-local change only to the matching original plugin header. It gives the metadata statistic Semantic property the explicit None default required to pass the UE initialization check. There are no changes in the engine installation.
+
+## Data and verification
+
+The original [NOAA NCEI ETOPO 2022](https://doi.org/10.25921/fd45-gt74) 60 arcsecond surface is the input. See the [data manifest](../world/sources.json) and [height pack instructions](../world/README.md). The data has been rounded, tinted and converted for this project. NOAA does not endorse this project. Fifteen tiles share samples on their edges. The top surface at sea is zero, colored by depth. Land uses relief heights as approximate ellipsoid heights with no geoid correction. This is unsuitable for navigation. Panama's 15″ atlas layer is not in these initial Unreal meshes.
+
+The checked-in tiles are ready to use. To regenerate, run Python with NumPy from the root.
+
+```powershell
+python Unreal/bake.py ../TridentWorldData
+python Unreal/test_tiles.py
+```
+
+The test decodes all fifteen GLBs, checks dimensions and ECEF positions, compares 22 shared boundaries, and intentionally displaces one edge to check rejection. A local maximum mismatch of 0.033 m is mesh quantization and says nothing about the survey accuracy. The mesh uses a per-tile origin to keep vertex coordinates small. Refer to [Cesium georeferencing](https://cesium.com/learn/cesium-unreal/ref-doc/classACesiumGeoreference.html) and [placing objects on the globe](https://cesium.com/learn/unreal/unreal-placing-objects/).
+
+The Unreal check uses the actual graphics renderer offscreen. Inspect Saved/Study0.png, Study1.png and Study2.png and Saved/Logs/SurveyCheck.log. A coordinate round trip, registered meshes and 100% loading are necessary but insufficient. The image checks also require ocean, land and color variation away from the HUD. Tests move the camera through the presets directly and do not exercise physical key events. The Windows editor game target has been the development focus. A packaged executable is a separate deliverable.
+Final U0 verification passed the editor build and three offscreen camera checks. A faint shading seam is visible near Colón because gradient colors are computed per tile. Share one cell of overlap for shading before close-range work. Coastlines are visibly coarse at high zoom.

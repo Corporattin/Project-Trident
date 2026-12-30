@@ -1,6 +1,6 @@
 # Project Trident | Earth and regional operations
 
-**Decision, 29 December 2026.** Start with a portable world dataset and compare engines on the same coastal voyage. The existing Godot career stays playable. The [atlas](../world/Atlas.html) is an independent browser experiment. The [weather study](MarineWeather.md), [civilian reference board](Merchants.md) and [build instructions](../world/README.md) accompany it.
+**Decision, 29 December 2026.** Use Unreal Engine 5.7 with Cesium for the [first coastal voyage](../Unreal/ROADMAP.md). The existing Godot career stays playable. The [atlas](../world/Atlas.html) is an independent browser experiment. The [weather study](MarineWeather.md), [civilian reference board](Merchants.md) and [build instructions](../world/README.md) accompany it.
 
 ## Explore the build
 
@@ -53,7 +53,7 @@ Storage and RAM differ. One 1,800² RGBA texture with mipmaps costs about 17 MB 
 4. **Operate anywhere with honest limits.** A draft should acquire a UTC date, radius in nautical miles, scenario seed, era-specific ports, objectives, vessel states and weather source version. Warn when a region has only background relief. Permit open-water setup wherever coverage supports it. Require validated local channels before harbor starts. Save portable scenario data without protected imagery or personal saves.
 5. **First playable crossing.** Use Kingston to an offshore point near Colón. Check the 15°N data handoff, plus the separate edge of the Panama inset at 13°N. Continue one merchant, one aircraft, the same UTC and a weather system while switching chart, ship and drone views. Save before the boundary, resume beyond it, disable the network and compare results. Test another crossing near 180°, high latitude, a missing tile and a deliberately blocked approach. Simulate the canal later as a network with water levels, gates, queues and transit service.
 
-## Engine selection
+## Original engine options and measurement plan
 
 | Candidate | Why test it | Primary risk |
 |---|---|---|
@@ -61,4 +61,4 @@ Storage and RAM differ. One 1,800² RGBA texture with mipmaps costs about 17 MB 
 | Unreal + [Cesium for Unreal](https://cesium.com/learn/cesium-unreal/ref-doc/) | Strong competing test for WGS84, terrain streaming and 3D Tiles. Test self-hosted data first. | Porting gameplay, packaging, shader work, changing coordinate frames and separating plugin terms from data and hosted-service terms. |
 | Browser + [Three.js](https://threejs.org/manual/pages/loading-3d-models.html) | Works now for inspection, source QA and rapid scenario UI. | Does not prove long-session simulation performance or replace the game engine. |
 
-Run identical geometry, weather and contact seeds on the same PC at the same viewport. Log cold startup, installed bytes, p95/p99 frame times, RAM, VRAM, cache misses, requests and position jumps. Compare 1 ship, 100 nearby and 10,000 scheduled contacts with 1× and accelerated simulation. A proposed test target is p95 below 16.7 ms at 1080p during ordinary sailing with no lost contacts or save divergence. Use visual comparisons at sea, coast and port. No engine benchmark has been run yet. Switch only if the demonstrated benefit justifies a port of the working game.
+Run identical geometry, weather and contact seeds on the same PC at the same viewport. Log cold startup, installed bytes, p95/p99 frame times, RAM, VRAM, cache misses, requests and position jumps. Compare 1 ship, 100 nearby and 10,000 scheduled contacts with 1× and accelerated simulation. A proposed test target is p95 below 16.7 ms at 1080p during ordinary sailing with no lost contacts or save divergence. Use visual comparisons at sea, coast and port. No engine benchmark has been run yet. The project owner selected Unreal with Cesium. Use these measurements to guide migration and set budgets.

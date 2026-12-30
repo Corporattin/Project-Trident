@@ -2,10 +2,13 @@
 
 ## First priority · Earth and civilian operations
 
+- [x] U0 · Build an Unreal + Cesium regional survey from local ETOPO data. Test three geographic views and the mesh boundaries.
+- [ ] U1 · Simulate a single persistent merchant voyage. Verify fixed ticks, ordered waypoints, time acceleration, blocked routes, save failure and a cross-process resume.
+
 - [x] Build standalone Earth relief viewer, zoom-dependent tiles, detailed Panama inset, coordinate selection, draft area export and separately queryable heights.
 - [x] Compare real buoy conditions and a fictional wind event. Generate four original civilian ship studies and compare Panama and Suez traffic evidence.
 - [ ] Follow [World](docs/World.md) for a Kingston to offshore Colón crossing. Share geodetic state, time, contact identity and weather across camera and resolution changes. Verify save, resume, date line and missing data.
-- [ ] Compare Godot and Cesium for Unreal with identical inputs before committing to a migration. Measure residency, streaming stalls, frame time and coordinate drift.
+- [ ] Profile the selected Unreal and Cesium runtime following the [technical roadmap](Unreal/ROADMAP.md). Measure residency, streaming stalls, frame time and coordinate drift.
 - [ ] Build a surveyed coastal pilot, masks, anchorages, land cover and validated water connectivity. Keep lock passage unavailable pending appropriate data and service logic.
 - [ ] Integrate [weather fields](docs/MarineWeather.md), vessel response and a [dated civilian population](docs/Merchants.md). Add LPG, geared cargo and separate large container hulls. Compare simulated counts with independent observations.
 

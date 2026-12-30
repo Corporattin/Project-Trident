@@ -2,7 +2,7 @@
 
 ## Current world priority · 29 December 2026
 
-Start with a portable [world model and geographic scenario tools](docs/World.md). Preserve the existing Godot game while testing an engine-independent height store and common voyage. A globe viewer, weather experiments and four civilian studies are available in [World atlas](world/Atlas.html). See [regional population design](docs/Merchants.md) and [ocean forcing](docs/MarineWeather.md). The campaign plan below remains the longer-term goal.
+Develop new systems in Unreal Engine 5.7 and Cesium. Follow the [technical roadmap](Unreal/ROADMAP.md) from the [regional survey](Unreal/README.md) to a persistent Kingston–Colón voyage. Keep the Godot game available for regression testing and preserve the [portable height store](docs/World.md). A globe viewer, weather experiments and four civilian studies are available in [World atlas](world/Atlas.html). See [regional population design](docs/Merchants.md) and [ocean forcing](docs/MarineWeather.md). The campaign plan below remains the longer-term goal.
 
 ## Product direction | 24 December 2026
 

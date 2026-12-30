@@ -1,5 +1,11 @@
 # Coastal Watch | alpha handoff
 
+## Unreal and Cesium migration · 29 December 2026
+
+The project owner selected Unreal and Cesium. [Start the survey](Unreal/README.md) and follow the [migration roadmap](Unreal/ROADMAP.md). Begin the next pass with U1, one vessel on a persistent open-water voyage. Keep Godot scenarios and saves intact.
+
+The native editor target uses UE 5.7.4 and a project-local Cesium 2.33.0 build. Setup initializes a missing plugin metadata default only for the matching source file. The original unlit scene loaded meshes but returned black terrain. A directional light and map-interior pixel checks now guard against that false pass. The regional viewer has 15 tiles, no ion dependency and no harbor navigation. Test the three presets with Unreal/Check.ps1, inspect Saved/Study0–2.png and run python Unreal/test_tiles.py. The original Godot regression suite passed 34 checks in isolation. A packaged build, real keyboard input and the first ship are still outstanding.
+
 ## World study · 29 December 2026
 
 World generation is the active research priority. [Run the atlas](world/README.md) and read the [engine comparison](docs/World.md), [sea replay](docs/MarineWeather.md) and [vessel register](docs/Merchants.md). The next playable goal is one continuous Kingston to offshore Colón voyage with a deterministic save across a resolution change. Keep C2b in the career backlog. No engine migration or gameplay save changes in this pass.
