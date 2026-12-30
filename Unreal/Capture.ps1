@@ -11,8 +11,8 @@ if ($LASTEXITCODE -or (Select-String -LiteralPath $log -Pattern 'Log\w+: Error:|
 if (!(Select-String -LiteralPath $log -Pattern 'Bow impact (1\.00|0\.[5-9])')) {
     throw 'No substantial impact in the storm shot'
 }
-foreach ($frame in 1..600) {
-    $file=Get-Item -LiteralPath (Join-Path $PSScriptRoot ('Saved\U2b{0:000}.png' -f $frame))
+foreach ($frame in 1..720) {
+    $file=Get-Item -LiteralPath (Join-Path $PSScriptRoot ('Saved\Spectrum{0:000}.png' -f $frame))
     if ($file.LastWriteTimeUtc -lt $started) { throw "Stale frame $frame" }
 }
 & python "$PSScriptRoot\test_ocean.py" --clip

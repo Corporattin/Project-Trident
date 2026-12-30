@@ -179,14 +179,14 @@ void AStudyPawn::TrialStep()
             ReadyAt=Now; ++Step; return;
         }
         if(Now-ReadyAt<3||FScreenshotRequest::IsScreenshotRequested())return;
-        if(Step>600)
+        if(Step>720)
         {
             FPlatformMisc::RequestExit(false);return;
         }
         const int Scene=(Step-1)/120;
         const double T=((Step-1)%120)/120.;
         if((Step-1)%120==0){
-            const int Times[]={120,100181,57600,57607,20200};
+            const int Times[]={120,100181,57600,57607,20200,57619};
             Index=0; Fraction=0; Seconds=Times[Scene]; Units=Seconds*18000LL;
             SeaMode=Scene<2?0:Scene==4?2:3;
             // Find a naturally occurring impact in the first storm minute.
@@ -208,10 +208,11 @@ void AStudyPawn::TrialStep()
         if(Scene==2){Orbit=54+44*T;Elevation=6;Range=232;}
         if(Scene==3){Orbit=125+37*T;Elevation=16+8*T;Range=360+80*T;}
         if(Scene==4){Orbit=146-29*T;Elevation=9+4*T;Range=204+45*T;}
+        if(Scene==5){Orbit=108+14*T;Elevation=2.5+1.1*T;Range=355;}
         if(Scene==2 && Step%12==0)UE_LOG(LogTemp,Display,TEXT("Bow impact %.2f"),Impact);
         Notice=Scene==4?TEXT("Trade wind swell"):Scene==0?TEXT("Kingston departure"):Scene==1?TEXT("Turn toward Colon"):TEXT("Caribbean storm");
         Advance(1./24);
-        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("U2b%03d.png"),Step),false,false);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Spectrum%03d.png"),Step),false,false);
         ++Step;
         return;
     }

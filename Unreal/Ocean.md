@@ -1,4 +1,4 @@
-# U2 realism pass | MV Meridian at sea
+# Spectral ocean | MV Meridian at sea
 
 Launch Play.cmd, press V for ship view, then Space to run. Drag with the right mouse button or hold WASD to orbit. Wheel or Q/E zoom from 175 to 1800 m. Elevation stops at 2 and 86 degrees. Use 1× for natural motion. H cycles Auto, Calm (0.38 m), Swell (2.70 m) and Storm (6.40 m). Up and Down change the speed order. The HUD shows achieved / ordered knots. ETA assumes present conditions persist. Pause to compare conditions in the same place. Tab accelerates the entire simulation, so waves can appear to jump at high rates. Accelerate on the chart and return to 1× before watching the hull.
 
@@ -6,7 +6,17 @@ Auto runs a fictional weather event. The significant wave height Hs starts near 
 
 ## Implementation
 
-[Ocean.cpp](Source/Trident/Ocean.cpp) superposes nine swell and eleven wind-sea components. Each uses deep-water dispersion and a phase derived from simulation time and position in the fixed Cesium east-south-up frame. Variance is normalized to Hs² / 16. The ship-relative grid stretches toward the horizon. Separating each sine into X and Y terms avoids evaluating a trigonometric function at every vertex for every component. A paused grid can be reused. Cesium provides the local ship frame and remains the chart renderer.
+[SpectralSea.cpp](Source/Trident/SpectralSea.cpp) builds three independent 128 by 128 Fourier grids. The spectrum assigns wave energy by frequency and direction using a JONSWAP-shaped peak. A fixed seed chooses amplitudes and phases so a checkpoint can recreate the surface without saving every grid cell. Deep-water dispersion makes the longer waves travel faster. Each system is normalized so the combined expected elevation variance is Hs squared divided by 16.
+
+| System | Patch width | Peak period | Active traveling modes |
+|---|---:|---:|---:|
+| Swell | 1,792 m | 12.4 s | 387 |
+| Wind sea | 487 m | 6.7 s | 659 |
+| Chop | 131 m | 3.1 s | 763 |
+
+The CPU inverse FFT converts those coefficients into height, convergence, two slopes and two horizontal displacements. The solver packs pairs of real fields into complex transforms. [Ocean.cpp](Source/Trident/Ocean.cpp) samples them in fixed Cesium east/south coordinates. Each individual field repeats, with different spans to reduce visible repetition. Smaller scales fade at distance. Horizontal displacement sharpens the crests. The material uses convergence to brighten the water and concentrate foam. Sub-grid ripples remain procedural. The chart skips the FFT and the paused camera reuses the grid.
+
+For ship motion the solver evaluates the same coefficients directly at the waterplane. This avoids grid interpolation in the physics calculation. The visual surface can differ slightly due to interpolation, crest displacement and the wake. The hull model uses the underlying linear elevation.
 
 The hull samples pairs of points 12 m either side of center at nine longitudinal stations. Their mean supplies heave, a fitted slope supplies pitch and a damped frequency response approximates roll under the encountered wave frequencies. It shares the wave field with the mesh, excluding the vessel's own wake. [Sea.hlsl](Sea.hlsl) adds short ripples, angle-dependent reflections, glints, crest foam, bow spray and propeller wash. A speed-dependent diverging crest also displaces the mesh.
 
@@ -20,8 +30,8 @@ The material rotates wind ripples into the map frame and blends deep water with 
 
 ## Verification
 
-Run Unreal/Setup.ps1, Unreal/Check.ps1, Unreal/TripCheck.ps1 and python Unreal/test_ocean.py. The latter requires Pillow and NumPy. Inspect Unreal/Saved/Calm.png, Storm.png, Slow.png and Resume.png. The input handler receives simulated keys. An hour of one-second samples at 18 knots compares measured 4 × standard deviation of elevation with the target and checks that roll increases. A restart checks the sea at the original checkpoint. The image test compares the stern crop at two speeds. These are consistency tests, not independent validation of a ship's response.
+Run Unreal/Setup.ps1, Unreal/Check.ps1, Unreal/TripCheck.ps1 and python Unreal/test_ocean.py. The latter requires Pillow and NumPy. Inspect Unreal/Saved/Calm.png, Storm.png, Slow.png and Resume.png. The input handler receives simulated keys. The Unreal trial checks each FFT against direct Fourier sums at three grid locations, including a negative wrapped coordinate. It also checks mean and variance and requires a success marker on both launches. An hour of one-second samples at 18 knots ordered compares measured 4 × standard deviation of elevation with the target and checks that roll increases. A restart checks the sea at the original checkpoint. The image test compares the stern crop at two speeds. These are consistency tests, not independent validation of a ship's response.
 
-To capture 600 frames at 24 simulated frames per second, run Unreal/Capture.ps1 after the voyage tests. It runs the Unreal game with -TripTest -OceanClip, checks the impact log and frame timestamps, then calls test_ocean.py --clip. The broadside shot starts two seconds before a simulated impact selected from the first minute after hour 16. Five five-second shots cover Kingston, a course change, storm broadside, stern and a closer swell view. Four intentional cuts are excluded from continuity checks. Capture speed is independent of real-time performance. The clip check measures differences between frames, not a hardware benchmark.
+To capture 720 frames at 24 simulated frames per second, run Unreal/Capture.ps1 after the voyage tests. It runs the Unreal game with -TripTest -OceanClip, checks the impact log and frame timestamps, then calls test_ocean.py --clip. The broadside shot starts two seconds before a simulated impact selected from the first minute after hour 16. Six five-second shots cover Kingston, a course change, storm broadside, stern, a closer swell view and a low storm view. The clip hides the HUD and jumps between selected voyage states. Five intentional cuts are excluded from continuity checks. Capture speed is independent of real-time performance. The clip check measures differences between frames, not a hardware benchmark.
 
 The compiled material is included. After editing Sea.hlsl run UnrealEditor-Cmd.exe with the absolute Trident.uproject path and -run=pythonscript -script=<absolute path to Unreal/material.py> -EnablePlugins=PythonScriptPlugin -unattended -nosplash -nullrhi. Check generated configuration changes before staging. Exclude local editor settings, tokens and caches.

@@ -214,6 +214,7 @@ void AStudyHUD::DrawHUD()
     Super::DrawHUD();
     const AStudyPawn* View = Cast<AStudyPawn>(GetOwningPawn());
     if (!Canvas || !View) return;
+    if(View->Trial && FParse::Param(FCommandLine::Get(),TEXT("OceanClip")))return;
     const FLinearColor Ink(.29f, .92f, .82f);
     const FLinearColor Panel(.004f, .018f, .035f, .92f);
     if(!View->Problem.IsEmpty()){ DrawText(View->Problem,FLinearColor::Yellow,32,110);return; }

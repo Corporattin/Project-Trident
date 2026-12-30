@@ -18,7 +18,7 @@ struct SurfaceNoise {
  }
 };
 SurfaceNoise sn;
-float t=Weather.x, speed=Motion.y, hs=State.x;
+float t=Weather.x, speed=SeaMotion.x, hs=State.x;
 float storm=saturate((hs-.45)/5.7);
 float3 V=normalize(Observer.xyz-float3(XY,State.y));
 float dist=length(XY-Observer.xy);
@@ -64,7 +64,7 @@ float2 b=uv.yx*float2(.24,.48)+clockSec*float2(.09,-.53);
 float ripple=sn.fb(a*.42);
 float2 cap=float2(sn.fb(a+ripple),sn.fb(b+3*ripple))-.5;
 float2 chop=float2(sn.n(a*2.7+cap),sn.n(b*1.9+cap))-.5;
-float2 micro=(cap+.36*chop)*(.24+.21*storm)*rsqrt(1+dist*.0018);
+float2 micro=(cap+.36*chop)*(.155+.14*storm)*rsqrt(1+dist*.0018);
 float2 slope=Slope+east*micro.x+south*micro.y;
 float3 N=normalize(float3(-slope,1));
 float3 R=reflect(-V,N);
@@ -75,6 +75,7 @@ reflection=lerp(reflection,horizon*1.26,smoothstep(.42,.72,cloud)*.7);
 float3 water=lerp(float3(.0018,.026,.055),float3(.002,.015,.022),storm);
 float crest=saturate(.13+State.y/max(.4,hs)+slope.y);
 water+=float3(.001,.052,.061)*crest*crest*(.6+.7*ripple);
+water+=float3(.002,.070,.064)*smoothstep(.025,.30,Motion.y)*crest;
 float3 col=lerp(water,reflection,fr)*(.62+.65*sn.fb(m*.0017+clockSec*.006));
 float shine=saturate(dot(R,sunlight));
 col+=float3(1,.83,.60)*(6*pow(shine,980)+.12*pow(shine,68))*(1-.96*storm);
@@ -97,7 +98,10 @@ float diverge=exp(-abs(y-15-aft*.34)/(2+aft*.036))*exp(-aft/390)*smoothstep(0,26
 float white=smoothstep(.61,.94,State.y/max(.3,hs)+.55*(ripple-.5))*storm;
 float breaker=smoothstep(.105,.235,length(Slope))*smoothstep(.33,.65,State.y/max(hs,.1)+.26*ripple);
 spray*=1+Weather.z*2;
-float foam=saturate(breaker+(wash*1.04+spray*1.55+diverge*.76)*sp+white);
+// Orbital displacements converge on sharp crests. Tear foam into streaks.
+float compression=smoothstep(.17,.43,Motion.y+.12*(ripple-.5));
+float lace=smoothstep(.32,.66,sn.fb(uv*float2(.29,.12)+cap*1.6));
+float foam=saturate(compression*lace+.64*breaker+(wash*1.04+spray*1.55+diverge*.76)*sp+white);
 float patch=smoothstep(.35,.79,turbulence+.28*(ripple-.5)+.21*foam);
 float contact=(1-smoothstep(14,35,y))*(1-smoothstep(115,156,abs(x)));
 col*=1-.62*contact;

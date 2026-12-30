@@ -1,4 +1,5 @@
 #include "WorldStudy.h"
+#include "SpectralSea.h"
 #include "Cesium3DTileset.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -9,10 +10,6 @@
 
 namespace
 {
-struct Band
-{
-    double X,Y,Phase,A;
-};
 constexpr int Edge=156;
 constexpr int Width=Edge*2+1;
 double Axis(int I)
@@ -72,20 +69,21 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     const FVector Right=FVector::CrossProduct(Up,F);
     // Fixed tangent axes in Cesium's east-south-up frame, in metres.
     const FVector Map=P*.01;
-    Band Waves[20];
-    double Power=0;
-    for(int J=0;J<20;J++)
-    {
-        const bool Long=J<9;
-        const double Period=Long?10.4+.71*J:3.7+.46*(J-9);
-        const double W=2*PI/Period;
-        const double K=W*W/9.81;
-        const double Angle=(Long?1.01:2.33)+.55*sin(J*11.36);
-        const double Weight=Long?exp(-FMath::Square((J-4.)/3.)):.69*exp(-FMath::Square((J-16.)/3.6));
-        const FVector WaveVector(K*cos(Angle),K*sin(Angle),0);
-        Waves[J]={WaveVector|F,WaveVector|Right,(WaveVector|Map)-W*Time+J*J*1.79,Weight};
-        Power+=Weight*Weight;
+    if(!Spectrum){
+        Spectrum=MakeShared<FSpectralSea>();
+        if(Trial){
+            if(!Spectrum->Verify()){Problem=TEXT("Spectral inverse transform failed");return;}
+            UE_LOG(LogTemp,Display,TEXT("Spectral FFT direct sum, variance and wrap passed"));
+        }
     }
+    if(Water)Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
+    if(Follow && Ocean && LastOceanTime==Time && LastMode==SeaMode && LastUnits==Units && LastSpeed==Speed)return;
+    const double Started=Trial && Follow?FPlatformTime::Seconds():0.;
+    Spectrum->Evaluate(Map,F,Right,Time,Hs,Follow);
+    if(Trial && Follow && Step>0 && Step%60==0){
+        UE_LOG(LogTemp,Display,TEXT("Spectral evolution and FFT %.3f ms"),1000*(FPlatformTime::Seconds()-Started));
+    }
+    const auto& Waves=Spectrum->Waves;
     // Fit a waterplane over the hull. Frequency response suppresses short chop.
     // Loaded merchant approximation. SI units, added mass and radii of gyration.
     constexpr double L=290, Beam=32, Draft=12, Rho=1025, GM=2.3;
@@ -100,11 +98,11 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     ShaftMW=Resistance*Velocity/.68e6;
     double Bow=0;
     Heave=0; double LongSlope=0,BeamSlope=0;
-    for(Band& B:Waves)
+    SurfaceZ=0;
+    for(const auto& B:Waves)
     {
-        B.A*=Hs/sqrt(8*Power);
-        const double K=FMath::Sqrt(B.X*B.X+B.Y*B.Y);
-        const double Encounter=sqrt(9.81*K)-Velocity*B.X;
+        SurfaceZ+=B.A*sin(B.Phase);
+        const double Encounter=B.Omega-Velocity*B.X;
         Bow+=B.A*sin(B.Phase+B.X*135);
         const double R=Encounter/Rolling;
         auto Response=[&](double Omega){
@@ -115,17 +113,20 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         const auto H=Response(Vertical),T=Response(Trim);
         const double Lag=atan2(.65*R,1-R*R);
         const double Gain=1/sqrt(FMath::Square(1-R*R)+.4225*R*R);
-        for(int I=-4;I<=4;I++)
-        {
-            const double Phase=B.Phase+B.X*I*30;
-            const FVector2D Z=FVector2D(sin(Phase),cos(Phase))*B.A*cos(12*B.Y);
-            Heave+=(Z|H)/9;
-            LongSlope+=(Z|T)*I/1800;
-            BeamSlope+=B.A*cos(Phase+Lag)*sin(12*B.Y)*Gain/108;
+        // Symmetric stations cancel odd terms. Sum the cosines and first
+        // moments by recurrence instead of evaluating 18 phases per mode.
+        const double C=cos(30*B.X),S=sin(30*B.X);
+        double A=1,D=0,Mean=1,Moment=0;
+        for(int I=1;I<=4;I++){
+            const double Next=A*C-D*S;
+            D=D*C+A*S; A=Next;
+            Mean+=2*A; Moment+=2*I*D;
         }
+        const double Sin=sin(B.Phase),Cos=cos(B.Phase),Across=B.A*cos(12*B.Y);
+        Heave+=Across*Mean*(Sin*H.X+Cos*H.Y)/9;
+        LongSlope+=Across*Moment*(Cos*T.X-Sin*T.Y)/1800;
+        BeamSlope+=B.A*cos(B.Phase+Lag)*sin(12*B.Y)*Gain*Mean/108;
     }
-    SurfaceZ=0;
-    for(const Band& B:Waves)SurfaceZ+=B.A*sin(B.Phase);
     Roll=FMath::RadiansToDegrees(atan(BeamSlope));
     Pitch=FMath::RadiansToDegrees(atan(LongSlope));
     const FQuat Basis=FRotationMatrix::MakeFromXZ(F,Up).ToQuat();
@@ -137,9 +138,6 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     if(Ocean)Ocean->SetVisibility(Follow);
     if(!Follow){LastOceanTime=-1; Sun->SetActorRotation(FRotator(-82,35,0));return;}
     const bool First=!Ocean;
-    // A paused frame still needs the camera transform, but the sea is unchanged.
-    if(Water)Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
-    if(!First && LastOceanTime==Time && LastMode==SeaMode && LastUnits==Units && LastSpeed==Speed)return;
     LastOceanTime=Time; LastMode=SeaMode; LastUnits=Units; LastSpeed=Speed;
     if(First)
     {
@@ -191,47 +189,28 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         Trail[I]=Past|Right;
         Bend=FMath::Max(Bend,FMath::Abs(Trail[I]));
     }
-    // Separable phase expansion avoids evaluating 20 trigonometric functions per vertex.
-    Slope.SetNumZeroed(XY.Num());
-    for(int I=0;I<XY.Num();I++){Grid[I]=FVector(XY[I].X,XY[I].Y,0);Slope[I]=FVector2D::ZeroVector;}
-    for(const Band& B:Waves)
-    {
-        double S[Width],C[Width];
-        for(int I=0;I<Width;I++)
-        {
-            const double A=B.X*XY[I].X+B.Phase;
-            S[I]=sin(A)*B.A; C[I]=cos(A)*B.A;
-        }
-        for(int J=0;J<Width;J++)
-        {
-            const double A=B.Y*XY[J*Width].Y;
-            const double Sy=sin(A),Cy=cos(A);
-            for(int I=0;I<Width;I++)
-            {
-                const int N=J*Width+I;
-                Grid[N].Z+=S[I]*Cy+C[I]*Sy;
-                const double D=C[I]*Cy-S[I]*Sy;
-                Slope[N]+=FVector2D(B.X*D,B.Y*D);
-            }
-        }
-    }
+    Slope.SetNumUninitialized(XY.Num());
+    Water->SetVectorParameterValue(TEXT("SeaMotion"),FLinearColor(Velocity,Hs,Time));
     for(int I=0;I<Grid.Num();I++)
     {
         FVector& Q=Grid[I];
+        const FVector Local=F*XY[I].X+Right*XY[I].Y;
+        const auto Wave=Spectrum->Sample(Map.X+Local.X,Map.Y+Local.Y,XY[I].Size());
+        const double Chop=1.28;
+        const FVector Offset(Wave.Offset.X,Wave.Offset.Y,0);
+        Q=FVector(XY[I].X+Chop*(Offset|F),XY[I].Y+Chop*(Offset|Right),Wave.Z.X);
+        const FVector Gradient(Wave.Gradient.X,Wave.Gradient.Y,0);
+        Slope[I]=FVector2D(Gradient|F,Gradient|Right)/FMath::Clamp(1.-Chop*Wave.Z.Y,.48,1.5);
         const double Aft=FMath::Max(0.,140-Q.X);
         const double Shift=Trail[I%Width];
         const double Side=FMath::Abs(Q.Y-Shift);
         const double Crest=Side-.34*Aft-8;
         const double Amplitude=.006*Velocity*Velocity*exp(-Aft/400.-FMath::Abs(Crest)/18.)*FMath::Min(1.,Aft/20.);
-        // Sharpen crests and flatten troughs without moving the hull reference.
-        const double Sharp=.17*Hs;
-        Q.X-=Sharp*Slope[I].X;
-        Q.Y-=Sharp*Slope[I].Y;
         Q.Z+=Amplitude*cos(.47*Crest);
         Slope[I].Y-=.47*Amplitude*sin(.47*Crest)*FMath::Sign(Q.Y-Shift);
         if(I<Width||I>=Grid.Num()-Width||I%Width==0||I%Width==Width-1)Q.Z=60000;
         State[I]=FVector2D(Hs,Q.Z);
-        Motion[I]=FVector2D(Shift,Velocity);
+        Motion[I]=FVector2D(Shift,Chop*Wave.Z.Y);
         Q.Z-=Q.SizeSquared2D()/12742000.;
         Q*=100;
     }
@@ -239,13 +218,24 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     TArray<FVector> Drops;
     TArray<FVector2D> Spray;
     TArray<int32> Indices;
+    // All droplets share a short sampled history of bow encounters.
+    double History[33]={};
+    for(const auto& B:Waves){
+        const double PhaseStep=.05*(B.Omega-Velocity*B.X);
+        double C=cos(PhaseStep),S=sin(PhaseStep);
+        double X=B.A*cos(B.Phase+135*B.X),Y=B.A*sin(B.Phase+135*B.X);
+        for(double& Value:History){
+            Value+=Y;
+            const double Next=X*C-Y*S;
+            Y=Y*C+X*S; X=Next;
+        }
+    }
     FRandomStream Rand(231);
     for(int I=0;I<2900;I++){
         double Age=fmod(Time+Rand.FRand()*1.6,1.6);
         double Side=I%2?1.:-1.;
-        double Launch=0;
-        for(const Band& B:Waves)
-            Launch+=B.A*sin(B.Phase+135*B.X+Age*(sqrt(9.81*hypot(B.X,B.Y))-Velocity*B.X));
+        const int Slot=FMath::Min(31,int(Age*20));
+        const double Launch=FMath::Lerp(History[Slot],History[Slot+1],Age*20-Slot);
         double Energy=FMath::Clamp((Launch-Heave-135*LongSlope+.4)/2.8,0.,1.)*FMath::Min(Velocity/9.,1.);
         double Z=Launch+Age*((4+Rand.FRand()*9)*Energy-4.905*Age);
         FVector C(135-Rand.FRand()*18-Age*Velocity,Side*(10+Age*(5+12*Rand.FRand()))+Age*Age*2,Z);

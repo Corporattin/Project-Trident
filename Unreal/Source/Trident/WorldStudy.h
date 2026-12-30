@@ -73,6 +73,7 @@ public:
     FVector Observer;
     FVector Route(double M) const;
     void BuildCoast();
+    TSharedPtr<class FSpectralSea> Spectrum;
     double SurfaceZ=0;
     void UpdateOcean(FVector P, FVector F, FVector Up);
     TArray<FVector> Grid;
