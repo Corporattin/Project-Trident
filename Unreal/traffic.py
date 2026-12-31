@@ -31,6 +31,7 @@ def slots(code,rate):
         if t<30*86400:yield i,t,rng
 # One authored Kingston approach already underway at the opening of the watch.
 add(4,0,'Product tanker','Kingston inbound',-85,12,[(-76.844,17.773),(-76.844,17.805),(-76.812,17.848)])
+add(4,1,'Feeder','Kingston arrival',0,14,[(-76.8517,17.708),(-76.8517,17.807)])
 def lane(r,pts):
     return [(x+r.uniform(-.009,.009),y+r.uniform(-.006,.006)) for x,y in pts]
 for i,t,r in slots(1,13404/365):
@@ -39,12 +40,13 @@ for i,t,r in slots(1,13404/365):
     inbound=i%2==0
     dx=-.05 if inbound else .05
     name,outer=r.choices([
-        ('Yucatan',[(-83.5,18.65),(-79.52,16.75),(-79.94,11.2)]),
-        ('Windward',[(-74.9,18.8),(-76.28,16.1),(-78.4,12.55)]),
+        ('Yucatan',[(-82.85,19.30),(-80.66,16.0),(-80.47,12.0)]),
+        ('Windward',[(-74.42,19.0),(-76.22,16.0),(-77.96,13.0)]),
         ('Eastern Caribbean',[(-72.3,14.4),(-76.2,13.5),(-78.7,11.8)]),
         ('Jamaica',[(-76.71,17.76),(-76.73,16.),(-77.8,13.)])], [37,33,25,5])[0]
-    anchor=(-80.09+.014*((i//2)%12),9.70)
-    pts=[(x+dx,y) for x,y in outer]+[(-79.94+dx,10.28)]
+    slot=(i//2)%12
+    anchor=(-80.09+.014*slot+.002*math.sin(slot*7),9.69+.014*math.sin(slot*2.2)+.006*(slot%2))
+    pts=[(x+dx,y) for x,y in outer]+[((-80.11 if name=="Yucatan" else -79.55 if name=="Windward" else -79.94)+dx,10.28)]
     pts=lane(r,pts)+[anchor if inbound else (-79.82+r.uniform(-.01,.01),9.69),(-79.925+dx*.6+r.uniform(-.008,.008),9.53)]
     if not inbound:pts.reverse()
     wait=r.triangular(.75,12,3)*3600 if inbound else 0
@@ -54,7 +56,7 @@ for i,t,r in slots(2,2594/365):
     east=i%3!=0
     start=[(-72.4,16.4),(-75.35,17.1)] if east else [(-81.7,16.4),(-76.77,16.36)]
     gate=(-76.822+.016*(i%5),17.79)
-    port=(-76.825+.012*((4+(i//3*2+i%3-1)%6) if east else (i//3)%4),17.862)
+    port=(-76.825+.012*((4+(i//3*2+i%3-1)%6) if east else (i//3)%4),17.862+.004*math.sin(i%8))
     points=lane(r,start)+[gate,port,(-76.744+.012*(i%3),17.79)]+lane(r,[(x+.05,y+(.085 if east else .04)) for x,y in reversed(start)])
     wait=r.uniform(5,16)*3600
     add(2,i,kind,'Kingston call',t,15+r.uniform(-2,2),points,3,wait)
@@ -64,14 +66,27 @@ for i,t,r in slots(3,10):
     points=lane(r,[(-83.5,18.1),(-79.8,17.1),(-76.85,15.4),(-72.4,15.65)])
     if i%2:points=[(x,y+.095) for x,y in reversed(points)]
     add(3,i,r.choice(['Container','Dry bulk','Product tanker','LPG','Feeder']), 'Westbound' if i%2 else 'Eastbound',t,r.uniform(12,18),points)
+# Daily boats on the eastern Jamaican shelf. The working leg is slow trawling.
+for day in range(34):
+    midnight=(day-4)*86400
+    for j in range(3):
+        x=-76.64+j*.042
+        add(6,day*3+j,'Fishing','Shelf day boat',midnight+3600*(10+j*.45),8,
+            [(x,17.86),(x-.012,17.69),(x+.008,17.54),(x+.015,17.68),(x,17.855)],hull=960000+j)
+    add(7,day,'Coaster','Jamaica coastal cargo',midnight+13*3600,10,
+        [(-76.68,17.843),(-76.49,17.75),(-76.20,17.77),(-75.82,17.96)],hull=970000+day%2)
+    if day%4==0:
+        add(8,day,'Passenger','Caribbean cruise',midnight+9*3600,18,
+            [(-75.12,18.9),(-75.55,17.5),(-75.94,16.57),(-79.1,15.4)],hull=980000+day%3)
 ids={row[0] for row in rows}
-assert len(ids)==len(rows)==1913
+assert len(ids)==len(rows)==2059
 assert all(row[8] in ids and row[8]//100000==2 for row in rows if row[2]=='Tug')
 assert all(row[2]!='Tug' or row[3]=='Kingston assist' for row in rows)
 (out/'Traffic34.csv').write_text('\n'.join(','.join(map(str,row)) for row in rows))
 print(len(rows),'validated voyages')
-for model in ['bulk','tanker','container','tug']:
-    raw=(world/(model+'.glb')).read_bytes()
+for model in ['bulk','tanker','container','tug','lpg','lng','roro','feeder','passenger','fishing','coaster']:
+    source=world if model in ('bulk','tanker','container','tug') else here/'Saved'
+    raw=(source/(model+'.glb')).read_bytes()
     n=struct.unpack_from('<I',raw,12)[0]
     doc=json.loads(raw[20:20+n])
     def read(i):

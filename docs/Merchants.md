@@ -2,6 +2,8 @@
 
 Open the [offline atlas](../world/Atlas.html) in a WebGL 2 browser. Select a region, then any vessel. Drag its water view to inspect the model. [Builder](../world/merchants.py) · [region metadata](../world/regions.json) · [complete transit tables](../world/traffic.json).
 
+See [U3.4b](../Unreal/Fleet.md) for the seven additional original hulls, AIS-based route fitting and the current simulation.
+
 ## Four original studies
 
 Measurements below are design inputs in metres, in length × beam × nominal immersed depth order. Forward is local +X. Water is at height zero. The aft bridge, hatch, manifold, container and towing geometry is procedural. These are single-detail visual studies with simplified underwater bodies. No logos, photo textures, copied ship meshes, certified loading plans or performance estimates. The dimensions imply no transit clearance.

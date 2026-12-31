@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## U3.4b | Merchant realism
+
+[Controls, sources and tests](Unreal/Fleet.md). The new 2,059-sailing population has eleven original hulls. The opening head-on encounter uses feeder 400001. The dry bulk queue reference is 100070. KCP7-34b saves preserve active diversions. See FleetClip.ps1 for the 40-second Unreal reel. Observer reports remain U3.5.
+
 ## U3.4 | Civilian traffic
 
 [Controls, assumptions and results](Unreal/Traffic.md). Use P to clear weather arrows, I to cycle chart ships, U to center and N to toggle the traffic overlay. The regional fixture contains 1,913 voyages including warm-up. The Unreal restart and unload checks follow LPG voyage 100068. U3.5 should separate this development chart from actual observer reports.

@@ -59,7 +59,10 @@ public:
     TMap<int,TObjectPtr<class UProceduralMeshComponent>> Models;
     bool LoadModel(UProceduralMeshComponent* Mesh,const FString& File);
     void SyncFleet();
+    bool Catalog=false;
+    double Flyby=0;
     void TrafficStep();
+    void FleetStep();
     bool FieldTrial=false;
     int Overlay=0, Preview=0, Arrival=-1, LastForecast=-1, ForecastMode=-1, ForecastOrder=-1;
     double ForecastFuel=0;

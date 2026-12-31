@@ -4,6 +4,8 @@ Run Play.cmd. The regional chart opens paused with traffic enabled. Press P to h
 
 Mint chevrons indicate moving modelled vessels, violet chevrons indicate moving chart-only classes, amber squares indicate waiting vessels and white highlights a selection. The two IDs distinguish a hull from a specific trip. The panel shows regional totals and the selected vessel's next scheduled event. The chart is a development view of the simulated population. It is not an AIS receiver or a U3.5 sensor report. Weather preview Y changes the weather overlay only. Civil traffic stays on the live simulation clock.
 
+**Current version** | See [U3.4b](Fleet.md) for the revised fleet, historical route fitting, lights and encounter controller. The U3.4 counts, proxies, 330 m exclusion, fixture IDs and save version below describe the earlier implementation.
+
 ## Population and sources
 
 The version 34 schedule uses seed 78192 and separate operation streams. It contains 30 days of starts plus four days of prior departures so the sea is already populated. Counts below include this warm-up. The scenario clock uses the project's existing epoch. It does not reconstruct that date.

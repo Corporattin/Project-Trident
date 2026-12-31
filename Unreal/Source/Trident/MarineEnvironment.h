@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <functional>
 #include <deque>
 #include <string>
 #include <memory>
@@ -86,6 +87,6 @@ struct Simulation
     int Forecast(int PreviewHour,GeoPoint& Point,double& FuelKg) const;
     int MilliKnots() const;
     enum class Stop { None, Arrival, Coverage };
-    Stop Advance(double Dt,double EndM);
+    Stop Advance(double Dt,double EndM,const std::function<void()>& TrafficTick={});
 };
 }

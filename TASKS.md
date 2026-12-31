@@ -14,6 +14,7 @@
 - [x] U3.2 Add moving fields, surface currents and coverage handling.
 - [x] U3.3 Couple [steering, fuel, ETA, spectral waves and relative wind](Unreal/Navigation.md) to the environment.
 - [x] U3.4 [Schedule regional merchant voyages and verify dwell and identity across actor removal](Unreal/Traffic.md).
+- [x] U3.4b [Seven hulls, ship motion and lights, traffic avoidance, anchorages, historical corridor fitting and coastal schedules](Unreal/Fleet.md).
 - [ ] U3.5 Demonstrate separate visual and passive electronic reports in a squall.
 - [ ] U3.6 Verify replay, adverse cases, scale and the integrated exercise.
 

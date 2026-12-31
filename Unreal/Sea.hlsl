@@ -94,7 +94,7 @@ float hit=(sign(XY.y)*15-XY.y)/(abs(R.y)<.001?.001:R.y);
 float hullX=XY.x+hit*R.x;
 float hullZ=State.y+hit*R.z;
 float shade=(1-smoothstep(100,145,abs(hullX)))*(1-smoothstep(7,24,hullZ))*step(0,hit)*step(-1,hullZ);
-col=lerp(col,float3(.004,.013,.021),shade*.76);
+col=lerp(col,float3(.004,.013,.021),shade*.76*step(0,speed));
 float x=XY.x,y=abs(XY.y-Motion.x);
 float aft=max(0,-x-138),bow=max(0,143-x);
 float sp=saturate(speed/10.);
@@ -114,7 +114,30 @@ float lace=smoothstep(.32,.66,sn.fb(uv*float2(.29,.12)+cap*1.6));
 float foam=saturate(compression*lace+.64*breaker+(wash*1.04+spray*1.55+diverge*.76)*sp+white);
 float patch=smoothstep(.35,.79,turbulence+.28*(ripple-.5)+.21*foam);
 float contact=(1-smoothstep(14,35,y))*(1-smoothstep(115,156,abs(x)));
-col*=1-.62*contact;
+col*=1-.62*contact*step(0,speed);
+// Closest moving merchant. Align the wash with the water track and stretch the
+// foam pattern using distance from the stern instead of screen coordinates.
+if(CivilSize.x>0){
+ float2 axis=float2(cos(Civil.z),sin(Civil.z));
+ float2 local=XY-Civil.xy;
+ float fore=dot(local,axis),side=dot(local,float2(-axis.y,axis.x));
+ float halfL=CivilSize.x*.48,halfB=CivilSize.y*.5;
+ float stern=-fore-halfL;
+ float run=halfL-fore;
+ float mag=saturate(CivilSize.z*.145);
+ float edge=abs(side)-halfB*sqrt(saturate(run/(halfL*.42)));
+ float washLen=max(0,stern);
+ float crestLine=abs(edge-.26*washLen);
+ float track=exp(-washLen/(halfL*2.8))*smoothstep(0,5,stern);
+ float churn=exp(-pow(abs(side)/(halfB*.75+sqrt(washLen)+.1),2))*track;
+ float fan=exp(-crestLine/(1.3+.028*washLen))*track;
+ float rail=exp(-abs(edge-.061*run)/(1.3+.01*max(0,run)))*exp(-max(run,0)/(1.8*halfL))*smoothstep(0,3,run);
+ float froth=sn.fb(float2(side*.53,fore*.13+clockSec*CivilSize.z*.12)+cap*2.4);
+ col*=1-.48*(1-smoothstep(.9*halfB,1.55*halfB,abs(side)))*(1-smoothstep(.8*halfL,halfL,abs(fore)));
+ col=lerp(col,float3(.04,.3,.31),saturate(churn*mag*.8));
+ foam=saturate(foam+mag*(churn+fan+rail*1.75));
+ patch=max(patch,smoothstep(.28,.68,froth)*saturate(churn+fan+rail));
+}
 col=lerp(col,float3(.032,.21,.22),saturate(wash*sp*.68));
 col=lerp(col,float3(.84,.92,.94),foam*patch);
 return light*(rain+lerp(col,horizon,1-exp(-dist*(localSea?3.912/Climate.z:lerp(.000051,.00036,storm)))));

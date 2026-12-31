@@ -14,6 +14,17 @@ change=np.abs(with_ship-without).mean()
 restored=np.abs(with_ship-again).mean()
 print('Tanker unloading and restoration pixel errors', change,restored)
 assert change>.25 and restored<change*.5
+if '--fleet' in sys.argv:
+    for first in range(1,961,96):
+        changes=[]
+        for n in range(first,first+96):
+            shot=scene(f'Fleet{n:04d}')[115:635:3,80:1200:3]
+            if n>first:
+                changes.append(np.abs(shot-prev).mean())
+            prev=shot
+        print(first, 'frame change min median max', min(changes),np.median(changes),max(changes))
+        assert min(changes)>0
+    assert scene('Fleet0710')[:600].mean()<scene('Fleet0038')[:600].mean()*.65
 if '--clip' in sys.argv:
     for first in range(1,721,180):
         deltas=[]

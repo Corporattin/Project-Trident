@@ -80,7 +80,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
             }
         }
     }
-    const double Knots=DistanceM()>=Track.Last().Z?0.:ThroughWater();
+    const double Knots=Catalog||DistanceM()>=Track.Last().Z?0.:ThroughWater();
     const double Velocity=Knots*1852/3600;
     // Independent deep-water swell and wind sea. Normalize total variance to (Hs/4)^2.
     const FVector Right=FVector::CrossProduct(Up,F);
@@ -231,8 +231,9 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         Trail[I]=Past|Right;
         Bend=FMath::Max(Bend,FMath::Abs(Trail[I]));
     }
-    struct FWash { FVector2D Center,Dir; double Stern,Strength; };
+    struct FWash { FVector2D Center,Dir; double Stern,Beam,Strength; };
     TArray<FWash> Washes;
+    Water->SetVectorParameterValue(TEXT("CivilSize"),FLinearColor::Black);
     if(Regional){
         for(int K:Fleet.Nearby({ShipLLH.X,ShipLLH.Y},2200)){
             const auto& C=Fleet.Active[K];
@@ -240,12 +241,20 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
             if(C.Knots<1||Trip.Model.IsEmpty())continue;
             const FVector DeltaM=(WorldPoint({C.LL.X,C.LL.Y,0})-P)*.01;
             const double Alpha=FMath::DegreesToRadians(C.Course-N.Heading);
-            const double Stern=Trip.Kind==TEXT("Tug")?14:Trip.Kind==TEXT("Container")?145:Trip.Kind==TEXT("Feeder")?90:114;
-            Washes.Add({{DeltaM|F,DeltaM|Right},{cos(Alpha),sin(Alpha)},Stern,FMath::Min(1.,C.Knots*.09)});
+            const auto Current=Air.Current.value_or(Trident::Flow{});
+            const double Along=C.Knots*Trident::Knot-Trident::Dot(Current,Trident::AxisOf(C.Course));
+            const double Across=-Trident::Dot(Current,Trident::AxisOf(C.Course+90));
+            const double Direction=Alpha+atan2(Across,Along);
+            if(Washes.IsEmpty()){
+                Water->SetVectorParameterValue(TEXT("Civil"),FLinearColor(DeltaM|F,DeltaM|Right,Alpha));
+                Water->SetVectorParameterValue(TEXT("CivilSize"),FLinearColor(Trip.LengthM,Trip.BeamM,hypot(Along,Across)));
+            }
+            Washes.Add({{DeltaM|F,DeltaM|Right},{cos(Direction),sin(Direction)},Trip.LengthM*.48,Trip.BeamM,
+                        FMath::Min(1.,hypot(Along,Across)*.17)});
         }
     }
     Slope.SetNumUninitialized(XY.Num());
-    Water->SetVectorParameterValue(TEXT("SeaMotion"),FLinearColor(Velocity,Hs,Time));
+    Water->SetVectorParameterValue(TEXT("SeaMotion"),FLinearColor(Catalog?-1.:Velocity,Hs,Time));
     for(int I=0;I<Grid.Num();I++)
     {
         FVector& Q=Grid[I];
@@ -269,10 +278,19 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         for(const auto& Wash:Washes){
             const FVector2D RelativeXY=XY[I]-Wash.Center;
             const double Behind=-(RelativeXY|Wash.Dir)-Wash.Stern;
-            if(Behind<0||Behind>700)continue;
+            const double FromBow=Behind+Wash.Stern*2;
+            if(FromBow<0||Behind>850)continue;
             const double Off=fabs(RelativeXY.X*Wash.Dir.Y-RelativeXY.Y*Wash.Dir.X);
-            const double WidthM=Wash.Stern*.14+sqrt(Behind);
-            if(Off<WidthM*2)Motion[I].Y+=Wash.Strength*.63*exp(-Behind/260-FMath::Square(Off/WidthM));
+            const double Shoulder=Off-Wash.Beam*.49*FMath::Min(1.,sqrt(FromBow/(Wash.Stern*.3)))-FromBow*.09;
+            double Foam=exp(-fabs(Shoulder)/(2+.014*FromBow)-FromBow/(Wash.Stern*2.4));
+            if(Behind>0){
+                const double WidthM=Wash.Beam*.36+sqrt(Behind);
+                const double Kelvin=Off-Wash.Beam*.44-.34*Behind;
+                const double Envelope=exp(-fabs(Kelvin)/(4+.025*Behind)-Behind/330);
+                Foam+=exp(-Behind/(Wash.Stern*2.3)-FMath::Square((Off-Wash.Beam*.14)/WidthM))+.56*Envelope;
+                Q.Z+=.19*Wash.Strength*Envelope*cos(.49*Kelvin);
+            }
+            Motion[I].Y+=Wash.Strength*.8*Foam;
         }
         Q.Z-=Q.SizeSquared2D()/12742000.;
         Q*=100;

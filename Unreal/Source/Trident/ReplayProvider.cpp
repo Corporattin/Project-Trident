@@ -96,7 +96,7 @@ int Simulation::MilliKnots() const
     return int(std::round(1000.*Speed*std::pow((1+.0017*Excess)/(1+.0105*Excess),1./3.)));
 }
 
-Simulation::Stop Simulation::Advance(double Dt,double EndM)
+Simulation::Stop Simulation::Advance(double Dt,double EndM,const std::function<void()>& TrafficTick)
 {
     if(!Running)return Stop::None;
     Fraction+=Dt*Rates[Rate];
@@ -106,6 +106,7 @@ Simulation::Stop Simulation::Advance(double Dt,double EndM)
             if(!Navigate(1)){Running=false; Fraction=0; return Stop::Coverage;}
         }else Units+=MilliKnots();
         ++Seconds;
+        if(TrafficTick&&SeaMode>=Front&&Seconds%15==0)TrafficTick();
         Fraction-=1;
     }
     const bool Arrived=DistanceM()>=EndM;

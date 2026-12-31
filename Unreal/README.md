@@ -1,5 +1,7 @@
 # Trident | Kingston to Panama
 
+**[U3.4b fleet and encounters](Fleet.md)** | Select inbound feeder 400001 near Kingston to watch its starboard diversion.
+
 **[U3.4 civilian shipping](Traffic.md)** | I selects a ship, U centers the chart, N toggles traffic.
 
 **[U3.3 navigation and fuel](Navigation.md)** | Space departs. T switches steering modes. Y previews the voyage.
