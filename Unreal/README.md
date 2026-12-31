@@ -1,5 +1,7 @@
 # Trident | Kingston to Panama
 
+**[U4 design plan](U4.md)** | Career and Theatre Command, scenario creation and world coverage. Proposed, awaiting implementation.
+
 **[Bridge guide and rendering](Rendering.md)** | Open F6 to pause and learn the controls. F7 toggles high contrast. F8 keeps the camera facing a steady direction when the ship turns. Start with Balanced.
 
 **[U3.6 acceptance and benchmarks](Acceptance.md)** | Run VerifyU3.ps1 after building TridentEditor.

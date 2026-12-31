@@ -1,5 +1,7 @@
 # Career and scenarios | design proposal
 
+The [Unreal U4 plan](../Unreal/U4.md) sets the current direction. Career and Theatre Command share a campaign. Standalone exercises remain isolated. The prototype below is a regression reference.
+
 ## Playable Kingston alpha
 
 From the opening menu choose **F10 Career**. You command USCGC Thetis (WMEC 910) with a boarding team and an MH-65. The cutter starts at an offshore service point. Both orders are repeatable. All point values, timings and service rules are fictional playtest defaults.

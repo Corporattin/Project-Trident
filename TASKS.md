@@ -21,6 +21,18 @@
 
 - [x] Pre-U4 [Fleet detail, instancing, visibility budgets and bridge accessibility](Unreal/Rendering.md).
 
+## U4 | [Persistent command and global scenario tools](Unreal/U4.md)
+
+- [x] Plan Career and Theatre Command as primary modes sharing a persistent world.
+- [ ] U4.0 Define The Relief Watch, role permissions, identifiers and expected outcomes.
+- [ ] U4.1 Import atlas drafts and validate scenarios in an isolated preview.
+- [ ] U4.2 Register offline world packs and validate routes across space and time.
+- [ ] U4.3 Persist the campaign calendar, roster, reservations and settlement receipts.
+- [ ] U4.4 Play both command roles through a consequential second assignment.
+- [ ] U4.5 Create, validate and publish portable campaigns from the editor.
+- [ ] U4.6 Cross a regional seam and verify a 30-day campaign.
+- [ ] U4.7 Audit packaged play, offline recovery, performance and accessibility.
+
 ## Ongoing player experience
 
 For each new player-facing feature, make its controls discoverable in the bridge, provide keyboard and mouse paths where practical, use text alongside color, and preserve watch state when changing views. Check the normal departure flow, pause and return, high contrast, steady camera, and a smaller window in Unreal. Keep display options separate from simulation state. Compare performance using the same fixtures and report any visual compromise.

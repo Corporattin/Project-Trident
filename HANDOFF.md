@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## U4 | Planning complete
+
+[Campaign and coverage plan](Unreal/U4.md). Career and Theatre Command are the two primary journeys through one persistent simulation. Next implement U4.0 with The Relief Watch, a shared Caribbean manifest, role permissions and two expected outcomes. No U4 runtime code has shipped. Keep VerifyU3.ps1 and the fleet comparison as controls.
+
 ## Pre-U4 | Fleet rendering and bridge accessibility
 
 [Display controls and paired measurements](Unreal/Rendering.md). Start with F6 on the regional watch. F7 enables high contrast and F8 steadies camera heading. Use FleetPerformance.ps1 for a direct renderer comparison. Median render thread p95 dropped from 5.129 to 2.961 ms on the controlled 100-hull fixture. Use the current paired benchmark before changing budgets. Continue checking player accessibility and navigation for every feature as tracked in TASKS.md. U4 has not started.
