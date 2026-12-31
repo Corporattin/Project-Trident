@@ -2,6 +2,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/Canvas.h"
+#include "Engine/GameViewportClient.h"
 #include "UnrealClient.h"
 #include "SpectralSea.h"
 
@@ -10,25 +11,44 @@ void AStudyPawn::SyncFleet()
     const double T=Sim->Seconds+Sim->Fraction;
     const FVector2D Origin(ShipLLH.X,ShipLLH.Y);
     TSet<int> Retain;
-    if(Follow&&Sim->SeaMode>=Trident::Front){
+    TMap<int,int> Detail;
+    FLinearColor BatchTint=FLinearColor::Black;
+    double BatchVisibility=42000;
+    if(Follow&&Sim->SeaMode>=Trident::Front&&MeshBudget>0&&(!Bridge||Desk!=2||Truth)){
         const auto Air=Sim->At({Origin.X,Origin.Y},T);
         const double Visibility=Air.Visibility.value_or(42000);
         const FLinearColor Tint=FMath::Lerp(FLinearColor(.52,.69,.84),FLinearColor(.105,.14,.18),float(Air.Cloud.value_or(0)))*float(.115+.885*Air.Daylight);
+        BatchTint=Tint;BatchVisibility=Visibility;
+        FVector2D Screen(1920,1080);
+        if(auto* Client=GetWorld()->GetGameViewport())Client->GetViewportSize(Screen);
+        struct FCandidate {int Index;double Priority;int Detail;};
+        TArray<FCandidate> Visible;
+        const auto* Pick=Watch.Reports.FindByPredicate([&](const auto& R){return R.Number==Watch.Selected&&R.Source==EReport::Sight;});
         for(int I:Fleet.Nearby(Origin,16000)){
             const auto& C=Fleet.Active[I];
             const auto& Trip=Fleet.Trips[C.Trip];
-            if(Bridge&&!Truth&&!Watch.Seen(Trip.Id,Sim->Seconds))continue;
-            if(Trip.Model.IsEmpty()||Retain.Num()>=MeshBudget)continue;
+            if(Trip.Model.IsEmpty()||(Bridge&&!Truth&&!Watch.Seen(Trip.Id,Sim->Seconds)))continue;
+            const FVector P=WorldPoint({C.LL.X,C.LL.Y,0});
+            const double CameraM=FMath::Max(1.,(GetActorLocation()-P).Size()*.01);
+            const bool Focus=(Catalog&&Trip.Id==SelectedTrip)||(TrafficFilm&&Trip.Id==400000);
+            const double Pixels=Trip.LengthM*Screen.X/(1.6782*CameraM);
+            if(!Focus&&(!InView(P,Trip.LengthM)||Pixels<2||CameraM>Visibility*1.3+Trip.LengthM))continue;
+            const int* Last=PreviousDetail.Find(Trip.Id);
+            const int LevelWanted=Focus?0:HullLevel(Pixels,Last?*Last:-1);
+            const double Priority=Focus?1.e8:(Pick&&Pick->Key==Trip.Id?1.e6:0)+Pixels+(Last?3:0);
+            Visible.Add({I,Priority,LevelWanted});
+        }
+        Visible.StableSort([](const auto& A,const auto& B){return A.Priority>B.Priority;});
+        const int CloseLimit=FMath::Min(MeshBudget,DetailMode==0?4:DetailMode==1?8:12);
+        const int TotalLimit=MeshBudget*(DetailMode==0?4:DetailMode==1?8:12);
+        for(const auto& Item:Visible){
+            if(Detail.Num()>=TotalLimit)break;
+            const auto& C=Fleet.Active[Item.Index];
+            const auto& Trip=Fleet.Trips[C.Trip];
             const FVector P=WorldPoint({C.LL.X,C.LL.Y,0});
             const double RangeM=(P-WorldPoint(ShipLLH)).Size()*.01;
-            if(!Models.Contains(Trip.Id)&&RangeM>12000)continue;
-            Retain.Add(Trip.Id);
-            if(!Models.Contains(Trip.Id)){
-                auto* Mesh=NewObject<UProceduralMeshComponent>(this);
-                if(!LoadModel(Mesh,TEXT("Fleet_")+Trip.Model+TEXT(".dat"))){Problem=TEXT("Invalid civilian hull");return;}
-                Models.Add(Trip.Id,Mesh);
-            }
-            auto* Mesh=Models[Trip.Id].Get();
+            const int Lod=Item.Detail==0&&Retain.Num()>=CloseLimit?1:Item.Detail;
+            Detail.Add(Trip.Id,Lod);
             const FVector Up=(WorldPoint({C.LL.X,C.LL.Y,10})-P).GetSafeNormal();
             auto Ahead=Trident::Move({C.LL.X,C.LL.Y},Trident::AxisOf(C.Course)*100);
             const auto Basis=FRotationMatrix::MakeFromXZ(WorldPoint({Ahead.Longitude,Ahead.Latitude,0})-P,Up).ToQuat();
@@ -50,25 +70,43 @@ void AStudyPawn::SyncFleet()
             }
             const auto Attitude=FRotator(FMath::Clamp(atan(LongMoment/Inertia)*57.296,-7.,7.),0,
                 FMath::Clamp(-atan(BeamMoment)*36.,-12.,12.)).Quaternion();
-            Mesh->SetWorldLocationAndRotation(P+Up*(100*Z),Basis*Attitude);
+            const FTransform Pose(Basis*Attitude,P+Up*(100*Z));
+            UProceduralMeshComponent* Mesh=nullptr;
+            if(Lod){
+                GroupHull(Trip.Model,Lod,Pose);
+                if(Air.Daylight>=.5||RangeM>=Visibility)continue;
+            }else{
+                Retain.Add(Trip.Id);
+                if(!Models.Contains(Trip.Id)){
+                    auto* Body=NewObject<UProceduralMeshComponent>(this);
+                    if(!LoadModel(Body,TEXT("Fleet_")+Trip.Model+TEXT(".dat"))){Problem=TEXT("Invalid civilian hull");return;}
+                    Models.Add(Trip.Id,Body);
+                }
+                Mesh=Models[Trip.Id].Get();
+                Mesh->SetWorldLocationAndRotation(P+Up*(100*Z),Basis*Attitude);
 
-            for(int J=0;J<Mesh->GetNumMaterials();J++){
-                if(J>=32)break;
-                auto* Mat=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(J));
-                if(!Mat)continue;
-                Mat->SetVectorParameterValue(TEXT("Haze"),Tint);
-                Mat->SetVectorParameterValue(TEXT("Loss"),FLinearColor(3.912/Visibility,0,0));
+                for(int J=0;J<Mesh->GetNumMaterials();J++){
+                    if(J>=32)break;
+                    auto* Mat=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(J));
+                    if(!Mat)continue;
+                    Mat->SetVectorParameterValue(TEXT("Haze"),Tint);
+                    Mat->SetVectorParameterValue(TEXT("Loss"),FLinearColor(3.912/Visibility,0,0));
+                }
             }
             // Point-like emissive octahedra. Arc gates use the viewer bearing in ship axes.
             const double L=Trip.LengthM,B=Trip.BeamM;
-            const auto LocalEye=Mesh->GetComponentQuat().UnrotateVector(GetActorLocation()-P);
+            const auto LocalEye=Pose.GetRotation().UnrotateVector(GetActorLocation()-P);
             const double Aspect=Catalog?42+70*Flyby:atan2(LocalEye.Y,LocalEye.X)*180/PI;
             const bool Underway=C.Knots>0;
             auto Lamp=[&](int Slot,FVector Pos,FLinearColor Color,bool InArc){
                 const int Section=32+Slot;
                 const bool Lit=InArc&&Air.Daylight<.5&&RangeM<Visibility;
+                const double Radius=L<50?.19:Slot<2?1.05:.73;
+                if(!Mesh){
+                    if(Lit)GroupHull(TEXT("lamp"),FMath::Min(Slot,2),FTransform(FQuat::Identity,Pose.TransformPosition(Pos*100),FVector(Radius*.02)));
+                    return;
+                }
                 if(Lit&&!Mesh->GetMaterial(Section)){
-                    const double Radius=L<50?.19:Slot<2?1.05:.73;
                     TArray<FVector> Points;
                     for(const auto& D:{FVector(1,0,0),FVector(0,1,0),FVector(-1,0,0),FVector(0,-1,0),FVector(0,0,1),FVector(0,0,-1)})
                         Points.Add((Pos+Radius*D)*100);
@@ -91,6 +129,8 @@ void AStudyPawn::SyncFleet()
             Lamp(4,{-.502*L,0,Height*.39},FLinearColor::White,Underway?fabs(Aspect)>112.5:L>=50);
         }
     }
+    PreviousDetail=MoveTemp(Detail);
+    SubmitFleet(BatchTint,BatchVisibility);
     for(auto It=Models.CreateIterator();It;++It)if(!Retain.Contains(It.Key())){
         It.Value()->DestroyComponent(); It.RemoveCurrent();
     }
@@ -286,19 +326,19 @@ void AStudyPawn::TrafficStep()
         Orbit=Trident::BearingOf({.95*Offset.X,Offset.Y})-Sim->Nav.Heading+180;
     }
     if(Step==2){
-        if(!Models.Contains(400000)){Problem=TEXT("Tanker activation failed");return;}
+        if(!PreviousDetail.Contains(400000)||(!Models.Contains(400000)&&!GroupedCount)){Problem=TEXT("Tanker activation failed");return;}
         MeshBudget=0;
     }
     if(Step==3){
-        if(Models.Num()||Fleet.Nearby({ShipLLH.X,ShipLLH.Y},1500).Num()==0){Problem=TEXT("Budget changed traffic");return;}
+        if(Models.Num()||GroupedCount||Fleet.Nearby({ShipLLH.X,ShipLLH.Y},1500).Num()==0){Problem=TEXT("Budget changed traffic");return;}
         MeshBudget=12;
     }
     if(Step==4){
-        if(!Models.Contains(400000)){Problem=TEXT("Reacquisition failed");return;}
+        if(!PreviousDetail.Contains(400000)||(!Models.Contains(400000)&&!GroupedCount)){Problem=TEXT("Reacquisition failed");return;}
         Key(EKeys::V);
     }
     if(Step==5){
-        if(Models.Num()){Problem=TEXT("Unload failed");return;}
+        if(Models.Num()||GroupedCount){Problem=TEXT("Unload failed");return;}
         Key(EKeys::M);
         if(ResumeTest){Sim->Running=true;Advance(60);Sim->Running=false;Key(EKeys::F5);}
         // Compare the actual closest approach with the schedule without the detour.

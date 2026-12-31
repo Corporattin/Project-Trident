@@ -60,8 +60,36 @@ void AStudyPawn::ClickWatch(double X,double Y)
         if(X>=B.Min.X&&Y>=B.Min.Y&&X<B.Max.X&&Y<B.Max.Y){Dispatch(B.Code);return;}
     }
 }
+void AStudyPawn::GuideToggle()
+{
+    Guide=!Guide;Sim->Running=false;Buttons.Reset();
+    Notice=TEXT("Paused   /   Space to continue");
+}
+void AStudyPawn::Preferences(bool Save)
+{
+    if(Trial||bSmoke)return;
+    const auto Path=FPaths::ProjectSavedDir()/TEXT("BridgeDisplay.ini");
+    if(Save){
+        if(!FFileHelper::SaveStringToFile(FString::Printf(TEXT("%d%d%d"),DetailMode,int(Contrast),int(Steady)),*Path))
+            Notice=TEXT("Display changes for this session only");
+    }else{
+        FString S;
+        if(FFileHelper::LoadFileToString(S,*Path)&&S.Len()==3&&S[0]>='0'&&S[0]<='2'){
+            DetailMode=S[0]-'0';Contrast=S[1]=='1';Steady=S[2]=='1';
+        }
+    }
+}
 void AStudyPawn::Dispatch(int Code)
 {
+    if(Code==1||Code==13||Code==24||Code==25||Code>=1000)RevealSelection=true;
+    if(Code==29){GuideToggle();return;}
+    if(Code==30)DetailMode=(DetailMode+1)%3;
+    if(Code==31)Contrast=!Contrast;
+    if(Code==32){
+        if(Steady)Orbit+=FixedHeading-Sim->Nav.Heading;
+        FixedHeading=Sim->Nav.Heading;Steady=!Steady;
+    }
+    if(Code>=30&&Code<=32){Preferences(true);return;}
     if(Code>=1&&Code<=4){Desk=Code-1;Page=0;Probe=Desk==3;}
     if(Code==5){Sim->Running=!Sim->Running;Notice=Sim->Running?TEXT("Voyage underway"):TEXT("Space to continue");}
     if(Code==6)Sim->Rate=(Sim->Rate+1)%6;
@@ -190,13 +218,33 @@ void AStudyPawn::WatchStep()
         UE_LOG(LogTemp,Display,TEXT("Watch clear %d visual %d passive"),Count(EReport::Sight),Count(EReport::Intercept));
         if(!Count(EReport::Sight)||!Count(EReport::Intercept)){Problem=TEXT("Clear reports missing");return;}
         const auto Clear=Watch;
+        if(HullLevel(240,-1)!=0||HullLevel(150,0)!=0||HullLevel(150,1)!=1||HullLevel(51,1)!=1||HullLevel(51,2)!=2||
+            InView(GetActorLocation()-GetActorForwardVector()*100000,70)){Problem=TEXT("View selection or detail deadband");return;}
         const auto SavedEye=Eye;
         const int SavedBudget=MeshBudget;
         const bool WasFollowing=Follow;
-        Follow=true;SyncFleet();
+        Follow=true;
+        const auto OriginalPose=GetActorTransform();
+        const auto* Tanker=Fleet.Active.FindByPredicate([&](const auto& C){return Fleet.Trips[C.Trip].Id==400000;});
+        if(!Tanker){Problem=TEXT("No test target");return;}
+        const FVector Center=WorldPoint({Tanker->LL.X,Tanker->LL.Y,0});
+        for(int Lod=0;Lod<3;Lod++){
+            const double TestRange=Lod==0?300:Lod==1?1750:9500;
+            SetActorLocation(Center-GetActorForwardVector()*TestRange*100);
+            SyncFleet();
+            const int* Observed=PreviousDetail.Find(400000);
+            if(!Observed||*Observed!=Lod||Models.Contains(400000)!=(Lod==0)||(Lod&&!GroupedCount)){
+                Problem=FString::Printf(TEXT("Tanker detail %d expected, saw %d"),Lod,Observed?*Observed:-1);return;
+            }
+        }
+        SetActorLocation(Center+GetActorForwardVector()*100000);
+        SyncFleet();
+        if(PreviousDetail.Contains(400000)){Problem=TEXT("Behind-camera hull retained");return;}
+        SetActorTransform(OriginalPose);
+        UE_LOG(LogTemp,Display,TEXT("Watch hull near, middle, far and offscreen passed"));
         Eye+=FVector(10000,20000,80000);MeshBudget=0;SyncFleet();
         Watch={};Watch.Scan(*Sim,Fleet);
-        if(Models.Num()||Watch.Encode()!=Clear.Encode()){Problem=TEXT("Render state changed observations");return;}
+        if(Models.Num()||GroupedCount||Watch.Encode()!=Clear.Encode()){Problem=TEXT("Render state changed observations");return;}
         Eye=SavedEye;MeshBudget=SavedBudget;Follow=WasFollowing;SyncFleet();
         for(const auto& R:Clear.Reports)if(R.Source==EReport::Intercept&&(R.RangeM>=0||R.Description!=TEXT("Navigation pulses"))){Problem=TEXT("Intercept leaked identity");return;}
         Watch={};Watch.Receiver=false;Watch.Scan(*Sim,Fleet);
@@ -233,7 +281,7 @@ void AStudyPawn::WatchStep()
     if(Step==2){
         Sim->Running=true;Advance(210);Sim->Running=false;
         auto* R=Watch.Reports.FindByPredicate([](const auto& Row){return Row.Key==400001&&Row.Source==EReport::Intercept;});
-        if(!R||R->Time!=105||!R->Stale(210)||R->Spread(210)<=R->Error||Models.Num()){Problem=TEXT("Silence and aging failed");return;}
+        if(!R||R->Time!=105||!R->Stale(210)||R->Spread(210)<=R->Error||Models.Num()||GroupedCount){Problem=TEXT("Silence and aging failed");return;}
         Dispatch(103);Dispatch(27);Dispatch(27);
         if(UsedSlots(true)!=7){Problem=TEXT("Air limit failed");return;}
         Dispatch(26);Dispatch(100);Dispatch(27);Dispatch(27);Dispatch(28);
@@ -263,6 +311,24 @@ void AStudyPawn::WatchStep()
     if(Step==8){Key(EKeys::V);Key(EKeys::F4);}
     if(Step==9){Key(EKeys::F1);Key(EKeys::M);Key(EKeys::Three);}
     if(Step==10){
+        Key(EKeys::F1);Sim->Running=true;Key(EKeys::F6);Key(EKeys::SpaceBar);
+        Key(EKeys::F7);Key(EKeys::F8);Key(EKeys::D);
+        if(!Guide||Sim->Running||!Contrast||!Steady||DetailMode!=2){Problem=TEXT("Display options failed");return;}
+    }
+    if(Step==11){
+        const auto* Close=Buttons.FindByPredicate([](auto B){return B.Code==29;});
+        if(!Close){Problem=TEXT("Missing guide close");return;}
+        const auto Midpoint=(Close->Min+Close->Max)*.5;
+        ClickWatch(Midpoint.X,Midpoint.Y);
+        if(Guide||Sim->Running){Problem=TEXT("Guide resume failed");return;}
+        Key(EKeys::U);
+    }
+    if(Step==12){
+        for(const auto* Kind:{TEXT("bulk"),TEXT("coaster"),TEXT("container"),TEXT("feeder"),TEXT("fishing"),TEXT("lng"),TEXT("lpg"),TEXT("passenger"),TEXT("roro"),TEXT("tanker"),TEXT("tug")}){
+            for(int Detail=1;Detail<=2;Detail++)GroupHull(Kind,Detail,FTransform::Identity);
+        }
+        SubmitFleet(FLinearColor::Black,40000);
+        if(GroupedCount!=22||!Problem.IsEmpty()){Problem=TEXT("Hull family coverage");return;}
         Key(EKeys::F1);Key(EKeys::R);
         if(Truth||Watch.Receiver){Problem=TEXT("Bridge controls failed");return;}
         UE_LOG(LogTemp,Display,TEXT("Watch passed reports and controls"));FPlatformMisc::RequestExit(false);return;

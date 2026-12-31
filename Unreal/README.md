@@ -1,5 +1,7 @@
 # Trident | Kingston to Panama
 
+**[Bridge guide and rendering](Rendering.md)** | Open F6 to pause and learn the controls. F7 toggles high contrast. F8 keeps the camera facing a steady direction when the ship turns. Start with Balanced.
+
 **[U3.6 acceptance and benchmarks](Acceptance.md)** | Run VerifyU3.ps1 after building TridentEditor.
 
 **[U3.5b watch controls and manifest](Watch.md)** | F1 reports, F2 history, F3 drone studies, F4 instruments. Use F10 for developer traffic inspection.

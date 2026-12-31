@@ -161,6 +161,7 @@ void AStudyPawn::ScaleStep()
     const bool Crowd=FParse::Param(FCommandLine::Get(),TEXT("Crowd"));
     const bool Schedule=FParse::Param(FCommandLine::Get(),TEXT("Schedule"));
     if(!Step){
+        RawCrowd=FParse::Param(FCommandLine::Get(),TEXT("RawCrowd"));
         Follow=true;Range=2000;Elevation=44;MeshBudget=0;
         Sim->Running=true;Sim->Rate=0;
         if(!Schedule)Fleet={};
@@ -178,6 +179,10 @@ void AStudyPawn::ScaleStep()
         if(Crowd)for(int I=0;I<100;I++){
             auto* Vessel=GetWorld()->SpawnActor<AActor>();
             if(!Vessel){Problem=TEXT("Benchmark actor");return;}
+            if(!RawCrowd){
+                auto* Root=NewObject<USceneComponent>(Vessel);Vessel->SetRootComponent(Root);Root->RegisterComponent();
+                StressShips.Add(Vessel);continue;
+            }
             auto* Body=NewObject<UProceduralMeshComponent>(Vessel);
             Vessel->SetRootComponent(Body);
             if(!LoadModel(Body,TEXT("Fleet_coaster.dat"))){Problem=TEXT("Benchmark hull");return;}
@@ -195,6 +200,8 @@ void AStudyPawn::ScaleStep()
         const double Duration=FPlatformTime::Seconds()-ScaleStart;
         GameTimes.Sort();RenderTimes.Sort();
         if(GameTimes[284]<=0||RenderTimes[284]<=0||Sim->Seconds!=360){Problem=TEXT("Invalid scale timers");return;}
+        if(Crowd&&!RawCrowd&&(GroupedCount!=100||FleetGroups.Num()>2)){Problem=TEXT("Missing crowd instances");return;}
+        UE_LOG(LogTemp,Display,TEXT("U36 instances=%d batches=%d"),GroupedCount,FleetGroups.Num());
         UE_LOG(LogTemp,Display,TEXT("U36 scale extras=%d trips=%d p95/p99 Game %.3f %.3f Render %.3f %.3f ms RSS %.1f MiB sim %.1f ticks/s wall %.1f ticks/s misses %lld"),
             StressShips.Num(),Fleet.Trips.Num(),GameTimes[284],GameTimes[296],RenderTimes[284],RenderTimes[296],
             FPlatformMemory::GetStats().UsedPhysical/1048576.,300/TickCost,300/Duration,int64(Trident::WeatherMisses-MissStart));
@@ -207,6 +214,10 @@ void AStudyPawn::ScaleStep()
         const auto P=Trident::Move(Sim->Nav.Fix,{(I%10-4.5)*135.,(I/10-4.5)*135.});
         const auto Position=WorldPoint({P.Longitude,P.Latitude,.5*sin(Step*.1+I)});
         StressShips[I]->SetActorLocationAndRotation(Position,Ship->GetComponentQuat());
+        if(!RawCrowd){
+            const double D=FMath::Max(1.,(Position-GetActorLocation()).Size()*.01);
+            GroupHull(TEXT("coaster"),FMath::Max(1,HullLevel(75*1920/(1.6782*D),-1)),StressShips[I]->GetActorTransform());
+        }
     }
     if(Step==40)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(Crowd?TEXT("ScaleCrowd.png"):Schedule?TEXT("ScaleSchedule.png"):TEXT("ScaleSolo.png")),false,false);
     ++Step;

@@ -1,5 +1,9 @@
 # U3.5b | Standing watch
 
+## First departure
+
+Open **F6** for the bridge guide. Choose a fleet detail preset with **D** while the guide is open. **F7** toggles high contrast and **F8** steadies the camera during turns. Close with F6, then press Space when ready. See [display options](Rendering.md).
+
 ## Managing a watch
 
 On F1 and F2 use **Left / Right** to move the shared panel. **Size** cycles compact, quality and classification columns. On F1 click **All** to cycle visual, electronic and cooperative reports. Click **Sort** to cycle ID, true bearing, newest and quality. Filtering only changes the presentation. Scanning and expiry keep running in simulation time.

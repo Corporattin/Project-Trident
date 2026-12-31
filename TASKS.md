@@ -19,6 +19,12 @@
 - [x] U3.5b [Docking, contact tools, geographic chart, recognition, loadouts and model refinement](Unreal/Watch.md).
 - [x] U3.6 [Verify replay, adverse cases, scale and the integrated exercise](Unreal/Acceptance.md).
 
+- [x] Pre-U4 [Fleet detail, instancing, visibility budgets and bridge accessibility](Unreal/Rendering.md).
+
+## Ongoing player experience
+
+For each new player-facing feature, make its controls discoverable in the bridge, provide keyboard and mouse paths where practical, use text alongside color, and preserve watch state when changing views. Check the normal departure flow, pause and return, high contrast, steady camera, and a smaller window in Unreal. Keep display options separate from simulation state. Compare performance using the same fixtures and report any visual compromise.
+
 ## First priority · Earth and civilian operations
 
 - [x] U0 · Build an Unreal + Cesium regional survey from local ETOPO data. Test three geographic views and the mesh boundaries.

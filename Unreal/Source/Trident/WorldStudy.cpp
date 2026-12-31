@@ -90,6 +90,7 @@ void AStudyPawn::BeginPlay()
     InitTrip();
     if((Bridge||TrafficTrial)&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
     if(Bridge&&Problem.IsEmpty()){
+        Preferences(false);FixedHeading=Sim->Nav.Heading;
         Eye.Z=34000;
         Fleet.Sample(0);Watch.Scan(*Sim,Fleet);
         if(auto* PC=Cast<APlayerController>(GetController())){
@@ -139,6 +140,18 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
     const FString File=FPaths::ProjectSavedDir()/(WatchTrial?TEXT("WatchTest.u1"):TrafficTrial?TEXT("Civil.u1"):FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
     if(Bridge){
+        if(!Truth&&Sim->SeaMode>=Trident::Front){
+            if(Press(EKeys::F6)){GuideToggle();return;}
+            if(Press(EKeys::F7))Dispatch(31);
+            if(Press(EKeys::F8))Dispatch(32);
+            if(Guide){
+                if(Press(EKeys::D))Dispatch(30);
+                if(Press(EKeys::LeftMouseButton)){
+                    float X,Y;if(PC->GetMousePosition(X,Y))ClickWatch(X,Y);
+                }
+                return;
+            }
+        }
         if(Press(EKeys::F10)){Truth=!Truth;ShowTraffic=Truth;Desk=0;}
         if(!Truth){
             if(Press(EKeys::F1))Dispatch(1);
@@ -329,7 +342,7 @@ void AStudyHUD::DrawHUD()
         DrawText(Detail,FLinearColor::White,118,Y+51,nullptr,1.25);
         return;
     }
-    if(View->Bridge&&!View->Truth&&View->Sim->SeaMode>=Trident::Front&&View->Desk!=3){
+    if(View->Bridge&&!View->Truth&&View->Sim->SeaMode>=Trident::Front&&(View->Desk!=3||View->Guide)){
         DrawWatch(Cast<AStudyPawn>(GetOwningPawn()));return;
     }
     if(View->Bridge&&View->Truth){

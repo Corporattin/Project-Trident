@@ -86,6 +86,19 @@ public:
     TMap<int,TObjectPtr<class UProceduralMeshComponent>> Models;
     bool LoadModel(UProceduralMeshComponent* Mesh,const FString& File);
     void SyncFleet();
+    UPROPERTY()
+    TMap<FString,TObjectPtr<class UInstancedStaticMeshComponent>> FleetGroups;
+    TMap<FString,TArray<FTransform>> Placements;
+    TMap<int,int> PreviousDetail;
+    int GroupedCount=0,DetailMode=1;
+    bool RevealSelection=false,RawCrowd=false,Contrast=false,Steady=false,Guide=false;
+    bool InView(FVector Point,double Length) const;
+    int HullLevel(double Pixels,int Previous) const;
+    void GroupHull(const FString& Kind,int Level,const FTransform& Pose);
+    void SubmitFleet(FLinearColor Tint,double Visibility);
+    double FixedHeading=0;
+    void GuideToggle();
+    void Preferences(bool Save);
     bool Catalog=false;
     double Flyby=0;
     void TrafficStep();

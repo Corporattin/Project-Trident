@@ -157,7 +157,7 @@ void AStudyPawn::PlaceShip()
         const auto Ahead=Trident::Move({ShipLLH.X,ShipLLH.Y},Trident::AxisOf(Sim->Nav.Heading)*100);
         F=FVector::VectorPlaneProject(WorldPoint({Ahead.Longitude,Ahead.Latitude,0})-P,Up).GetSafeNormal();
     }
-    Observer=FRotator(Elevation,Orbit,0).Vector()*Range;
+    Observer=FRotator(Elevation,Orbit+(Steady&&Active?FixedHeading-Sim->Nav.Heading:0.),0).Vector()*Range;
     UpdateOcean(P,F,Up);
     if(Follow)
     {

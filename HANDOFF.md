@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## Pre-U4 | Fleet rendering and bridge accessibility
+
+[Display controls and paired measurements](Unreal/Rendering.md). Start with F6 on the regional watch. F7 enables high contrast and F8 steadies camera heading. Use FleetPerformance.ps1 for a direct renderer comparison. Median render thread p95 dropped from 5.129 to 2.961 ms on the controlled 100-hull fixture. Use the current paired benchmark before changing budgets. Continue checking player accessibility and navigation for every feature as tracked in TASKS.md. U4 has not started.
+
 ## U3.6 | Regional acceptance
 
 [Release results and reproduction](Unreal/Acceptance.md). VerifyU3.ps1 passed including the isolated missing-file launch, cross-process traces and voyage regressions. The scale runs and 360-frame exercise passed separately. KCP9-36 binds saves to the local pack and verifies queue state. Drone IDs are now stable. Leave recordings under Saved. Before increasing the default local hull budget, profile the 100-actor stress case, which achieved only 6.7 wall ticks/s. U4 is next in the roadmap.
