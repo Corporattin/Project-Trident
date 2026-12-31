@@ -1,6 +1,6 @@
 # Trident | Kingston to Panama
 
-**[U3.5 watch controls](Watch.md)** | F1 reports, F2 history, F3 drone studies, F4 instruments. Use F10 for developer traffic inspection.
+**[U3.5b watch controls and manifest](Watch.md)** | F1 reports, F2 history, F3 drone studies, F4 instruments. Use F10 for developer traffic inspection.
 
 **[U3.4b fleet and encounters](Fleet.md)** | Select inbound feeder 400001 near Kingston to watch its starboard diversion.
 

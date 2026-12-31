@@ -22,7 +22,8 @@ void AStudyPawn::InitTrip()
     TrafficTrial|=Catalog;
     TrafficFilm=Catalog||FParse::Param(FCommandLine::Get(),TEXT("TrafficClip"));
     Trial|=WeatherTrial||FieldTrial||TrafficTrial;
-    WatchTrial=FParse::Param(FCommandLine::Get(),TEXT("WatchTest"))||FParse::Param(FCommandLine::Get(),TEXT("WatchResume"));
+    WatchFilm=FParse::Param(FCommandLine::Get(),TEXT("WatchFilm"));
+    WatchTrial=WatchFilm||FParse::Param(FCommandLine::Get(),TEXT("WatchTest"))||FParse::Param(FCommandLine::Get(),TEXT("WatchResume"));
     Trial|=WatchTrial;
     Bridge=(!Trial||WatchTrial)&&!bSmoke;
     ShowTraffic=TrafficTrial;
@@ -158,7 +159,7 @@ bool AStudyPawn::Restore(const FString& File)
             if(!Data.Split(TEXT("|"),&NavData,&Maneuvers))return false;
             if(HasWatch){
                 FString TrafficData,Observations;
-                if(!Maneuvers.Split(TEXT("#"),&TrafficData,&Observations)||!Pending.Decode(Observations))return false;
+                if(!Maneuvers.Split(TEXT("#"),&TrafficData,&Observations)||!Pending.Decode(Observations)||!FitsStores(Pending))return false;
                 Maneuvers=TrafficData;
                 Header.ReplaceInline(TEXT("KCP8-35"),TEXT("KCP4"));
             }
@@ -202,6 +203,7 @@ void AStudyPawn::TrialStep()
     const double Now=FPlatformTime::Seconds();
     if(Now>Deadline){Problem=TEXT("Trial timeout");return;}
     if(!Follow && (Progress()<99.9f||VisibleMeshes()==0))return;
+    if(WatchFilm){FilmStep();return;}
     if(WatchTrial){WatchStep();return;}
     if(Catalog){FleetStep();return;}
     if(TrafficTrial){TrafficStep();return;}

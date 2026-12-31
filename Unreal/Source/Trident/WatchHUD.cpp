@@ -12,7 +12,9 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
     const auto Weather=Sim.At(Nav.Fix,Now);
     const float S=FMath::Min(Canvas->SizeX/1200.f,Canvas->SizeY/750.f);
     const float Width=Canvas->SizeX/S,Height=Canvas->SizeY/S;
-    const float Dock=Width-325;
+    const float Panel=View->PanelWidth,Dock=View->DockLeft?0:Width-Panel;
+    const float LeftEdge=View->DockLeft?Panel:0,RightEdge=View->DockLeft?Width:Dock;
+    const auto Visible=View->VisibleReports();
     const FLinearColor Base(.006,.012,.022,.978),Plate(.015,.032,.049,.98),Edge(.055,.108,.137),
         Paper(.88,.93,.91),Muted(.42,.57,.63),Sea(.1,.87,.69),Amber(1,.59,.19),Pink(1,.29,.24),Black(.004,.009,.015);
     auto Box=[&](float X,float Y,float L,float H,FLinearColor C){DrawRect(C,X*S,Y*S,L*S,H*S);};
@@ -32,7 +34,7 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
     auto Stamp=[](int T){return FDateTime::FromUnixTimestamp(Trident::Epoch+T).ToString(TEXT("%H:%M:%S"));};
     auto Kind=[](EReport Type){return Type==EReport::Sight?TEXT("VIS"):Type==EReport::Intercept?TEXT("ESM"):TEXT("AIS");};
     auto Ink=[&](const auto& R){return R.Stale(Now)?Muted:R.Source==EReport::Sight?Sea:R.Source==EReport::Beacon?FLinearColor(.47,.68,1):Amber;};
-    const auto* Pick=W.Reports.FindByPredicate([&](const auto& R){return R.Number==W.Selected;});
+    const auto* Pick=W.Reports.FindByPredicate([&](const auto& R){return R.Number==W.Selected&&(!View->Filter||View->Filter==int(R.Source)+1);});
     if(!View->Follow&&Desk<2){
         Box(0,0,Width,Height,FLinearColor(.002,.014,.028,.41));
         auto Chart=[&](Trident::GeoPoint P){
@@ -42,6 +44,31 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
         auto Ray=[&](Trident::GeoPoint P,double Az,double M){return Chart(Trident::Move(P,Trident::AxisOf(Az)*M));};
         auto Stroke=[&](FVector2D A,FVector2D B,FLinearColor C,float Thickness=1.f){Line(A.X,A.Y,B.X,B.Y,C,Thickness);};
         const auto Center=Chart(Nav.Fix);
+        // Use projected geographic fixes so grid spacing follows chart zoom.
+        const double StepDeg=View->Eye.Z<55000?.05:View->Eye.Z<240000?.25:1.;
+        const double Lon=StepDeg*round(View->Eye.X/StepDeg),Lat=StepDeg*round(View->Eye.Y/StepDeg);
+        for(int I=-8;I<=8;I++){
+            const double X=Lon+I*StepDeg,Y=Lat+I*StepDeg;
+            const auto A=Chart({X,Lat}),B=Chart({Lon,Y});
+            const FLinearColor Grid(.42,.74,.8,.19);
+            if(A.X>LeftEdge+60&&A.X<RightEdge-55){
+                Stroke({A.X,66},{A.X,Height-82},Grid);
+                Label(A.X+3,73,FString::Printf(TEXT("%.2f W"),-X),Paper,.74);
+            }
+            if(B.Y>165&&B.Y<Height-155){
+                Stroke({LeftEdge,B.Y},{RightEdge,B.Y},Grid);
+                Label(LeftEdge+8,B.Y+2,FString::Printf(TEXT("%.2f N"),Y),Paper,.74);
+            }
+        }
+        for(int I:{0,View->Track.Num()-1}){
+            const auto& P=View->Track[I];
+            const auto Pt=Chart({P.X,P.Y});
+            if((Pt-Center).Size()<100||Pt.X<LeftEdge+15||Pt.X>RightEdge-130||Pt.Y<90||Pt.Y>Height-150)continue;
+            Box(Pt.X-5,Pt.Y-5,10,10,Paper);Box(Pt.X+9,Pt.Y-10,111,21,Base);
+            Label(Pt.X+14,Pt.Y-8,I?TEXT("COLON  /  ARR"):TEXT("KINGSTON  /  DEP"),Sea,.8);
+        }
+        const auto Course=Chart(Trident::Move(Nav.Fix,Nav.Ground*360.));
+        Stroke(Center,Course,Sea,2);Box(Course.X-3,Course.Y-3,6,6,Sea);
         for(int Ring:{2,5,10,20}){
             const double Radius=(Ray(Nav.Fix,90,Ring*1852)-Center).Size();
             if(Radius<40||Radius>Width)continue;
@@ -57,11 +84,20 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
         }
         struct FLabelAnchor {FVector2D Pt;const FObservation* Report;};
         TArray<FLabelAnchor> Labels;
-        for(const auto& R:W.Reports){
+        for(int Index:Visible){
+            const auto& R=W.Reports[Index];
             const bool Selected=R.Number==W.Selected;
             const Trident::GeoPoint Fix{R.Origin.X,R.Origin.Y};
             auto C=Ink(R);
             C.A=Selected?1:.76;
+            if(Selected&&R.RangeM>=0){
+                for(int J=1;J<R.Trail.Num();J++){
+                    const auto& A=R.Trail[J-1];const auto& B=R.Trail[J];
+                    const auto P=Chart({A.Estimate.X,A.Estimate.Y}),Q=Chart({B.Estimate.X,B.Estimate.Y});
+                    if(B.Time-A.Time<=60)Stroke(P,Q,C*.6);
+                    Box(P.X-2,P.Y-2,4,4,C);
+                }
+            }
             const double Angle=R.Spread(Now);
             const bool BearingOnly=R.Source==EReport::Intercept;
             const double Max=BearingOnly?View->Eye.Z*2:R.RangeM+R.Radius(Now);
@@ -82,7 +118,7 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
             if(!BearingOnly)for(double M:{Min,Max})for(int I=-8;I<8;I++)
                 Stroke(Ray(Fix,R.Bearing+Angle*I/8,M),Ray(Fix,R.Bearing+Angle*(I+1)/8,M),C);
             const auto Pt=Ray(Fix,R.Bearing,BearingOnly?View->Eye.Z*.225:R.RangeM);
-            if(Pt.X<5||Pt.X>Dock-12||Pt.Y<72||Pt.Y>Height-90)continue;
+            if(Pt.X<LeftEdge+5||Pt.X>RightEdge-12||Pt.Y<72||Pt.Y>Height-90)continue;
             if(!BearingOnly){
                 Box(Pt.X-5,Pt.Y-5,10,10,Black);Box(Pt.X-3,Pt.Y-3,6,6,C);
             }
@@ -94,7 +130,7 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
             const auto& R=*Tag.Report;
             const bool Chosen=R.Number==W.Selected;
             const auto Color=Ink(R);
-            const float TagX=FMath::Clamp(float(Tag.Pt.X+18),5.f,Dock-84);
+            const float TagX=FMath::Clamp(float(Tag.Pt.X+18),LeftEdge+5,RightEdge-84);
             float TagY=Tag.Pt.Y-11;
             for(const auto& Other:Positions)
                 if(fabs(Other.X-TagX)<75&&fabs(Other.Y-TagY)<25)TagY=Other.Y+25;
@@ -115,8 +151,8 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
             Stroke(Center+D*13,Tail,Paper,3);Stroke(Tail,Center-D*6,Paper,2);
         }
         Box(Center.X-42,Center.Y-38,84,20,Plate);Label(Center.X-35,Center.Y-36,TEXT("MERIDIAN"),Paper,.87);
-        Label(23,85,TEXT("N   /   TRUE"),Paper,.86);
-        Line(32,114,32,162,Paper,2);Line(26,126,32,114,Paper,2);Line(38,126,32,114,Paper,2);
+        Label(LeftEdge+23,85,TEXT("N   /   TRUE"),Paper,.86);
+        Line(LeftEdge+32,114,LeftEdge+32,162,Paper,2);Line(LeftEdge+26,126,LeftEdge+32,114,Paper,2);Line(LeftEdge+38,126,LeftEdge+32,114,Paper,2);
     }
     if(Desk==3){
         Button(426,18,145,TEXT("F1   Return to watch"),1);
@@ -146,6 +182,7 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
             const float Y=226+J*44;
             if(Id==View->Drone)Box(35,Y,230,38,Edge);
             Label(47,Y+8,FString::Printf(TEXT("%02d"),Id+1),Sea,.82);
+            if(W.Counts[Id])Label(227,Y+7,FString::Printf(TEXT("x%d"),W.Counts[Id]),Sea,.94);
             Label(82,Y+6,View->Drones[Id].Name,Paper,1.06);Area(35,Y,230,38,100+Id);
         }
         Label(36,Bottom-62,TEXT("PgUp / PgDn    Browse all 24"),Muted,.87);
@@ -169,10 +206,16 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
         for(int J=0;J<8;J++){
             Box(X,203+J*44,265,1,Edge);Label(X,214+J*44,Keys[J],Muted,.88);Label(X+102,213+J*44,Values[J],Paper,.94);
         }
-        Label(X,Bottom-83,TEXT("FICTIONAL   /   DESIGN STUDY"),Amber,.85);
-        Label(X,Bottom-57,TEXT("Deployment unavailable"),Muted,.9);
+        const int Qty=W.Counts[View->Drone];
+        const TCHAR* Kits[]={TEXT("Standard"),TEXT("Service pack +1"),TEXT("Recovery kit +1")};
+        Button(X,Bottom-117,265,FString(TEXT("Fit   /   "))+Kits[W.Kits[View->Drone]],28);
+        Button(X,Bottom-80,42,TEXT("-"),26);Button(X+219,Bottom-80,46,TEXT("+"),27);
+        Label(X+56,Bottom-75,FString::Printf(TEXT("%d aboard   /   %d ashore"),Qty,4-Qty),Paper,.92);
+        Label(X,Bottom-41,FString::Printf(TEXT("AIR   %d / 12      WET   %d / 18"),View->UsedSlots(true),View->UsedSlots(false)),Sea,.94);
     }else{
-        Box(Dock,66,325,Bottom-66,Base);
+        Box(Dock,66,Panel,Bottom-66,Base);
+        Button(Dock+Panel-121,80,53,View->DockLeft?TEXT("Right"):TEXT("Left"),22);
+        Button(Dock+Panel-62,80,49,TEXT("Size"),23);
         const float X=Dock+17;
         if(Desk==1){
             Label(X,86,TEXT("Watch log"),Paper,1.35);
@@ -185,21 +228,25 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
             Button(X,Bottom-50,130,TEXT("Newer"),17);Button(X+145,Bottom-50,130,TEXT("Older"),16);
         }else{
             Label(X,84,TEXT("Contact reports"),Paper,1.28);
-            Label(X+246,87,FString::FromInt(W.Reports.Num()),Sea,1.12);
-            Label(X,119,TEXT("SOURCE             TRUE BRG       AGE       QUALITY"),Muted,.76);
-            const int Rows=FMath::Max(3,FMath::FloorToInt((Bottom-461)/34));
-            View->Page=FMath::Min(View->Page,FMath::Max(0,(W.Reports.Num()-1)/Rows));
-            for(int J=0;J<Rows&&W.Reports.IsValidIndex(J+View->Page*Rows);J++){
-                const auto& R=W.Reports[J+View->Page*Rows];
-                const float Y=144+J*34;
-                Box(X,Y,290,31,W.Selected==R.Number?Edge:Plate);Box(X,Y,3,31,Ink(R));
+            const TCHAR* Filters[]={TEXT("All"),TEXT("VIS"),TEXT("ESM"),TEXT("AIS")};
+            const TCHAR* Sorts[]={TEXT("ID"),TEXT("Bearing"),TEXT("Newest"),TEXT("Quality")};
+            Button(X,118,135,FString::Printf(TEXT("%s    /    %d"),Filters[View->Filter],Visible.Num()),24);
+            Button(X+142,118,146,FString(TEXT("Sort   /   "))+Sorts[View->Ordering],25);
+            Label(X,151,TEXT("SOURCE             TRUE BRG       AGE       QUALITY"),Muted,.76);
+            const int Rows=FMath::Max(3,FMath::FloorToInt((Bottom-493)/34));
+            View->Page=FMath::Min(View->Page,FMath::Max(0,(Visible.Num()-1)/Rows));
+            for(int J=0;J<Rows&&Visible.IsValidIndex(J+View->Page*Rows);J++){
+                const auto& R=W.Reports[Visible[J+View->Page*Rows]];
+                const float Y=172+J*34;
+                Box(X,Y,Panel-35,31,W.Selected==R.Number?Edge:Plate);Box(X,Y,3,31,Ink(R));
                 Label(X+11,Y+6,FString::Printf(TEXT("%s  %03d"),Kind(R.Source),R.Number),Ink(R),.94);
                 Label(X+111,Y+6,FString::Printf(TEXT("%03.0f"),R.Bearing),Paper,.95);
                 Label(X+175,Y+6,FString::Printf(TEXT("%ds"),Now-R.Time),Muted,.93);
                 Box(X+231,Y+13,46,5,Black);Box(X+231,Y+13,46*R.Confidence(Now),5,Ink(R));
-                Area(X,Y,290,31,1000+R.Number);
+                if(Panel>325)Label(X+297,Y+6,Panel>395?R.Description.Left(18):FString::Printf(TEXT("%.0f%%"),R.Confidence(Now)*100),Muted,.84);
+                Area(X,Y,Panel-35,31,1000+R.Number);
             }
-            if(!W.Reports.Num())Label(X,163,TEXT("No observations in the last 5 minutes"),Muted,.89);
+            if(!Visible.Num())Label(X,184,TEXT("No matching reports"),Muted,.89);
             const float Y=Bottom-308;
             Button(X,Y,67,TEXT("Prev"),17);Button(X+74,Y,67,TEXT("Next"),16);
             Label(X+170,Y+6,TEXT("I   Cycle source"),Muted,.85);
@@ -209,7 +256,11 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
                 Label(X,Y+71,R.Description,Paper,1.21);
                 Label(X,Y+103,FString::Printf(TEXT("%05.1f T    +/- %.1f deg     %.0f%%"),R.Bearing,R.Spread(Now),100*R.Confidence(Now)),Paper,1.03);
                 Label(X,Y+128,R.RangeM<0?FString(TEXT("Bearing only   /   Range unknown")):FString::Printf(TEXT("%.2f NM    +/- %.2f NM"),R.RangeM/1852,R.Radius(Now)/1852),Muted,.98);
-                Label(X,Y+152,TEXT("Observed   ")+Stamp(R.Time)+TEXT(" voyage"),Muted,.89);
+                Label(X,Y+152,Stamp(R.Time)+TEXT("   /   ")+R.Aspect+FString::Printf(TEXT("   Samples  %d"),R.Trail.Num()),Muted,.86);
+                for(int J=1;J<R.Trail.Num();J++){
+                    auto Dot=[&](int K){return FVector2D(X+K*18,Y+184-FMath::Clamp(FMath::FindDeltaAngleDegrees(R.Bearing,R.Trail[K].Bearing),-10.,10.));};
+                    const auto A=Dot(J-1),B=Dot(J);Line(A.X,A.Y,B.X,B.Y,Ink(R),2);
+                }
             }
             Button(X,Bottom-106,94,TEXT("O   Visual"),11,W.Lookout);
             Button(X+99,Bottom-106,99,TEXT("R   Passive"),10,W.Receiver);
@@ -219,10 +270,10 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
             Label(X,Bottom-31,TEXT("Separate observations   /   No automatic fusion"),Muted,.79);
         }
         if(!View->Follow){
-            Button(20,Bottom-49,122,TEXT("U   Own ship"),14);
-            Button(149,Bottom-49,144,Nav.Manual?TEXT("T   Resume track"):TEXT("T   Hold heading"),19);
-            Box(300,Bottom-49,224,29,Base);
-            Label(312,Bottom-44,TEXT("Right click   /   Order heading"),Paper,.94);
+            Button(LeftEdge+20,Bottom-49,122,TEXT("U   Own ship"),14);
+            Button(LeftEdge+149,Bottom-49,144,Nav.Manual?TEXT("T   Resume track"):TEXT("T   Hold heading"),19);
+            Box(LeftEdge+300,Bottom-49,224,29,Base);
+            Label(LeftEdge+312,Bottom-44,TEXT("Right click   /   Order heading"),Paper,.94);
         }
     }
     Box(0,Bottom,Width,82,Base);Box(0,Bottom,Width,1,Edge);
@@ -236,6 +287,6 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
     Button(483,Bottom+29,31,TEXT("-"),20);Button(520,Bottom+29,31,TEXT("+"),21);
     Label(587,Bottom+13,TEXT("WIND    /    SEA    /    VISIBILITY"),Muted,.8);
     Label(587,Bottom+37,FString::Printf(TEXT("%.1f kn     %.1f m     %.1f km"),Weather.Values.Wind/Trident::Knot,Weather.Values.Hs,Weather.Visibility.value_or(0)/1000),Paper,1.06);
-    Label(Dock+17,Bottom+13,TEXT("STATUS    /    F5 SAVE    F9 RESTORE"),Muted,.78);
-    Label(Dock+17,Bottom+37,View->Notice,Paper,.92);
+    Label(Width-308,Bottom+13,TEXT("STATUS    /    F5 SAVE    F9 RESTORE"),Muted,.78);
+    Label(Width-308,Bottom+37,View->Notice,Paper,.92);
 }

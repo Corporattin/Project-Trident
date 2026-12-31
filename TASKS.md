@@ -16,6 +16,7 @@
 - [x] U3.4 [Schedule regional merchant voyages and verify dwell and identity across actor removal](Unreal/Traffic.md).
 - [x] U3.4b [Seven hulls, ship motion and lights, traffic avoidance, anchorages, historical corridor fitting and coastal schedules](Unreal/Fleet.md).
 - [x] U3.5 [Visual and passive reports in a squall, watch UI and drone library](Unreal/Watch.md).
+- [x] U3.5b [Docking, contact tools, geographic chart, recognition, loadouts and model refinement](Unreal/Watch.md).
 - [ ] U3.6 Verify replay, adverse cases, scale and the integrated exercise.
 
 ## First priority · Earth and civilian operations

@@ -56,6 +56,12 @@ public:
     FCivilTraffic Fleet;
     FWatch Watch;
     bool WatchTrial=false,Bridge=false,Truth=false,Centered=true;
+    bool DockLeft=false,WatchFilm=false;
+    int PanelWidth=325,Filter=0,Ordering=0;
+    TArray<int> VisibleReports() const;
+    int UsedSlots(bool Air) const;
+    bool FitsStores(const FWatch& Candidate) const;
+    void FilmStep();
     int Desk=0,Drone=0,Page=0;
     double Turntable=32;
     TArray<FDroneCard> Drones;

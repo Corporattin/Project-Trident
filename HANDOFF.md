@@ -1,5 +1,11 @@
 # Coastal Watch | alpha handoff
 
+## U3.5b | Watch management and uncrewed manifest
+
+[Watch controls and limitations](Unreal/Watch.md). The contacts and watch log share one dock with three widths on either side. Report histories contain estimates, never passive ranging. Visual recognition accumulates over several scans. F3 edits the regional planning manifest and optional stowage kits for 24 designs. Model studies remain non-deployable.
+
+Unreal WatchCheck passed clear, fog and offshore squall comparisons, history and sorting, storage rejection and checkpoint restart through arrival at 108786 s. WatchCheck -Film produced 600 frames in 40 seconds of playback. Recordings stay local. Traffic, regional, trip, ocean, weather replay and Cesium survey regressions passed. The scripted tests do not exercise OS pointer capture. For U3.6 migrate catalog indices to persistent IDs before changing row order.
+
 ## U3.5 | Standing watch
 
 [Controls, limits and tests](Unreal/Watch.md). Unreal 5.7 WatchCheck compared the same offshore feeder in clear conditions and 32.9 mm/h rain. Visual reports dropped from one to zero while one bearing remained. Kingston clear and fog yielded six and zero sightings respectively. One passive report survived each. Traffic, regional, ocean, weather, voyage and Cesium checks passed during development. Use F10 to access the previous developer traffic controls. Next up is U3.6 checkpoint and replay hardening.

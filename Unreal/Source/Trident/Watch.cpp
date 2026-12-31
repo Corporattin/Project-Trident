@@ -67,7 +67,20 @@ void FWatch::Scan(const Trident::Simulation& Sim,const FCivilTraffic& Fleet)
             Path.Segment(A,B,D/Steps);A=B;
         }
         if(Path.Land||Path.Missing)continue;
-        auto Record=[&](EReport Source,double Error,double Quality,const FString& Info){
+        auto Record=[&](EReport Source,double Error,double Quality,FString Info){
+            const auto* Prior=Reports.FindByPredicate([&](const auto& Row){return Row.Key==Id&&Row.Source==Source;});
+            const double Old=Prior?Prior->Evidence*exp(-FMath::Max(0,T-Prior->Time-15)/55.):0;
+            double Evidence=Old;
+            FString AspectText;
+            if(Source==EReport::Sight){
+                const double Angle=FMath::DegreesToRadians(C.Course-Az);
+                const double Profile=fabs(sin(Angle));
+                AspectText=Profile>.78?TEXT("Broadside"):Profile>.38?TEXT("Quartering"):cos(Angle)>0?TEXT("Stern on"):TEXT("Bow on");
+                const double Detail=Quality*FMath::Min(1.,Trip.LengthM*(.32+.68*Profile)*55/D);
+                if(!Prior||Prior->Time!=T)Evidence=FMath::Clamp(.83*Old+Detail,0.,3.);
+                Info=Evidence>=1.25&&Detail>.29?Trip.Kind:Evidence>.47&&Quality>.27?
+                    (Trip.LengthM>140?TEXT("Large vessel"):Trip.LengthM>60?TEXT("Medium vessel"):TEXT("Small craft")):Info;
+            }
             auto* R=Reports.FindByPredicate([&](const auto& Row){return Row.Key==Id&&Row.Source==Source;});
             if(!R){
                 R=&Reports.AddDefaulted_GetRef();
@@ -79,6 +92,12 @@ void FWatch::Scan(const Trident::Simulation& Sim,const FCivilTraffic& Fleet)
             R->Description=Info;R->Error=Error;R->Origin=Origin;R->Quality=Quality;R->Time=T;
             R->Bearing=fmod(360+Az+Error*Noise(Id,T,int(Source)),360.);
             R->RangeM=Source==EReport::Intercept?-1:D+(Source==EReport::Beacon?30.:D*(.07+.19*(1-Quality)))*Noise(Id,T,19);
+            R->Evidence=Evidence;R->Aspect=AspectText;
+            if(!R->Trail.Num()||R->Trail.Last().Time!=T){
+                const auto Point=Trident::Move(Own,Trident::AxisOf(R->Bearing)*FMath::Max(0.,R->RangeM));
+                R->Trail.Add({T,R->Bearing,{Point.Longitude,Point.Latitude}});
+                if(R->Trail.Num()>16)R->Trail.RemoveAt(0);
+            }
             if(!Selected)Selected=R->Number;
             if(Selected==R->Number&&T%60==0)Log(T,FString::Printf(TEXT("%s %03d bearing %03.0f +/- %.1f deg"),*Channel(Source),R->Number,R->Bearing,Error));
         };
@@ -89,7 +108,7 @@ void FWatch::Scan(const Trident::Simulation& Sim,const FCivilTraffic& Fleet)
         const double Contrast=exp(-Path.Depth)*(.34+.66*Local.Daylight)*(1-Spray);
         const double Sight=FMath::Clamp(Contrast*sqrt(Size)*1.65,0.,1.);
         if(Lookout&&D<Horizon(18,Mast*.72)&&Sight>.105)
-            Record(EReport::Sight,.55+3*(1-Sight),Sight,Sight>.65&&D<6500?Trip.Kind:Sight>.34?TEXT("Vessel silhouette"):TEXT("Unclassified sighting"));
+            Record(EReport::Sight,.55+3*(1-Sight),Sight,Sight>.34?TEXT("Vessel silhouette"):TEXT("Unclassified sighting"));
         // Civilian signal families are scenario constructs. No radio range is displayed.
         const bool Compatible=Trip.Kind!=TEXT("Fishing")&&Trip.Kind!=TEXT("Tug");
         if(Ready&&Compatible&&Transmitting(Id,T)){
@@ -135,6 +154,23 @@ static void ArchiveWatch(FArchive& Ar,FWatch& W)
     if(Count<0||Count>48){Ar.SetError();return;}
     if(Ar.IsLoading())W.Journal.SetNum(Count);
     for(auto& Line:W.Journal)Ar<<Line;
+    if(Ar.IsLoading()&&Ar.AtEnd())return; // Original U3.5 checkpoint.
+    int Version=1;Ar<<Version;
+    if(Version!=1){Ar.SetError();return;}
+    for(int I=0;I<24;I++){
+        Ar<<W.Counts[I]<<W.Kits[I];
+        if(W.Counts[I]<0||W.Counts[I]>4||W.Kits[I]<0||W.Kits[I]>2){Ar.SetError();return;}
+    }
+    for(auto& R:W.Reports){
+        Ar<<R.Evidence<<R.Aspect;
+        int N=R.Trail.Num();Ar<<N;
+        if(N<0||N>16||!FMath::IsFinite(R.Evidence)){Ar.SetError();return;}
+        if(Ar.IsLoading())R.Trail.SetNum(N);
+        for(auto& P:R.Trail){
+            Ar<<P.Time<<P.Bearing<<P.Estimate;
+            if(!FMath::IsFinite(P.Bearing)||P.Estimate.ContainsNaN()){Ar.SetError();return;}
+        }
+    }
 }
 FString FWatch::Encode() const
 {

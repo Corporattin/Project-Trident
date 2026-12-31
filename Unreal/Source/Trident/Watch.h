@@ -2,6 +2,12 @@
 #include "Traffic.h"
 
 enum class EReport : uint8 { Sight,Intercept,Beacon };
+struct FPlot
+{
+    int Time;
+    double Bearing;
+    FVector2D Estimate;
+};
 struct FObservation
 {
     int Key=0,Number=0,Time=0;
@@ -9,6 +15,9 @@ struct FObservation
     FVector2D Origin{};
     double Bearing=0,Error=0,RangeM=-1,Quality=0;
     FString Description;
+    TArray<FPlot> Trail;
+    double Evidence=0;
+    FString Aspect;
     double Spread(int Now) const {return FMath::Min(80.,Error+.085*FMath::Max(0,Now-Time));}
     double Radius(int Now) const {return (Source==EReport::Beacon?80:RangeM*(.07+.19*(1-Quality)))+9.*FMath::Max(0,Now-Time);}
     double Confidence(int Now) const {return Quality*exp(-FMath::Max(0,Now-Time)/155.);}
@@ -24,6 +33,7 @@ struct FWatch
 {
     TArray<FObservation> Reports;
     TArray<FString> Journal;
+    int Counts[24]{},Kits[24]{};
     int Next=1,Selected=0;
     bool Receiver=true,Antenna=true,Interference=false,AIS=false,Lookout=true;
     int LastScan=-1;

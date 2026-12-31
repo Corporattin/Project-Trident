@@ -163,7 +163,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
                 int ScreenW,ScreenH;
                 PC->GetViewportSize(ScreenW,ScreenH);
                 const float Scale=FMath::Min(ScreenW/1200.f,ScreenH/750.f);
-                if(PC->GetMousePosition(X,Y)&&X<ScreenW-325*Scale&&Y>66*Scale&&Y<ScreenH-140*Scale&&PC->DeprojectScreenPositionToWorld(X,Y,Origin,Direction)&&fabs(Direction|Up)>.2){
+                if(PC->GetMousePosition(X,Y)&&(DockLeft?X>PanelWidth*Scale:X<ScreenW-PanelWidth*Scale)&&Y>66*Scale&&Y<ScreenH-140*Scale&&PC->DeprojectScreenPositionToWorld(X,Y,Origin,Direction)&&fabs(Direction|Up)>.2){
                     const auto Course=Origin+Direction*(((ShipPoint-Origin)|Up)/(Direction|Up))-ShipPoint;
                     Sim->Nav.Manual=true;LastForecast=-1;Preview=0;
                     Sim->Nav.Order=Trident::BearingOf({Course|East,Course|North});
@@ -301,7 +301,7 @@ void AStudyPawn::Tick(float DeltaSeconds)
     if(Bridge&&Watch.LastScan<0)Watch.Scan(*Sim,Fleet);
     PlaceShip();
     if(Bridge&&Centered&&!Follow&&Sim->SeaMode>=Trident::Front){
-        Eye.X=ShipLLH.X+Eye.Z*.0021/1000;Eye.Y=ShipLLH.Y;
+        Eye.X=ShipLLH.X+Eye.Z*.0021/1000*(DockLeft?-1:1)*PanelWidth/325.;Eye.Y=ShipLLH.Y;
     }
     SyncFleet();
     FrameLocation();

@@ -1,6 +1,6 @@
 # Trident | Fleet drone operations
 
-See the [Unreal design browser](../Unreal/Watch.md) for the current 24 fictional studies.
+See the [Unreal design browser](../Unreal/Watch.md) for the current 24 fictional studies, stowage budgets and checkpointed planning manifest.
 
 **M6A design proposal · 23 December 2026 · No runtime changes**
 

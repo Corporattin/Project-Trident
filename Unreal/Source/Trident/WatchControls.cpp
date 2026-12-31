@@ -20,6 +20,34 @@ bool AStudyPawn::LoadDrones()
     return Drones.Num()==24;
 }
 
+TArray<int> AStudyPawn::VisibleReports() const
+{
+    TArray<int> List;
+    for(int I=0;I<Watch.Reports.Num();I++)
+        if(!Filter||int(Watch.Reports[I].Source)+1==Filter)List.Add(I);
+    List.StableSort([&](int I,int J){
+        const auto& A=Watch.Reports[I];const auto& B=Watch.Reports[J];
+        if(Ordering==1)return A.Bearing<B.Bearing;
+        if(Ordering==2)return A.Time>B.Time;
+        if(Ordering==3)return A.Confidence(Sim->Seconds)>B.Confidence(Sim->Seconds);
+        return A.Number<B.Number;
+    });
+    return List;
+}
+namespace {
+int Occupied(const TArray<FDroneCard>& Cards,const FWatch& W,bool Air)
+{
+    int Total=0;
+    for(int I=0;I<Cards.Num();I++)if((I<8)==Air)
+        Total+=W.Counts[I]*(Cards[I].Slots+(W.Kits[I]?1:0));
+    return Total;
+}
+}
+int AStudyPawn::UsedSlots(bool Air) const {return Occupied(Drones,Watch,Air);}
+bool AStudyPawn::FitsStores(const FWatch& Candidate) const
+{
+    return Occupied(Drones,Candidate,true)<=12&&Occupied(Drones,Candidate,false)<=18;
+}
 void AStudyPawn::ClickWatch(double X,double Y)
 {
     for(int I=Buttons.Num()-1;I>=0;I--){
@@ -38,9 +66,25 @@ void AStudyPawn::Dispatch(int Code)
     if(Code==10)Watch.Receiver=!Watch.Receiver;
     if(Code==11)Watch.Lookout=!Watch.Lookout;
     if(Code==12)Watch.AIS=!Watch.AIS;
-    if(Code==13&&Watch.Reports.Num()){
-        int I=Watch.Reports.IndexOfByPredicate([&](const auto& R){return Watch.Selected==R.Number;});
-        Watch.Selected=Watch.Reports[(I+1)%Watch.Reports.Num()].Number;
+    if(Code==22)DockLeft=!DockLeft;
+    if(Code==23)PanelWidth=PanelWidth==325?395:PanelWidth==395?465:325;
+    if(Code==24){Filter=(Filter+1)%4;Page=0;Watch.Selected=0;}
+    if(Code==25){Ordering=(Ordering+1)%4;Page=0;}
+    if(Code==13||Code==24){
+        const auto List=VisibleReports();
+        const int I=List.IndexOfByPredicate([&](int Id){return Watch.Reports[Id].Number==Watch.Selected;});
+        if(List.Num())Watch.Selected=Watch.Reports[List[(I+1)%List.Num()]].Number;
+    }
+    if(Code>=26&&Code<=28){
+        auto& Qty=Watch.Counts[Drone];auto& Kit=Watch.Kits[Drone];
+        const int Was=Qty,PrevKit=Kit;
+        if(Code==26)Qty--;
+        if(Code==27)Qty++;
+        if(Code==28)Kit=(Kit+1)%3;
+        if(Qty<0||Qty>4||!FitsStores(Watch)){
+            Notice=Qty<0?TEXT("None aboard"):Qty>4?TEXT("Shore stock exhausted"):TEXT("Insufficient stowage");
+            Qty=Was;Kit=PrevKit;
+        }else Notice=FString::Printf(TEXT("%s   /   %d aboard"),*Drones[Drone].Name,Qty);
     }
     if(Code==14){Centered=true;Follow=false;Eye.Z=34000;}
     if(Code==15)Desk=Desk==2?0:2;
@@ -63,6 +107,38 @@ void AStudyPawn::Dispatch(int Code)
     }
 }
 
+void AStudyPawn::FilmStep()
+{
+    if(FScreenshotRequest::IsScreenshotRequested())return;
+    if(!ReadyAt)ReadyAt=FPlatformTime::Seconds();
+    if(FPlatformTime::Seconds()-ReadyAt<1)return;
+    if(Step==0){
+        ReadControls(0,EKeys::C);Watch={};Watch.Scan(*Sim,Fleet);
+        Sim->Rate=1;Sim->Running=true;Notice=TEXT("Clear watch   /   Kingston");
+    }
+    if(Step==45){Dispatch(23);Dispatch(23);Dispatch(25);Notice=TEXT("Sorted by true bearing");}
+    if(Step==90){Dispatch(22);Dispatch(24);Dispatch(25);Dispatch(25);Notice=TEXT("Lookout   /   best quality first");}
+    if(Step==145){
+        Dispatch(24);ReadControls(0,EKeys::F);Sim->Running=true;
+        Notice=TEXT("Fog   /   passive bearings");
+    }
+    if(Step==204){Dispatch(2);Notice=TEXT("Loss of signal   /   aging");}
+    if(Step==250){Dispatch(22);Dispatch(23);Dispatch(1);Dispatch(24);Dispatch(24);ReadControls(0,EKeys::C);Follow=true;}
+    if(Step<250)Advance(1./15.);
+    if(Step>=250&&Step<310){Sim->Rate=0;Sim->Running=true;Advance(1./15.);}
+    if(Step==310){Sim->Running=false;Follow=false;Dispatch(3);Dispatch(101);Notice=TEXT("Air detachment");}
+    if(Step==330||Step==340||Step==406||Step==478||Step==544)Dispatch(27);
+    if(Step==350||Step==425||Step==495)Dispatch(28);
+    if(Step==385)Dispatch(110);
+    if(Step==460)Dispatch(120);
+    if(Step==530)Dispatch(117);
+    if(Step>=310)Turntable=22+(Step-310)*1.65;
+    if(Step>=600){
+        if(UsedSlots(true)!=4||UsedSlots(false)!=12){Problem=TEXT("Film manifest mismatch");return;}
+        UE_LOG(LogTemp,Display,TEXT("Watch passed film"));FPlatformMisc::RequestExit(false);return;
+    }
+    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Bridge%04d.png"),Step++),false,false);
+}
 void AStudyPawn::WatchStep()
 {
     if(FScreenshotRequest::IsScreenshotRequested())return;
@@ -75,7 +151,7 @@ void AStudyPawn::WatchStep()
     if(FParse::Param(FCommandLine::Get(),TEXT("WatchResume"))){
         if(!Step){
             Key(EKeys::F9);
-            if(Sim->Seconds!=210||Sim->Running||!Count(EReport::Intercept)||Watch.LastScan!=210){Problem=TEXT("Watch restore failed");return;}
+            if(Watch.Counts[0]!=2||Watch.Kits[0]!=1||!Watch.Reports.Num()||Watch.Reports[0].Trail.Num()<2||Sim->Seconds!=210||Sim->Running||!Count(EReport::Intercept)||Watch.LastScan!=210){Problem=TEXT("Watch restore failed");return;}
             ++Step;return;
         }
         Sim->Rate=5;Sim->Running=true;
@@ -130,6 +206,16 @@ void AStudyPawn::WatchStep()
         const auto* Jam=Watch.Reports.FindByPredicate([](const auto& R){return R.Source==EReport::Intercept;});
         if(!Jam||Jam->Error<10){Problem=TEXT("Interference failed");return;}
         Watch=Clear;
+        Dispatch(22);Dispatch(23);Dispatch(24);Dispatch(25);
+        const auto Sorted=VisibleReports();
+        if(!DockLeft||PanelWidth!=395||Sorted.Num()!=Count(EReport::Sight)){Problem=TEXT("Panel or filter failed");return;}
+        for(int J=1;J<Sorted.Num();J++)if(Watch.Reports[Sorted[J]].Bearing<Watch.Reports[Sorted[J-1]].Bearing){Problem=TEXT("Sort failed");return;}
+        Dispatch(24);Dispatch(24);Dispatch(24);
+        const int Initial=Sim->Seconds;
+        for(int I=1;I<=8;I++){Sim->Seconds=15*I;Watch.Scan(*Sim,Fleet);}
+        Sim->Seconds=Initial;
+        if(!Watch.Reports.ContainsByPredicate([](const auto& Row){return Row.Evidence>=1.25&&Row.Trail.Num()==9;})){Problem=TEXT("Recognition history failed");return;}
+        Watch=Clear;
     }
     if(Step==1){
         Key(EKeys::F); Watch={}; Watch.Scan(*Sim,Fleet);
@@ -143,6 +229,12 @@ void AStudyPawn::WatchStep()
         Sim->Running=true;Advance(210);Sim->Running=false;
         auto* R=Watch.Reports.FindByPredicate([](const auto& Row){return Row.Key==400001&&Row.Source==EReport::Intercept;});
         if(!R||R->Time!=105||!R->Stale(210)||R->Spread(210)<=R->Error||Models.Num()){Problem=TEXT("Silence and aging failed");return;}
+        Dispatch(103);Dispatch(27);Dispatch(27);
+        if(UsedSlots(true)!=7){Problem=TEXT("Air limit failed");return;}
+        Dispatch(26);Dispatch(100);Dispatch(27);Dispatch(27);Dispatch(28);
+        Dispatch(113);Dispatch(27);Dispatch(27);Dispatch(28);Dispatch(27);
+        if(UsedSlots(false)!=18||UsedSlots(true)!=4){Problem=TEXT("Loadout limits failed");return;}
+        Dispatch(100);
         Key(EKeys::F5);
         if(Notice!=TEXT("Checkpoint saved")){Problem=TEXT("Watch checkpoint failed");return;}
         Key(EKeys::F2);
