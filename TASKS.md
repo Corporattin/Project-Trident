@@ -24,13 +24,13 @@
 ## U4 | [Persistent command and global scenario tools](Unreal/U4.md)
 
 - [x] Plan Career and Theatre Command as primary modes sharing a persistent world.
-- [ ] U4.0 Define The Relief Watch, role permissions, identifiers and expected outcomes.
-- [ ] U4.1 Import atlas drafts and validate scenarios in an isolated preview.
-- [ ] U4.2 Register offline world packs and validate routes across space and time.
+- [ ] U4.0 Define [The Long Wake](Unreal/LongWake.md), role permissions, stable IDs, relief reservations and recovery outcomes for LW-01 and LW-02.
+- [ ] U4.1 Import atlas drafts into isolated preview. Validate Kingston and flag missing Pacific coverage before launch.
+- [ ] U4.2 Register offline packs, isolate Orra geography and validate routes across space and time.
 - [ ] U4.3 Persist the campaign calendar, roster, reservations and settlement receipts.
-- [ ] U4.4 Play both command roles through a consequential second assignment.
+- [ ] U4.4 Play The Missing Ferry and The Second Sailing in both roles with persistent consequences.
 - [ ] U4.5 Create, validate and publish portable campaigns from the editor.
-- [ ] U4.6 Cross a regional seam and verify a 30-day campaign.
+- [ ] U4.6 Test a trans-Pacific handoff and verify a 30-day campaign.
 - [ ] U4.7 Audit packaged play, offline recovery, performance and accessibility.
 
 ## Ongoing player experience

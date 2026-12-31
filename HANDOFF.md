@@ -2,7 +2,7 @@
 
 ## U4 | Planning complete
 
-[Campaign and coverage plan](Unreal/U4.md). Career and Theatre Command are the two primary journeys through one persistent simulation. Next implement U4.0 with The Relief Watch, a shared Caribbean manifest, role permissions and two expected outcomes. No U4 runtime code has shipped. Keep VerifyU3.ps1 and the fleet comparison as controls.
+[Campaign and coverage plan](Unreal/U4.md). [The Long Wake](Unreal/LongWake.md) is the proposed first campaign. Next implement U4.0 with two Pacific evacuation orders, Career and Theatre permissions, persistent relief commitments and recovery outcomes. U4.1 adds isolated atlas preview and coverage checks. Keep The Relief Watch as a Caribbean test case. No U4 runtime code has shipped. Retain VerifyU3.ps1 and the fleet comparison as controls.
 
 ## Pre-U4 | Fleet rendering and bridge accessibility
 
