@@ -1,5 +1,7 @@
 # Trident | Fleet drone operations
 
+See the [Unreal design browser](../Unreal/Watch.md) for the current 24 fictional studies.
+
 **M6A design proposal · 23 December 2026 · No runtime changes**
 
 A destroyer should feel different with a rescue helicopter and two scouts than it does with a hangar full of drones. The player chooses what stays aboard, which stations to keep covered and when a recovery matters more than a launch. The defining test is sustained service through disruption, not a spectacular first launch.

@@ -17,6 +17,7 @@ void AStudyPawn::SyncFleet()
         for(int I:Fleet.Nearby(Origin,16000)){
             const auto& C=Fleet.Active[I];
             const auto& Trip=Fleet.Trips[C.Trip];
+            if(Bridge&&!Truth&&!Watch.Seen(Trip.Id,Sim->Seconds))continue;
             if(Trip.Model.IsEmpty()||Retain.Num()>=MeshBudget)continue;
             const FVector P=WorldPoint({C.LL.X,C.LL.Y,0});
             const double RangeM=(P-WorldPoint(ShipLLH)).Size()*.01;
@@ -82,9 +83,9 @@ void AStudyPawn::SyncFleet()
                 if(Mesh->GetMaterial(Section))Mesh->SetMeshSectionVisible(Section,Lit);
             };
             const double Height=L<50?8:L<100?14:Trip.Model==TEXT("roro")?36:Trip.Model==TEXT("passenger")?35:26;
-            const double Bridge=Trip.Model==TEXT("roro")?.32:L<50?.14:-.355;
-            Lamp(0,{Bridge*L,-B*.505,Height},FLinearColor::Red,Underway&&Aspect>=-112.5&&Aspect<=0);
-            Lamp(1,{Bridge*L,B*.505,Height},FLinearColor::Green,Underway&&Aspect<=112.5&&Aspect>=0);
+            const double BridgeStation=Trip.Model==TEXT("roro")?.32:L<50?.14:-.355;
+            Lamp(0,{BridgeStation*L,-B*.505,Height},FLinearColor::Red,Underway&&Aspect>=-112.5&&Aspect<=0);
+            Lamp(1,{BridgeStation*L,B*.505,Height},FLinearColor::Green,Underway&&Aspect<=112.5&&Aspect>=0);
             Lamp(2,{L*.425,0,L<50?8.:L<100?14.:Height+1},FLinearColor::White,!Underway||fabs(Aspect)<=112.5);
             Lamp(3,{-.355*L,0,Height+10},FLinearColor::White,L>=50&&Underway&&fabs(Aspect)<=112.5);
             Lamp(4,{-.502*L,0,Height*.39},FLinearColor::White,Underway?fabs(Aspect)>112.5:L>=50);

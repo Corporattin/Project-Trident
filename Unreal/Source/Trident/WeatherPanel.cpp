@@ -34,6 +34,7 @@ bool AStudyPawn::LoadEnvironment()
 void AStudyPawn::SelectWeather(int Mode,int Elapsed)
 {
     Sim->Running=false;
+    if(Bridge)Watch.LastScan=-1;
     const bool Init=Sim->SeaMode<Trident::Front||Sim->Seconds==0;
     LastForecast=-1; Preview=0;
     Sim->SeaMode=Mode;

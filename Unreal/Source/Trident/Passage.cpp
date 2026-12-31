@@ -22,7 +22,11 @@ void AStudyPawn::InitTrip()
     TrafficTrial|=Catalog;
     TrafficFilm=Catalog||FParse::Param(FCommandLine::Get(),TEXT("TrafficClip"));
     Trial|=WeatherTrial||FieldTrial||TrafficTrial;
-    ShowTraffic=!Trial||TrafficTrial;
+    WatchTrial=FParse::Param(FCommandLine::Get(),TEXT("WatchTest"))||FParse::Param(FCommandLine::Get(),TEXT("WatchResume"));
+    Trial|=WatchTrial;
+    Bridge=(!Trial||WatchTrial)&&!bSmoke;
+    ShowTraffic=TrafficTrial;
+    if(!LoadDrones()){Problem=TEXT("Invalid uncrewed catalog");return;}
     Sim->Route.clear();
     if(!LoadEnvironment())return;
     Problem=TEXT("Invalid voyage assets");
@@ -55,7 +59,7 @@ double AStudyPawn::SeaHeight(double T) const
 
 void AStudyPawn::Advance(double Dt)
 {
-    const auto Result=Sim->Advance(Dt,Track.Last().Z,[this](){Fleet.React(*Sim);});
+    const auto Result=Sim->Advance(Dt,Track.Last().Z,[this](){Fleet.React(*Sim);if(Bridge)Watch.Scan(*Sim,Fleet);});
     if(Result==Trident::Simulation::Stop::Arrival)Notice=TEXT("ARRIVED  /  Colon offshore");
     if(Result==Trident::Simulation::Stop::Coverage)Notice=TEXT("Unsafe route or coverage limit. Paused.");
 }
@@ -123,9 +127,10 @@ bool AStudyPawn::Store(const FString& File)
     const int32 Nanos=FMath::Clamp(int32(Sim->Fraction*1.e9),0,999999999);
     FString Body=FString::Printf(TEXT("KCP4 %d %lld %d %d %d %d %d %d %lld %d"),Sim->Seconds,Sim->Units,Sim->Speed,Sim->Rate,Sim->SeaMode,Sim->Offset,Trident::Revision,Trident::Seed,(int64)Trident::Epoch,Nanos);
     if(Sim->SeaMode>=Trident::Front){
-        Body.ReplaceInline(TEXT("KCP4"),TEXT("KCP7-34b"));
+        Body.ReplaceInline(TEXT("KCP4"),Bridge?TEXT("KCP8-35"):TEXT("KCP7-34b"));
         Body+=TEXT("|"); Body+=UTF8_TO_TCHAR(Sim->Nav.Encode().c_str());
         Body+=TEXT("|");Body+=Fleet.Encode();
+        if(Bridge){Body+=TEXT("#");Body+=Watch.Encode();}
     }
     FString Temp=File+TEXT(".tmp");
     return FFileHelper::SaveStringToFile(Body+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Body)),*Temp)
@@ -139,7 +144,9 @@ bool AStudyPawn::Restore(const FString& File)
     if(!FFileHelper::LoadFileToString(Body,*File))return false;
     Trident::Helm Saved;
     FString Maneuvers;
-    const bool Modern=Body.StartsWith(TEXT("KCP7-34b "));
+    FWatch Pending;
+    const bool HasWatch=Body.StartsWith(TEXT("KCP8-35 "));
+    const bool Modern=HasWatch||Body.StartsWith(TEXT("KCP7-34b "));
     const bool Dynamic=Modern||Body.StartsWith(TEXT("KCP5 "))||Body.StartsWith(TEXT("KCP6-34 "));
     if(Dynamic){
         FString Base,Checksum,Header,Data;
@@ -149,6 +156,12 @@ bool AStudyPawn::Restore(const FString& File)
         if(Modern){
             FString NavData;
             if(!Data.Split(TEXT("|"),&NavData,&Maneuvers))return false;
+            if(HasWatch){
+                FString TrafficData,Observations;
+                if(!Maneuvers.Split(TEXT("#"),&TrafficData,&Observations)||!Pending.Decode(Observations))return false;
+                Maneuvers=TrafficData;
+                Header.ReplaceInline(TEXT("KCP8-35"),TEXT("KCP4"));
+            }
             Data=NavData;
             Header.ReplaceInline(TEXT("KCP7-34b"),TEXT("KCP4"));
         }
@@ -176,6 +189,7 @@ bool AStudyPawn::Restore(const FString& File)
         D>(Track.Last().Z*3600/1852+24)*(Current?1000:1)||S<1||S>24||K<0||K>=6)return false;
     if(Dynamic&&(Mode<Trident::Front||D>33000LL*T+1||!Sim->Weather.Query(Saved.Fix,Trident::Epoch+Offset+T,Mode).Valid()))return false;
     if(!Fleet.Decode(Maneuvers))return false;
+    Watch=MoveTemp(Pending);Truth=false;ShowTraffic=TrafficTrial;Centered=true;Page=0;
     LastForecast=-1; Preview=0;
     Sim->Offset=Offset; Probe=Mode>=4; Sim->SeaMode=Mode; Sim->Seconds=T; Sim->Units=Current?D:D*1000; Sim->Speed=S; Sim->Rate=K; Sim->Running=false; Sim->Fraction=Nanos*1.e-9; Index=0;
     if(Dynamic)Sim->Nav=std::move(Saved);
@@ -188,6 +202,7 @@ void AStudyPawn::TrialStep()
     const double Now=FPlatformTime::Seconds();
     if(Now>Deadline){Problem=TEXT("Trial timeout");return;}
     if(!Follow && (Progress()<99.9f||VisibleMeshes()==0))return;
+    if(WatchTrial){WatchStep();return;}
     if(Catalog){FleetStep();return;}
     if(TrafficTrial){TrafficStep();return;}
     if(FieldTrial){FieldStep();return;}

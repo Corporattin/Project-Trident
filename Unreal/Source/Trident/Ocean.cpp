@@ -238,6 +238,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         for(int K:Fleet.Nearby({ShipLLH.X,ShipLLH.Y},2200)){
             const auto& C=Fleet.Active[K];
             const auto& Trip=Fleet.Trips[C.Trip];
+            if(Bridge&&!Truth&&!Watch.Seen(Trip.Id,Sim->Seconds))continue;
             if(C.Knots<1||Trip.Model.IsEmpty())continue;
             const FVector DeltaM=(WorldPoint({C.LL.X,C.LL.Y,0})-P)*.01;
             const double Alpha=FMath::DegreesToRadians(C.Course-N.Heading);

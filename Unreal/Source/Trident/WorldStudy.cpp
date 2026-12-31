@@ -88,7 +88,15 @@ void AStudyPawn::BeginPlay()
     Terrain->FinishSpawning(Placement);
     Eye = bSmoke ? Kingston : Basin;
     InitTrip();
-    if((!Trial||TrafficTrial)&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
+    if((Bridge||TrafficTrial)&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
+    if(Bridge&&Problem.IsEmpty()){
+        Eye.Z=34000;
+        Fleet.Sample(0);Watch.Scan(*Sim,Fleet);
+        if(auto* PC=Cast<APlayerController>(GetController())){
+            PC->bShowMouseCursor=true;
+            PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+        }
+    }
     FrameLocation();
     UE_LOG(LogTemp, Display, TEXT("TRIDENT WGS84 round trip passed. Local terrain %s"), *File);
 }
@@ -129,7 +137,45 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
-    const FString File=FPaths::ProjectSavedDir()/(TrafficTrial?TEXT("Civil.u1"):FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
+    const FString File=FPaths::ProjectSavedDir()/(WatchTrial?TEXT("WatchTest.u1"):TrafficTrial?TEXT("Civil.u1"):FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
+    if(Bridge){
+        if(Press(EKeys::F10)){Truth=!Truth;ShowTraffic=Truth;Desk=0;}
+        if(!Truth){
+            if(Press(EKeys::F1))Dispatch(1);
+            if(Press(EKeys::F2))Dispatch(2);
+            if(Press(EKeys::F3))Dispatch(3);
+            if(Press(EKeys::F4))Dispatch(4);
+            if(Press(EKeys::R))Dispatch(10);
+            if(Press(EKeys::O))Dispatch(11);
+            if(Press(EKeys::Z))Dispatch(12);
+            if(Press(EKeys::I))Dispatch(13);
+            if(Press(EKeys::U))Dispatch(14);
+            if(Press(EKeys::N))Dispatch(15);
+            if(Press(EKeys::P))Dispatch(Desk==3?1:4);
+            if(Press(EKeys::PageDown))Dispatch(16);
+            if(Press(EKeys::PageUp))Dispatch(17);
+            if(!Follow&&Desk<2&&Sim->SeaMode>=Trident::Front&&Press(EKeys::RightMouseButton)){
+                float X,Y;FVector Origin,Direction;
+                const auto ShipPoint=WorldPoint(ShipLLH);
+                const auto Up=(WorldPoint(ShipLLH+FVector(0,0,20))-ShipPoint).GetSafeNormal();
+                const auto East=(WorldPoint(ShipLLH+FVector(.001,0,0))-ShipPoint).GetSafeNormal();
+                const auto North=(WorldPoint(ShipLLH+FVector(0,.001,0))-ShipPoint).GetSafeNormal();
+                int ScreenW,ScreenH;
+                PC->GetViewportSize(ScreenW,ScreenH);
+                const float Scale=FMath::Min(ScreenW/1200.f,ScreenH/750.f);
+                if(PC->GetMousePosition(X,Y)&&X<ScreenW-325*Scale&&Y>66*Scale&&Y<ScreenH-140*Scale&&PC->DeprojectScreenPositionToWorld(X,Y,Origin,Direction)&&fabs(Direction|Up)>.2){
+                    const auto Course=Origin+Direction*(((ShipPoint-Origin)|Up)/(Direction|Up))-ShipPoint;
+                    Sim->Nav.Manual=true;LastForecast=-1;Preview=0;
+                    Sim->Nav.Order=Trident::BearingOf({Course|East,Course|North});
+                    Notice=FString::Printf(TEXT("Steering to %03.0f true"),Sim->Nav.Order);
+                }
+            }
+            if(Press(EKeys::LeftMouseButton)){
+                float X,Y;if(PC->GetMousePosition(X,Y))ClickWatch(X,Y);
+            }
+        }
+        if(Press(EKeys::One)||Press(EKeys::Two)||Press(EKeys::Three)||PC->IsInputKeyDown(EKeys::W)||PC->IsInputKeyDown(EKeys::A)||PC->IsInputKeyDown(EKeys::S)||PC->IsInputKeyDown(EKeys::D))Centered=false;
+    }
     if(Press(EKeys::SpaceBar)) { Sim->Running=!Sim->Running; Notice=Sim->Running?TEXT("Voyage underway"):TEXT("Space to continue"); }
     if(Press(EKeys::Tab)) Sim->Rate=(Sim->Rate+1)%6;
     if(Press(EKeys::Up)) Sim->Speed=FMath::Min(24,Sim->Speed+1);
@@ -143,7 +189,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
         if(!Follow&&Press(EKeys::Y)){Preview=(Preview+3)%27;LastForecast=-1;}
     }
     if(Press(EKeys::H)){Sim->SeaMode=Sim->SeaMode>=4?0:(Sim->SeaMode+1)%4; Sim->Offset=0; Notice=TEXT("Legacy sea preset");}
-    if(Press(EKeys::P)) Probe=!Probe;
+    if((!Bridge||Truth)&&Press(EKeys::P)) Probe=!Probe;
     if(Press(EKeys::B))SelectWeather(Trident::Buoy,108*3600);
     if(Press(EKeys::G))SelectWeather(Trident::Squall,0);
     if(Press(EKeys::M))SelectWeather(Trident::Front,Sim->Seconds);
@@ -156,6 +202,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
         const int Jump=int(Press(EKeys::Right))-int(Press(EKeys::Left));
         if(Jump)SelectWeather(Sim->SeaMode,FMath::Clamp(Sim->Seconds+Sim->Offset+Jump*3600,0,Sim->SeaMode==5?239*360:239*3600));
     }
+    if(Truth||!Bridge){
     if(Press(EKeys::N))ShowTraffic=!ShowTraffic;
     if(Press(EKeys::U)){
         const auto* Fix=Fleet.Active.FindByPredicate([&](const auto& C){return Fleet.Trips[C.Trip].Id==SelectedTrip;});
@@ -177,6 +224,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
             for(int J=0;J<Candidates.Num();J++)if(Fleet.Trips[Fleet.Active[Candidates[J]].Trip].Id==SelectedTrip)Next=(J+1)%Candidates.Num();
             SelectedTrip=Fleet.Trips[Fleet.Active[Candidates[Next]].Trip].Id;
         }
+    }
     }
     if(Press(EKeys::V)) Follow=!Follow;
     if(Press(EKeys::One)||Press(EKeys::Two)||Press(EKeys::Three)) Follow=false;
@@ -250,7 +298,11 @@ void AStudyPawn::Tick(float DeltaSeconds)
     else if(Trial) TrialStep();
     else { ReadControls(DeltaSeconds); Advance(DeltaSeconds); }
     Fleet.Sample(Sim->Seconds+Sim->Fraction);
+    if(Bridge&&Watch.LastScan<0)Watch.Scan(*Sim,Fleet);
     PlaceShip();
+    if(Bridge&&Centered&&!Follow&&Sim->SeaMode>=Trident::Front){
+        Eye.X=ShipLLH.X+Eye.Z*.0021/1000;Eye.Y=ShipLLH.Y;
+    }
     SyncFleet();
     FrameLocation();
 }
@@ -264,7 +316,26 @@ void AStudyHUD::DrawHUD()
     const FLinearColor Ink(.29f, .92f, .82f);
     const FLinearColor Panel(.004f, .018f, .035f, .92f);
     if(!View->Problem.IsEmpty()){ DrawText(View->Problem,FLinearColor::Yellow,32,110);return; }
+    if(View->Bridge&&!View->Truth&&View->Sim->SeaMode>=Trident::Front&&View->Desk!=3){
+        DrawWatch(Cast<AStudyPawn>(GetOwningPawn()));return;
+    }
+    if(View->Bridge&&View->Truth){
+        DrawRect(FLinearColor(.33,.055,.035),423,18,362,30);
+        DrawText(View->Truth?TEXT("DEVELOPER   /   TRUE POSITIONS     F10   Exit"):TEXT("INSTRUMENTS     F1   Watch    M   Regional"),FLinearColor::White,437,24);
+    }
     if(!View->TrafficFilm)DrawWeather(View);
+    if(View->Bridge&&!View->Truth&&View->Desk==3){
+        DrawWatch(Cast<AStudyPawn>(GetOwningPawn()));
+        if(View->Sim->SeaMode>=Trident::Front){
+            const auto Air=View->Sim->At(View->Sim->Nav.Fix,View->Sim->Seconds);
+            DrawRect(Panel,18,480,395,153);
+            DrawText(TEXT("DECK   /   ENVIRONMENT"),Ink,34,492);
+            DrawText(FString::Printf(TEXT("Relative wind %.1f kn    Gust %.1f m/s"),Trident::Length(View->Sim->Nav.Apparent)/Trident::Knot,Air.Gust.value_or(0)),FLinearColor(1,.68,.28),34,518);
+            DrawText(FString::Printf(TEXT("Cloud base %.0f m      Visibility %.1f km"),Air.CloudBase.value_or(0),Air.Visibility.value_or(0)/1000),Ink,34,542);
+            DrawText(TEXT("RADAR   /   ILLUSTRATIVE ONLY"),Ink,34,578);
+            DrawText(FString::Printf(TEXT("Sea clutter %.0f%%   Rain clutter %.0f%%    No scan"),100*FMath::Min(1.,View->Hs/7),100*FMath::Min(1.,Air.Rain.value_or(0)/40)),FLinearColor(1,.68,.28),34,602);
+        }
+    }
     const auto& T=View->Track;
     const FLinearColor Gold(1,.65,.18);
     if(!View->Follow)
@@ -312,7 +383,7 @@ void AStudyHUD::DrawHUD()
 
     DrawRect(Panel,18,18,395,157);
     DrawText(TEXT("TRIDENT    /    KINGSTON   >   COLON"),Ink,34,30,nullptr,1.25);
-    DrawText(FString::Printf(TEXT("MV Meridian     %s   %dx    |    Leg %d / 4"),Left<=0?TEXT("ARRIVED"):View->Sim->Running?TEXT("UNDERWAY"):TEXT("PAUSED"),Trident::Rates[View->Sim->Rate],View->Legs[I]),Gold,34,58);
+    DrawText(FString::Printf(TEXT("MV Meridian     %s   %dx    |    Leg %d / 4"),Left<=0?TEXT("ARRIVED"):View->Sim->Running?TEXT("UNDERWAY"):TEXT("PAUSED"),Trident::Rates[View->Sim->Rate],View->Legs[I]),FLinearColor(1,.68,.28),34,58);
     if(View->Sim->SeaMode>=Trident::Front){
         using namespace Trident;
         const auto& H=View->Sim->Nav;

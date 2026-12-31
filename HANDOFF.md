@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## U3.5 | Standing watch
+
+[Controls, limits and tests](Unreal/Watch.md). Unreal 5.7 WatchCheck compared the same offshore feeder in clear conditions and 32.9 mm/h rain. Visual reports dropped from one to zero while one bearing remained. Kingston clear and fog yielded six and zero sightings respectively. One passive report survived each. Traffic, regional, ocean, weather, voyage and Cesium checks passed during development. Use F10 to access the previous developer traffic controls. Next up is U3.6 checkpoint and replay hardening.
+
 ## U3.4b | Merchant realism
 
 [Controls, sources and tests](Unreal/Fleet.md). The new 2,059-sailing population has eleven original hulls. The opening head-on encounter uses feeder 400001. The dry bulk queue reference is 100070. KCP7-34b saves preserve active diversions. See FleetClip.ps1 for the 40-second Unreal reel. Observer reports remain U3.5.
