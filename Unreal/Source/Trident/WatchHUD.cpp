@@ -60,7 +60,7 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
         Button(X+630,Y+390,260,View->Steady?TEXT("F8    Steady camera   /   On"):TEXT("F8    Steady camera   /   Off"),32,View->Steady);
         Label(X+38,Y+442,TEXT("Fleet detail changes how many ships are drawn. Reports and navigation stay the same."),Muted,1.05);
         Label(X+38,Y+472,TEXT("Steady camera keeps the same viewing direction when your ship turns."),Muted,1.05);
-        Label(X+38,Y+531,TEXT("Close the guide, then press Space to run. Your display choices are saved locally."),Sea,1.02);
+        Label(X+38,Y+531,TEXT("X    Preview The Long Wake      /      Close the guide, then press Space to run."),Sea,1.02);
         return;
     }
     auto Stamp=[](int T){return FDateTime::FromUnixTimestamp(Trident::Epoch+T).ToString(TEXT("%H:%M:%S"));};
@@ -192,7 +192,7 @@ void AStudyHUD::DrawWatch(AStudyPawn* View)
     }
     Box(0,0,Width,66,Base);Box(0,65,Width,1,Edge);
     for(int I=0;I<3;I++)Line(20+I*7,18+I*5,29+I*7,43-I*3,Sea,3);
-    Label(58,13,TEXT("TRIDENT"),Paper,1.35);Label(59,38,TEXT("WATCH  /  01"),Sea,.76);
+    Label(58,13,TEXT("TRIDENT"),Paper,1.35);Label(59,38,TEXT("X   CAMPAIGN"),Sea,.76);
     const TCHAR* Tabs[]={TEXT("F1   Contacts"),TEXT("F2   Log"),TEXT("F3   Uncrewed"),TEXT("F4   Instruments")};
     for(int I=0;I<4;I++)Button(165+I*119,18,115,Tabs[I],I+1,Desk==I);
     Button(644,18,99,TEXT("F6   Guide"),29);

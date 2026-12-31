@@ -1,6 +1,6 @@
 # Trident | Kingston to Panama
 
-**[U4 design plan](U4.md)** | Career and Theatre Command, scenario creation and world coverage. [The Long Wake](LongWake.md) is the proposed opening campaign. Implementation pending.
+**[U4 design plan](U4.md)** | Career and Theatre Command, scenario creation and world coverage. Press X to [rehearse The Long Wake and inspect atlas drafts](Command.md).
 
 **[Bridge guide and rendering](Rendering.md)** | Open F6 to pause and learn the controls. F7 toggles high contrast. F8 keeps the camera facing a steady direction when the ship turns. Start with Balanced.
 

@@ -88,6 +88,7 @@ void AStudyPawn::BeginPlay()
     Terrain->FinishSpawning(Placement);
     Eye = bSmoke ? Kingston : Basin;
     InitTrip();
+    CampaignTrial=FParse::Param(FCommandLine::Get(),TEXT("CampaignTrial"));
     if((Bridge||TrafficTrial)&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
     if(Bridge&&Problem.IsEmpty()){
         Preferences(false);FixedHeading=Sim->Nav.Heading;
@@ -138,7 +139,38 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC) return;
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
-    const FString File=FPaths::ProjectSavedDir()/(WatchTrial?TEXT("WatchTest.u1"):TrafficTrial?TEXT("Civil.u1"):FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
+    if(Press(EKeys::X) && Bridge && !Trial){
+        if(Command.Open){
+            Command=Wake::Desk{};
+            Notice=TEXT("Preview closed. Voyage paused.");
+        }
+        else {Command.Load();Command.High=Contrast;Sim->Running=false;}
+        return;
+    }
+    if(Command.Open){
+        if(Press(EKeys::F7))Command.High=!Command.High;
+        if(Press(EKeys::K))Command.Import(false,Sim->Weather);
+        else if(Press(EKeys::I))Command.Import(true,Sim->Weather);
+        else if(Press(EKeys::C)){const bool High=Command.High;Command.Load();Command.High=High;}
+        else if(Command.Atlas){
+            const int Shift=int(Press(EKeys::Right))-int(Press(EKeys::Left));
+            const int Extend=int(Press(EKeys::Up))-int(Press(EKeys::Down));
+            if(Shift||Extend){
+                Command.Hour=FMath::Clamp(Command.Hour+Shift*6,0,720);
+                Command.Duration=FMath::Clamp(Command.Duration+Extend,1,720);
+                Command.CheckArea(Sim->Weather);
+            }
+        }
+        else if(Command.Error.IsEmpty()){
+            if(Press(EKeys::Tab)){Command.Theatre=!Command.Theatre;Command.Reset();}
+            if(Press(EKeys::P)){Command.Preset=(Command.Preset+1)%5;Command.Reset();}
+            if(Press(EKeys::R))Command.Reset();
+            if(Press(EKeys::A))Command.Decide(true);
+            if(Press(EKeys::H))Command.Decide(false);
+        }
+        return;
+    }
+    const FString File=FPaths::ProjectSavedDir()/(CampaignTrial?TEXT("CampaignTest.u1"):WatchTrial?TEXT("WatchTest.u1"):TrafficTrial?TEXT("Civil.u1"):FieldTrial?TEXT("Regional.u1"):WeatherTrial?TEXT("Weather.u1"):Trial?TEXT("Trial.u1"):TEXT("Passage.u1"));
     if(Bridge){
         if(!Truth&&Sim->SeaMode>=Trident::Front){
             if(Press(EKeys::F6)){GuideToggle();return;}
@@ -307,9 +339,10 @@ void AStudyPawn::Tick(float DeltaSeconds)
         if (bSmoke || Trial) TestStep();
         return;
     }
-    if (bSmoke) TestStep();
+    if(CampaignTrial){CampaignStep();if(Command.Open)return;}
+    else if (bSmoke) TestStep();
     else if(Trial) TrialStep();
-    else { ReadControls(DeltaSeconds); Advance(DeltaSeconds); }
+    else { ReadControls(DeltaSeconds); if(Command.Open)return; Advance(DeltaSeconds); }
     Fleet.Sample(Sim->Seconds+Sim->Fraction);
     if(Bridge&&Watch.LastScan<0)Watch.Scan(*Sim,Fleet);
     PlaceShip();
@@ -325,6 +358,7 @@ void AStudyHUD::DrawHUD()
     Super::DrawHUD();
     const AStudyPawn* View = Cast<AStudyPawn>(GetOwningPawn());
     if (!Canvas || !View) return;
+    if(View->Command.Open){DrawCampaign(View);return;}
     if(View->Trial && FParse::Param(FCommandLine::Get(),TEXT("OceanClip")))return;
     const FLinearColor Ink(.29f, .92f, .82f);
     const FLinearColor Panel(.004f, .018f, .035f, .92f);

@@ -1,0 +1,22 @@
+{
+  "schema": "trident.command.1",
+  "id": "long-wake",
+  "revision": 1,
+  "pack": "orra.1",
+  "start": "2017-10-07T03:00:00Z",
+  "center_deg": {"latitude": 32, "longitude": 154},
+  "roles": {"career": "request", "theatre": "assign"},
+  "ships": [
+    {"id": "long-wake.ship.lantern", "name": "USS Far Lantern", "fuelKg": 650000},
+    {"id": "long-wake.ship.sound", "name": "USS Winter Sound", "fuelKg": 540000},
+    {"id": "long-wake.ship.harbor", "name": "USNS Quiet Harbor", "fuelKg": 900000}
+  ],
+  "orders": [
+    {"id":"LW-01", "title":"The Missing Ferry", "next":"LW-02", "opens":0, "deadline":21600,
+     "ship":"long-wake.ship.lantern", "relief":"long-wake.ship.sound", "release":108000,
+     "fuelKg":48000, "reserveKg":100000, "reportMaxAge":1800},
+    {"id":"LW-02", "title":"The Second Sailing", "next":"end", "opens":86400, "deadline":129600,
+     "ship":"long-wake.ship.lantern", "relief":"long-wake.ship.sound", "release":151200,
+     "fuelKg":96000, "reserveKg":100000, "reportMaxAge":3600}
+  ]
+}

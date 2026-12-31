@@ -7,6 +7,7 @@
 #include "MarineEnvironment.h"
 #include "Traffic.h"
 #include "Watch.h"
+#include "Campaign.h"
 #include "WorldStudy.generated.h"
 
 class ACesiumGeoreference;
@@ -26,6 +27,7 @@ class AStudyHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    void DrawCampaign(const class AStudyPawn* View);
     void DrawRegional(const class AStudyPawn* View,float X);
     void DrawWatch(class AStudyPawn* View);
     void DrawTraffic(const class AStudyPawn* View);
@@ -50,6 +52,9 @@ public:
     Trident::Simulation* Sim=nullptr;
     int32 Index=0;
     bool Follow=false,Trial=false,Resume=false,Probe=false,WeatherTrial=false;
+    Wake::Desk Command;
+    bool CampaignTrial=false;
+    void CampaignStep();
     bool LoadEnvironment();
     bool CheckEnvironment();
     void WeatherStep();

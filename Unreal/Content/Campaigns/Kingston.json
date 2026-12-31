@@ -1,0 +1,26 @@
+{
+  "schema": "trident.study-area.1",
+  "center_deg": {
+    "latitude": 17.78,
+    "longitude": -76.85
+  },
+  "globeZoom": 24,
+  "vesselStudy": "container",
+  "weather": "NDBC-42058-20240120T0010Z",
+  "elapsedHours": 0,
+  "snapshot": [
+    67,
+    9.9,
+    2.44,
+    9.09,
+    90
+  ],
+  "fields": [
+    "wind_from_deg",
+    "wind_m_s",
+    "Hs_m",
+    "wave_period_s",
+    "wave_from_deg"
+  ],
+  "navigationChecked": false
+}

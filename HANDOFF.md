@@ -1,12 +1,12 @@
 # Coastal Watch | alpha handoff
 
-## U4 | Planning complete
+## U4.0 and U4.1 | Command rehearsal
 
-[Campaign and coverage plan](Unreal/U4.md). [The Long Wake](Unreal/LongWake.md) is the proposed first campaign. Next implement U4.0 with two Pacific evacuation orders, Career and Theatre permissions, persistent relief commitments and recovery outcomes. U4.1 adds isolated atlas preview and coverage checks. Keep The Relief Watch as a Caribbean test case. No U4 runtime code has shipped. Retain VerifyU3.ps1 and the fleet comparison as controls.
+[Controls, implementation and tests](Unreal/Command.md). Press X on the regional bridge. Both roles rehearse LW-01 and LW-02 with temporary receipts and scripted evidence. K checks Kingston. I reads a local atlas draft. No live Pacific launch or durable campaign saves. Next build the U4.2 pack registry, Orra layer and route checks per [U4](Unreal/U4.md). Retain the U3 regression and fleet controls.
 
 ## Pre-U4 | Fleet rendering and bridge accessibility
 
-[Display controls and paired measurements](Unreal/Rendering.md). Start with F6 on the regional watch. F7 enables high contrast and F8 steadies camera heading. Use FleetPerformance.ps1 for a direct renderer comparison. Median render thread p95 dropped from 5.129 to 2.961 ms on the controlled 100-hull fixture. Use the current paired benchmark before changing budgets. Continue checking player accessibility and navigation for every feature as tracked in TASKS.md. U4 has not started.
+[Display controls and paired measurements](Unreal/Rendering.md). Start with F6 on the regional watch. F7 enables high contrast and F8 steadies camera heading. Use FleetPerformance.ps1 for a direct renderer comparison. Median render thread p95 dropped from 5.129 to 2.961 ms on the controlled 100-hull fixture. Use the current paired benchmark before changing budgets. Continue checking player accessibility and navigation for every feature as tracked in TASKS.md.
 
 ## U3.6 | Regional acceptance
 
