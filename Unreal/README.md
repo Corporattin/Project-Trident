@@ -1,5 +1,7 @@
 # Trident | Kingston to Panama
 
+**[Orra offshore survey](Pacific.md)** | X then M on the bridge. Space runs the chart, Tab selects a voyage, W shows wind and the arrow keys control time and zoom.
+
 **[U4 design plan](U4.md)** | Career and Theatre Command, scenario creation and world coverage. Press X to [rehearse The Long Wake and inspect atlas drafts](Command.md).
 
 **[Bridge guide and rendering](Rendering.md)** | Open F6 to pause and learn the controls. F7 toggles high contrast. F8 keeps the camera facing a steady direction when the ship turns. Start with Balanced.

@@ -26,7 +26,7 @@
 - [x] Plan Career and Theatre Command as primary modes sharing a persistent world.
 - [x] U4.0 Define [The Long Wake](Unreal/LongWake.md), role permissions, stable IDs, relief reservations and recovery outcomes for LW-01 and LW-02.
 - [x] U4.1 Import atlas drafts into [isolated preview](Unreal/Command.md). Validate Kingston and flag missing Pacific coverage before launch.
-- [ ] U4.2 Register offline packs, isolate Orra geography and validate routes across space and time.
+- [x] U4.2 Register [offline packs and Orra survey](Unreal/Pacific.md), isolate Orra geography and validate routes across space and time.
 - [ ] U4.3 Persist the campaign calendar, roster, reservations and settlement receipts.
 - [ ] U4.4 Play The Missing Ferry and The Second Sailing in both roles with persistent consequences.
 - [ ] U4.5 Create, validate and publish portable campaigns from the editor.

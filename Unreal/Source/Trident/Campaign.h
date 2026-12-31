@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "MarineEnvironment.h"
+#include "Pacific.h"
 
 namespace Wake
 {
@@ -34,6 +35,7 @@ struct Area
 };
 FString Read(const FString& Path);
 FString Parse(const FString& Json,Definition& Out);
+FString DecodeArea(const FString& Json,Area& Out);
 FString Inspect(const FString& Json,const Trident::ReplayProvider& Weather,Area& Out,
                 int64 Start=Trident::Epoch,int Duration=21600);
 
@@ -54,14 +56,14 @@ struct History
 };
 struct Desk
 {
-    bool Open=false, Theatre=false, Atlas=false, High=false;
+    bool Open=false, Theatre=false, Atlas=false, High=false, Orra=false;
     Definition Campaign;
     History Copy;
     Area Study;
     FString Error, Message, Origin;
     int Preset=0, Hour=0, Duration=6;
     FString Draft;
-    void CheckArea(const Trident::ReplayProvider& Weather);
+    void CheckArea(const Trident::ReplayProvider& Weather,const Pacific::Region* Alternate=nullptr);
     void Load();
     void Reset();
     void Import(bool External,const Trident::ReplayProvider& Weather);

@@ -26,7 +26,7 @@ The inspection is a stationary point exercise. Left and right shift the start by
 
 [Campaign.cpp](Source/Trident/Campaign.cpp) reads definitions and checks references before replacing the old definition. [CampaignHistory.cpp](Source/Trident/CampaignHistory.cpp) handles a separate mutable copy. This separation lets us repeat an order with low fuel without changing the starting inventory or touching the actual voyage. The number of completed orders identifies the only order eligible for settlement. A receipt prevents a duplicate fuel debit within this rehearsal. A release exactly at the next start permits reuse. A fresh report received exactly at deadline counts.
 
-[CampaignHUD.cpp](Source/Trident/CampaignHUD.cpp) draws the summary. Coverage checks run on input. Opening the desk suspends live ship updates and creates no additional fleet actors. The launch warning is fixed for this revision because Orra coverage does not exist. U4.2 must replace it with the pack registry. Durable campaign saves and live observations belong to U4.3 and U4.4. No general editor, scripted combat or full Pacific simulation ships with this preview.
+[CampaignHUD.cpp](Source/Trident/CampaignHUD.cpp) draws the summary. Coverage checks run on input. Opening the desk suspends live ship updates and creates no additional fleet actors. Press M for the [U4.2 strategic survey](Pacific.md) or O to check an atlas draft against the fictional Orra layer. Durable campaign saves and live observations belong to U4.3 and U4.4. No general editor, scripted combat or full Pacific simulation ships with this preview.
 
 ## Verification
 

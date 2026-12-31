@@ -30,12 +30,14 @@ void AStudyHUD::DrawCampaign(const AStudyPawn* View)
         const auto& A=D.Study;
         Row(36,188,TEXT("WATER AND WEATHER AVAILABLE     /     STATIONARY EXERCISE ONLY"),Sea);
         Row(36,232,FString::Printf(TEXT("Latitude  %.5f      Longitude  %.5f      WGS84"),A.Center.Latitude,A.Center.Longitude),Paper,1.45);
-        Row(36,283,TEXT("Authored Caribbean front    /    Regional water mask    /    WGS84"),Note);
+        Row(36,283,D.Orra?TEXT("Orra 1    /    Fictional offshore layer    /    Copernicus ERA5 via Open-Meteo"):TEXT("Authored Caribbean front    /    Regional water mask    /    WGS84"),Note);
         auto Fix=[&](int Y,const FString& Time,const Trident::Sample& S){
-            Row(36,Y,FString::Printf(TEXT("%s UTC          Wind  %.1f m/s          Significant wave height  %.2f m          Daylight  %.0f%%"),
+            if(D.Orra)Row(36,Y,FString::Printf(TEXT("%s UTC       Wind  %.1f m/s       Waves  %.2f m       Period  %.1f s"),
+                *Time,S.Values.Wind,S.Values.Hs,S.Values.Period),Paper,1.28);
+            else Row(36,Y,FString::Printf(TEXT("%s UTC          Wind  %.1f m/s          Significant wave height  %.2f m          Daylight  %.0f%%"),
                 *Time,S.Values.Wind,S.Values.Hs,100*S.Daylight),Paper,1.28);
         };
-        auto TimeAt=[](int Hours){return FDateTime::FromUnixTimestamp(Trident::Epoch+Hours*3600).ToString(TEXT("%Y-%m-%d %H:%M"));};
+        auto TimeAt=[&](int Hours){return FDateTime::FromUnixTimestamp((D.Orra?FDateTime(2017,10,6).ToUnixTimestamp():Trident::Epoch)+Hours*3600).ToString(TEXT("%Y-%m-%d %H:%M"));};
         Fix(337,TimeAt(D.Hour),A.Begin);Fix(382,TimeAt(D.Hour+D.Duration),A.End);
         Row(36,461,TEXT("Only this point was checked. The atlas snapshot supplies no navigation clearance."),Gold);
     }else{
@@ -71,10 +73,10 @@ void AStudyHUD::DrawCampaign(const AStudyPawn* View)
             Row(36,439,TEXT("Veyra has invaded Lydon. Protect the evacuation while US reinforcements await orders."),Note);
             Row(36,466,TEXT("Committing relief now leaves it busy for tomorrow's sailing."),Note);
         }
-        Row(36,491,D.Message.IsEmpty()?TEXT("Launch blocked    /    Orra water and 2017 weather coverage required."):D.Message,Gold);
+        Row(36,491,!View->Theatre.Error.IsEmpty()?View->Theatre.Error:D.Message.IsEmpty()?TEXT("M    Explore Orra     /     Pacific shipping and weather     /     Offline survey"):D.Message,Gold);
         Row(36,528,TEXT("Tab    Switch role       R    Reset       P    Next case       Changing role or case resets both orders."),Note,1.07);
     }
     if(D.Atlas)Row(36,521,FString::Printf(TEXT("Left / right    Shift start 6 h       Up / down    Duration  %d h       Start  +%d h"),D.Duration,D.Hour),Sea);
     Box(36,566,1008,1,Sea);
-    Row(36,584,TEXT("C   Campaign     K   Kingston     I   Import atlas     F7   Contrast     X   Return to bridge"),Sea,1.19);
+    Row(36,584,TEXT("C   Campaign     K   Kingston     I   Import atlas     O   Orra layer     F7   Contrast     X   Bridge"),Sea,1.19);
 }

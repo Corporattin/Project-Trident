@@ -88,6 +88,8 @@ void AStudyPawn::BeginPlay()
     Terrain->FinishSpawning(Placement);
     Eye = bSmoke ? Kingston : Basin;
     InitTrip();
+    PacificFilm=FParse::Param(FCommandLine::Get(),TEXT("PacificFilm"));
+    PacificTest=PacificFilm||FParse::Param(FCommandLine::Get(),TEXT("PacificTest"));
     CampaignTrial=FParse::Param(FCommandLine::Get(),TEXT("CampaignTrial"));
     if((Bridge||TrafficTrial)&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
     if(Bridge&&Problem.IsEmpty()){
@@ -141,6 +143,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
     if(Press(EKeys::X) && Bridge && !Trial){
         if(Command.Open){
+            Theatre.Open=false;Theatre.Running=false;
             Command=Wake::Desk{};
             Notice=TEXT("Preview closed. Voyage paused.");
         }
@@ -149,7 +152,61 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     }
     if(Command.Open){
         if(Press(EKeys::F7))Command.High=!Command.High;
-        if(Press(EKeys::K))Command.Import(false,Sim->Weather);
+        if(Press(EKeys::M)&&!Command.Atlas&&Command.Error.IsEmpty()){
+            if(!Relief)LoadPacific();
+            if(Relief){Theatre.Open=!Theatre.Open;Theatre.Running=false;}
+            return;
+        }
+        if(Theatre.Open){
+            auto& Z=Theatre;
+            if(Press(EKeys::SpaceBar))Z.Running=!Z.Running;
+            if(Press(EKeys::W))Z.Air=!Z.Air;
+            if(Press(EKeys::L))Z.Routes=!Z.Routes;
+            if(Press(EKeys::V))Z.Follow=!Z.Follow;
+            if(Press(EKeys::Tab))Z.Select(1);
+            if(Press(EKeys::R)){Z.Hour=27;Z.Running=false;Z.Center={154,32};Z.Zoom=1;Z.Follow=false;Z.Selected=0;Z.Select(1);}
+            if(Press(EKeys::T))Z.Rate=Z.Rate==1?4:Z.Rate==4?.25:1;
+            if(Press(EKeys::Right)||Press(EKeys::Left)){
+                Z.Hour=FMath::Clamp(Z.Hour+(Press(EKeys::Right)?1:-1),27.,96.);Z.Running=false;
+            }
+            if(Press(EKeys::Up)||Press(EKeys::Down)){
+                Z.Zoom=FMath::Clamp(Z.Zoom*(Press(EKeys::Up)?1.5:1/1.5),1.,5.);
+                Z.Follow=Z.Zoom>1;
+            }
+            if(Press(EKeys::LeftMouseButton)){
+                float X,Y;int W,H;PC->GetViewportSize(W,H);
+                const double S=FMath::Min(W/1260.,H/800.);
+                if(PC->GetMousePosition(X,Y)){
+                    const double U=(X-W*.5)/S+630,V=(Y-H*.5)/S+400;
+                    if(U>=25&&U<=745&&V>=45&&V<=753){
+                        double Best=30;
+                        for(int I=0;I<Z.Data.Voyages.Num();++I){
+                            const auto& Trip=Z.Data.Voyages[I];
+                            if(!Trip.Active(Z.Hour))continue;
+                            FVector2D Dir;
+                            const auto P=Trip.Position(Z.Hour,Dir);
+                            const double Dist=FVector2D(385+(P.X-Z.Center.X)*240*Z.Zoom-U,399-(P.Y-Z.Center.Y)*283.2*Z.Zoom-V).Size();
+                            if(Dist<Best){Best=Dist;Z.Selected=I;}
+                        }
+                    }
+                }
+            }
+            Z.Advance(DeltaSeconds);
+            Z.Center.X=FMath::Clamp(Z.Center.X,152.5+1.5/Z.Zoom,155.5-1.5/Z.Zoom);
+            Z.Center.Y=FMath::Clamp(Z.Center.Y,30.75+1.25/Z.Zoom,33.25-1.25/Z.Zoom);
+            return;
+        }
+        if(Press(EKeys::O)){
+            if(!Relief)LoadPacific();
+            if(!Command.Atlas){
+                Command.Atlas=true;
+                Command.Origin=TEXT("Orra    /    East Haven offshore example");
+                Command.Draft=TEXT(R"({"schema":"trident.study-area.1","center_deg":{"latitude":31.5,"longitude":154.366667},"vesselStudy":"ferry","weather":"orra.1","elapsedHours":0})");
+            }
+            Command.Orra=true;Command.Hour=27;Command.Duration=6;
+            Command.CheckArea(Sim->Weather,&Theatre.Data);
+        }
+        else if(Press(EKeys::K))Command.Import(false,Sim->Weather);
         else if(Press(EKeys::I))Command.Import(true,Sim->Weather);
         else if(Press(EKeys::C)){const bool High=Command.High;Command.Load();Command.High=High;}
         else if(Command.Atlas){
@@ -158,7 +215,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
             if(Shift||Extend){
                 Command.Hour=FMath::Clamp(Command.Hour+Shift*6,0,720);
                 Command.Duration=FMath::Clamp(Command.Duration+Extend,1,720);
-                Command.CheckArea(Sim->Weather);
+                Command.CheckArea(Sim->Weather,&Theatre.Data);
             }
         }
         else if(Command.Error.IsEmpty()){
@@ -339,6 +396,7 @@ void AStudyPawn::Tick(float DeltaSeconds)
         if (bSmoke || Trial) TestStep();
         return;
     }
+    if(PacificTest){PacificStep();return;}
     if(CampaignTrial){CampaignStep();if(Command.Open)return;}
     else if (bSmoke) TestStep();
     else if(Trial) TrialStep();
@@ -358,6 +416,7 @@ void AStudyHUD::DrawHUD()
     Super::DrawHUD();
     const AStudyPawn* View = Cast<AStudyPawn>(GetOwningPawn());
     if (!Canvas || !View) return;
+    if(View->Theatre.Open){DrawPacific(View);return;}
     if(View->Command.Open){DrawCampaign(View);return;}
     if(View->Trial && FParse::Param(FCommandLine::Get(),TEXT("OceanClip")))return;
     const FLinearColor Ink(.29f, .92f, .82f);

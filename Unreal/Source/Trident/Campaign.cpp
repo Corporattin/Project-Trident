@@ -1,4 +1,5 @@
 #include "Campaign.h"
+#include "Offshore.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"
 
@@ -58,7 +59,8 @@ FString Parse(const FString& Json,Definition& Out)
     D.Id=Str(O,TEXT("id")); D.Pack=Str(O,TEXT("pack"));
     if(D.Id!=TEXT("long-wake") || !Count(O,TEXT("revision"),D.Revision)||D.Revision!=1)
         return TEXT("Select long-wake revision 1.");
-    if(D.Pack!=TEXT("orra.1")||!Center(O,D.Center))return TEXT("Specify orra.1 and a valid center_deg.");
+    const auto* Pack=Offshore::Resolve(D.Pack,true);
+    if(!Pack||!Center(O,D.Center)||!Pack->Contains(D.Center.Longitude,D.Center.Latitude))return TEXT("Specify orra.1 and a valid center_deg.");
     const FString Date=Str(O,TEXT("start"));
     if(Date.Len()!=20||!Date.StartsWith(TEXT("2017-"))||!FDateTime::ParseIso8601(*Date,D.Start)||D.Start.ToIso8601().Replace(TEXT(".000Z"),TEXT("Z"))!=Date)
         return TEXT("Set start to a valid UTC instant such as 2017-10-07T03:00:00Z.");
@@ -98,9 +100,11 @@ FString Parse(const FString& Json,Definition& Out)
             return TEXT("Set a positive fuelKg budget and nonnegative reserveKg.");
         D.Orders.Add(A);
     }
+    if(!Pack->Covers(D.Start.ToUnixTimestamp(),FMath::Max(D.Orders[0].Release,D.Orders[1].Release)))
+        return TEXT("Move the orders and relief windows inside the October 2017 pack.");
     Out=MoveTemp(D);return {};
 }
-FString Inspect(const FString& Json,const Trident::ReplayProvider& Weather,Area& Out,int64 Start,int Duration)
+FString DecodeArea(const FString& Json,Area& Out)
 {
     Out={};
     const Obj O=Root(Json);
@@ -109,7 +113,13 @@ FString Inspect(const FString& Json,const Trident::ReplayProvider& Weather,Area&
     Out.Source=Str(O,TEXT("weather")); Out.Suggestion=Str(O,TEXT("vesselStudy"));
     if(Out.Source.IsEmpty()||!Num(O,TEXT("elapsedHours"),Out.Elapsed)||Out.Elapsed<0)
         return TEXT("Re-export with weather and nonnegative elapsedHours.");
-    if(Duration<=0||Duration>720*3600||Start<Trident::Epoch||Start>Trident::Epoch+720*3600-Duration)
+    return {};
+}
+FString Inspect(const FString& Json,const Trident::ReplayProvider& Weather,Area& Out,int64 Start,int Duration)
+{
+    const FString Reason=DecodeArea(Json,Out);
+    if(!Reason.IsEmpty())return Reason;
+    if(!Offshore::Caribbean().Covers(Start,Duration))
         return TEXT("Choose a positive duration inside the Caribbean 30-day weather window.");
     // A stationary exercise validates only the named fix, never an unsampled route.
     Out.Begin=Weather.Local(Out.Center,Start,Trident::Front);

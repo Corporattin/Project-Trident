@@ -1,8 +1,12 @@
 # Coastal Watch | alpha handoff
 
+## U4.2 | Pacific offshore survey
+
+Start [Survey.cmd](Unreal/Survey.cmd), X then M. [Controls, evidence and verification](Unreal/Pacific.md). The survey is isolated from the live Caribbean bridge. Orra is a fictional strategic map using historical offshore forcing. Survey traffic has a timetable, no campaign save. Next implement U4.3 calendar and ledger recovery. Keep PacificCheck.ps1, CampaignCheck.ps1 and the U3 controls. The film option is separate.
+
 ## U4.0 and U4.1 | Command rehearsal
 
-[Controls, implementation and tests](Unreal/Command.md). Press X on the regional bridge. Both roles rehearse LW-01 and LW-02 with temporary receipts and scripted evidence. K checks Kingston. I reads a local atlas draft. No live Pacific launch or durable campaign saves. Next build the U4.2 pack registry, Orra layer and route checks per [U4](Unreal/U4.md). Retain the U3 regression and fleet controls.
+[Controls, implementation and tests](Unreal/Command.md). Press X on the regional bridge. Both roles rehearse LW-01 and LW-02 with temporary receipts and scripted evidence. K checks Kingston. I reads a local atlas draft. No live Pacific launch or durable campaign saves. See the [roadmap](Unreal/U4.md). Retain the U3 regression and fleet controls.
 
 ## Pre-U4 | Fleet rendering and bridge accessibility
 

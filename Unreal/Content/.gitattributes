@@ -3,3 +3,7 @@ Buoy42058.csv text eol=lf
 WeatherReference.csv text eol=lf
 Fleet_*.dat binary
 Traffic34.csv text eol=lf
+Campaigns/Orra.pack text eol=lf
+Campaigns/Orra.csv text eol=lf
+*.z binary
+*.f32 binary
