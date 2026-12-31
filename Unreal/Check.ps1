@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([string]$Engine = "$env:ProgramFiles\Epic Games\UE_5.7\Engine")
+param([string]$Engine = "$env:ProgramFiles\Epic Games\UE_5.7\Engine",[switch]$Scale)
 $ErrorActionPreference = 'Stop'
+if($Scale){ & "$PSScriptRoot\Acceptance.ps1" -Scale }
 $editor = Join-Path $Engine 'Binaries\Win64\UnrealEditor-Cmd.exe'
 $log = Join-Path $PSScriptRoot 'Saved\Logs\SurveyCheck.log'
 $started = [DateTime]::UtcNow

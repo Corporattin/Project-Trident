@@ -7,17 +7,22 @@ bool AStudyPawn::LoadDrones()
     TArray<FString> Lines;
     if(!FFileHelper::LoadFileToStringArray(Lines,*(FPaths::ProjectContentDir()/TEXT("Drones.csv"))))return false;
     TSet<FString> Names;
+    TSet<int> Ids;
+    Drones.SetNum(24);
     for(const auto& Row:Lines){
         TArray<FString> V;
-        if(Row.ParseIntoArray(V,TEXT(","))!=12||Names.Contains(V[1]))return false;
-        auto& D=Drones.AddDefaulted_GetRef();
+        int Id;
+        if(Row.ParseIntoArray(V,TEXT(","),false)!=13||!LexTryParseString(Id,*V[0])||Id<1001||Id>1024||Ids.Contains(Id))return false;
+        Ids.Add(Id);V.RemoveAt(0);
+        if(Names.Contains(V[1])||V[1].IsEmpty()||V[0]!=(Id<1009?TEXT("UAV"):Id<1017?TEXT("USV"):TEXT("UUV")))return false;
+        auto& D=Drones[Id-1001];
         D.Family=V[0];D.Name=V[1];D.Shape=V[2];D.Job=V[3];D.Handling=V[4];D.Energy=V[5];D.Sensor=V[6];
         if(!LexTryParseString(D.Length,*V[7])||!LexTryParseString(D.Width,*V[8])||!LexTryParseString(D.Hours,*V[9])||
            !LexTryParseString(D.Knots,*V[10])||!LexTryParseString(D.Slots,*V[11])||
            FMath::Min(D.Length,D.Width)<=0||D.Hours<=0||D.Knots<=0||D.Slots<=0)return false;
         Names.Add(D.Name);
     }
-    return Drones.Num()==24;
+    return Ids.Num()==24;
 }
 
 TArray<int> AStudyPawn::VisibleReports() const

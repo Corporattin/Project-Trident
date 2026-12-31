@@ -32,6 +32,7 @@ struct Sample
     bool Valid() const {return Source!=Quality::Missing && Source!=Quality::Expired;}
 };
 
+extern int64_t WeatherMisses;
 class Caribbean;
 class ReplayProvider
 {
@@ -87,6 +88,6 @@ struct Simulation
     int Forecast(int PreviewHour,GeoPoint& Point,double& FuelKg) const;
     int MilliKnots() const;
     enum class Stop { None, Arrival, Coverage };
-    Stop Advance(double Dt,double EndM,const std::function<void()>& TrafficTick={});
+    Stop Advance(double Dt,double EndM,const std::function<void()>& TrafficTick={},const std::function<void()>& Trace={});
 };
 }

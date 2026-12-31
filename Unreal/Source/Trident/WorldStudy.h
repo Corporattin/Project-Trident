@@ -55,6 +55,15 @@ public:
     void WeatherStep();
     FCivilTraffic Fleet;
     FWatch Watch;
+    FString PackStamp;
+    bool Audit=false,ScaleRun=false,Exercise=false;
+    bool RunAudit(bool Restart);
+    void ScaleStep();
+    void ExerciseStep();
+    TArray<double> GameTimes,RenderTimes;
+    TArray<AActor*> StressShips;
+    double ScaleStart=0,TickCost=0;
+    int64 MissStart=0;
     bool WatchTrial=false,Bridge=false,Truth=false,Centered=true;
     bool DockLeft=false,WatchFilm=false;
     int PanelWidth=325,Filter=0,Ordering=0;

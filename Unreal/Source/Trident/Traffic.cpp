@@ -294,8 +294,12 @@ void FCivilTraffic::React(const Trident::Simulation& Sim)
 FString FCivilTraffic::Encode() const
 {
     FString S;
-    for(const auto& M:Moves)
-        S+=FString::Printf(TEXT("%d,%.17g,%.17g,%.17g,%.17g;"),M.Key,M.Value.Start,M.Value.Peak,M.Value.Shift.X,M.Value.Shift.Y);
+    TArray<int> Keys;
+    Moves.GetKeys(Keys);Keys.Sort();
+    for(int Id:Keys){
+        const auto& M=Moves[Id];
+        S+=FString::Printf(TEXT("%d,%.17g,%.17g,%.17g,%.17g;"),Id,M.Start,M.Peak,M.Shift.X,M.Shift.Y);
+    }
     return S;
 }
 bool FCivilTraffic::Decode(const FString& Data)

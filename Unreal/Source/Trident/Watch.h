@@ -40,6 +40,7 @@ struct FWatch
     void Scan(const Trident::Simulation& Sim,const FCivilTraffic& Fleet);
     bool Seen(int Id,int Time) const;
     void Log(int Time,const FString& Text);
+    bool ValidAt(int T,const FCivilTraffic& Fleet) const;
     FString Encode() const;
     bool Decode(const FString& Text);
     static bool Verify();

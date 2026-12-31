@@ -316,6 +316,19 @@ void AStudyHUD::DrawHUD()
     const FLinearColor Ink(.29f, .92f, .82f);
     const FLinearColor Panel(.004f, .018f, .035f, .92f);
     if(!View->Problem.IsEmpty()){ DrawText(View->Problem,FLinearColor::Yellow,32,110);return; }
+    if(View->Exercise){
+        if(View->Sim->SeaMode>=Trident::Front)DrawWatch(Cast<AStudyPawn>(GetOwningPawn()));
+        const auto Air=View->Sim->At(View->Sim->Nav.Fix,View->Sim->Seconds);
+        const bool Regional=View->Sim->SeaMode>=Trident::Front;
+        const float Y=Regional?93:Canvas->SizeY-149;
+        DrawRect(Panel,98,Y,596,91);
+        DrawText(View->FilmTitle,Ink,118,Y+11,nullptr,1.38);
+        const auto Detail=Regional?(View->Arrival<0?FString(TEXT("Manual steering   /   ETA suspended")):
+            FString::Printf(TEXT("Arrival   T + %.2f h       Visibility   %.2f km"),View->Arrival/3600.,Air.Visibility.value_or(0)/1000)):
+            FString::Printf(TEXT("Wind   %.1f m/s      Significant wave height   %.2f m"),Air.Values.Wind,Air.Values.Hs);
+        DrawText(Detail,FLinearColor::White,118,Y+51,nullptr,1.25);
+        return;
+    }
     if(View->Bridge&&!View->Truth&&View->Sim->SeaMode>=Trident::Front&&View->Desk!=3){
         DrawWatch(Cast<AStudyPawn>(GetOwningPawn()));return;
     }

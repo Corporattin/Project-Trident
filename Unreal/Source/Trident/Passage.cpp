@@ -5,6 +5,42 @@
 #include "Serialization/MemoryReader.h"
 #include "Misc/FileHelper.h"
 #include "UnrealClient.h"
+#include "Misc/SecureHash.h"
+
+namespace {
+FString ScenarioStamp()
+{
+    TArray<FString> Paths={TEXT("Traffic34.csv"),TEXT("Buoy42058.csv"),TEXT("Passage.csv"),TEXT("Caribbean.mask"),
+        TEXT("Coasts.dat"),TEXT("Merchant.dat"),TEXT("Corridor/tileset.json"),TEXT("M_TridentSea.uasset"),TEXT("M_TridentHull.uasset")};
+    for(int Y=10;Y<=20;Y+=5)for(int X=70;X<=90;X+=5)Paths.Add(FString::Printf(TEXT("Corridor/N%dW%d.glb"),Y,X));
+    for(const TCHAR* Kind:{TEXT("bulk"),TEXT("coaster"),TEXT("container"),TEXT("feeder"),TEXT("fishing"),TEXT("lng"),
+        TEXT("lpg"),TEXT("passenger"),TEXT("roro"),TEXT("tanker"),TEXT("tug")})Paths.Add(FString::Printf(TEXT("Fleet_%s.dat"),Kind));
+    TArray<FString> Rows;
+    if(!FFileHelper::LoadFileToStringArray(Rows,*(FPaths::ProjectContentDir()/TEXT("Drones.csv")))||Rows.Num()!=24)return {};
+    Rows.Sort();
+    FString Stamp=FString::Join(Rows,TEXT("|"));
+    for(const auto& Path:Paths){
+        TArray<uint8> Bytes;
+        if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/Path))||Bytes.IsEmpty())return {};
+        Stamp+=Path+FSHA1::HashBuffer(Bytes.GetData(),Bytes.Num()).ToString();
+    }
+    return FSHA1::HashBuffer(*Stamp,Stamp.Len()*sizeof(TCHAR)).ToString();
+}
+}
+FString FCivilTraffic::Ledger(double Time) const
+{
+    // The immutable pack owns future departures. Bind its derived queue and next transition.
+    FString Waiting;
+    double Next=1.e12;int NextId=-1;
+    for(const auto& Trip:Trips){
+        if(Trip.Arrive<=Time&&Time<Trip.Release)
+            Waiting+=FString::Printf(TEXT("%d,%d,%.17g;"),Trip.Id,Trip.Hull,Trip.Release);
+        for(double Event:{Trip.Legs[0].Begin,Trip.Arrive,Trip.Release,Trip.Legs.Last().End})
+            if(Event>Time&&Event<Next){Next=Event;NextId=Trip.Id;}
+    }
+    return FString::Printf(TEXT("%d,%.17g,"),NextId,Next)+Waiting;
+}
+
 
 FVector AStudyPawn::WorldPoint(FVector P) const
 {
@@ -23,10 +59,17 @@ void AStudyPawn::InitTrip()
     TrafficFilm=Catalog||FParse::Param(FCommandLine::Get(),TEXT("TrafficClip"));
     Trial|=WeatherTrial||FieldTrial||TrafficTrial;
     WatchFilm=FParse::Param(FCommandLine::Get(),TEXT("WatchFilm"));
-    WatchTrial=WatchFilm||FParse::Param(FCommandLine::Get(),TEXT("WatchTest"))||FParse::Param(FCommandLine::Get(),TEXT("WatchResume"));
+    Audit=FParse::Param(FCommandLine::Get(),TEXT("U36Audit"))||FParse::Param(FCommandLine::Get(),TEXT("U36Restart"));
+    ScaleRun=FParse::Param(FCommandLine::Get(),TEXT("U36Scale"));
+    Exercise=FParse::Param(FCommandLine::Get(),TEXT("U36Exercise"));
+    WatchTrial=Audit||ScaleRun||Exercise||WatchFilm||FParse::Param(FCommandLine::Get(),TEXT("WatchTest"))||FParse::Param(FCommandLine::Get(),TEXT("WatchResume"));
     Trial|=WatchTrial;
     Bridge=(!Trial||WatchTrial)&&!bSmoke;
     ShowTraffic=TrafficTrial;
+    if(Bridge){
+        PackStamp=ScenarioStamp();
+        if(PackStamp.IsEmpty()){Problem=TEXT("Missing regional pack asset");return;}
+    }
     if(!LoadDrones()){Problem=TEXT("Invalid uncrewed catalog");return;}
     Sim->Route.clear();
     if(!LoadEnvironment())return;
@@ -133,6 +176,11 @@ bool AStudyPawn::Store(const FString& File)
         Body+=TEXT("|");Body+=Fleet.Encode();
         if(Bridge){Body+=TEXT("#");Body+=Watch.Encode();}
     }
+    if(Bridge){
+        if(PackStamp.IsEmpty()||PackStamp!=ScenarioStamp())return false;
+        Body=FString::Printf(TEXT("KCP9-36~%s~%lld~%s~"),*PackStamp,(int64)Sim->Utc(Sim->Seconds),
+            *Fleet.Ledger(Sim->Seconds+Nanos*1.e-9))+Body;
+    }
     FString Temp=File+TEXT(".tmp");
     return FFileHelper::SaveStringToFile(Body+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Body)),*Temp)
         && IFileManager::Get().Move(*File,*Temp,true);
@@ -142,7 +190,18 @@ bool AStudyPawn::Restore(const FString& File)
 {
     FString Body;
     TArray<FString> V;
-    if(!FFileHelper::LoadFileToString(Body,*File))return false;
+    if(IFileManager::Get().FileSize(*File)>2097152||!FFileHelper::LoadFileToString(Body,*File))return false;
+    const bool Packed=Body.StartsWith(TEXT("KCP9-36~"));
+    FString ExpectedUtc,ExpectedQueue;
+    if(Packed){
+        FString Payload,Check;
+        TArray<FString> Parts;
+        if(!Body.Split(TEXT(" "),&Payload,&Check,ESearchCase::CaseSensitive,ESearchDir::FromEnd)||
+            Check!=FString::Printf(TEXT("%u"),FCrc::StrCrc32(*Payload))||Payload.ParseIntoArray(Parts,TEXT("~"),false)!=5||
+            Parts[0]!=TEXT("KCP9-36")||PackStamp.IsEmpty()||Parts[1]!=PackStamp||ScenarioStamp()!=PackStamp)return false;
+        ExpectedUtc=Parts[2];ExpectedQueue=Parts[3];
+        Body=Parts[4]+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Parts[4]));
+    }
     Trident::Helm Saved;
     FString Maneuvers;
     FWatch Pending;
@@ -189,7 +248,11 @@ bool AStudyPawn::Restore(const FString& File)
     if(Body!=Payload+FString::Printf(TEXT(" %u"),FCrc::StrCrc32(*Payload)) || T<0||D<0||(!Dynamic&&(D<(Current?800LL:1LL)*T||D>(Current?24000LL:24LL)*T))||
         D>(Track.Last().Z*3600/1852+24)*(Current?1000:1)||S<1||S>24||K<0||K>=6)return false;
     if(Dynamic&&(Mode<Trident::Front||D>33000LL*T+1||!Sim->Weather.Query(Saved.Fix,Trident::Epoch+Offset+T,Mode).Valid()))return false;
+    if(Packed&&(ExpectedUtc!=LexToString(int64(Trident::Epoch)+Offset+T)||ExpectedQueue!=Fleet.Ledger(T+Nanos*1.e-9)||
+        (Mode>=Trident::Front&&!HasWatch)))return false;
+    if(HasWatch&&!Pending.ValidAt(T,Fleet))return false;
     if(!Fleet.Decode(Maneuvers))return false;
+    Fleet.Sample(T+Nanos*1.e-9);
     Watch=MoveTemp(Pending);Truth=false;ShowTraffic=TrafficTrial;Centered=true;Page=0;
     LastForecast=-1; Preview=0;
     Sim->Offset=Offset; Probe=Mode>=4; Sim->SeaMode=Mode; Sim->Seconds=T; Sim->Units=Current?D:D*1000; Sim->Speed=S; Sim->Rate=K; Sim->Running=false; Sim->Fraction=Nanos*1.e-9; Index=0;
@@ -202,7 +265,13 @@ void AStudyPawn::TrialStep()
 {
     const double Now=FPlatformTime::Seconds();
     if(Now>Deadline){Problem=TEXT("Trial timeout");return;}
-    if(!Follow && (Progress()<99.9f||VisibleMeshes()==0))return;
+    if(!Follow && !(Exercise&&Step>0) && (Progress()<99.9f||VisibleMeshes()==0))return;
+    if(Audit){
+        if(!RunAudit(FParse::Param(FCommandLine::Get(),TEXT("U36Restart")))){if(Problem.IsEmpty())Problem=TEXT("Replay audit failed");return;}
+        UE_LOG(LogTemp,Display,TEXT("U36 passed audit"));FPlatformMisc::RequestExit(false);return;
+    }
+    if(ScaleRun){ScaleStep();return;}
+    if(Exercise){ExerciseStep();return;}
     if(WatchFilm){FilmStep();return;}
     if(WatchTrial){WatchStep();return;}
     if(Catalog){FleetStep();return;}

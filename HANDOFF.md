@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## U3.6 | Regional acceptance
+
+[Release results and reproduction](Unreal/Acceptance.md). VerifyU3.ps1 passed including the isolated missing-file launch, cross-process traces and voyage regressions. The scale runs and 360-frame exercise passed separately. KCP9-36 binds saves to the local pack and verifies queue state. Drone IDs are now stable. Leave recordings under Saved. Before increasing the default local hull budget, profile the 100-actor stress case, which achieved only 6.7 wall ticks/s. U4 is next in the roadmap.
+
 ## U3.5b | Watch management and uncrewed manifest
 
 [Watch controls and limitations](Unreal/Watch.md). The contacts and watch log share one dock with three widths on either side. Report histories contain estimates, never passive ranging. Visual recognition accumulates over several scans. F3 edits the regional planning manifest and optional stowage kits for 24 designs. Model studies remain non-deployable.

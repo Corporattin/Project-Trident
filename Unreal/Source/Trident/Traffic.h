@@ -38,6 +38,7 @@ struct FCivilTraffic
     TArray<FContactFix> Active;
     TMap<int,FPassingMove> Moves;
     void React(const Trident::Simulation& Sim);
+    FString Ledger(double Time) const;
     FString Encode() const;
     bool Decode(const FString& Data);
     int Delayed=0;

@@ -54,6 +54,7 @@ Node Keyframe(double Lon,double Lat,double Hour)
 }
 }
 
+int64_t WeatherMisses=0;
 class Caribbean
 {
     struct Entry {int Key=-1; Node Value{};};
@@ -68,6 +69,7 @@ class Caribbean
     Node Grid(int X,int Y,int Key){
         auto& Slot=Cache[(Key%2)*121*121+Y*121+X];
         if(Slot.Key!=Key){
+            ++WeatherMisses;
             Slot.Value=Keyframe(-84+X*.1,20-Y*.1,Key/6.);
             Slot.Key=Key;
         }

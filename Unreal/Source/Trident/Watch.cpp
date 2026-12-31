@@ -155,9 +155,15 @@ static void ArchiveWatch(FArchive& Ar,FWatch& W)
     if(Ar.IsLoading())W.Journal.SetNum(Count);
     for(auto& Line:W.Journal)Ar<<Line;
     if(Ar.IsLoading()&&Ar.AtEnd())return; // Original U3.5 checkpoint.
-    int Version=1;Ar<<Version;
-    if(Version!=1){Ar.SetError();return;}
-    for(int I=0;I<24;I++){
+    int Version=2;Ar<<Version;
+    if(Version!=1&&Version!=2){Ar.SetError();return;}
+    TSet<int> Ids;
+    for(int Slot=0;Slot<24;Slot++){
+        int Id=1001+Slot;
+        if(Version==2)Ar<<Id;
+        if(Id<1001||Id>1024||Ids.Contains(Id)){Ar.SetError();return;}
+        Ids.Add(Id);
+        const int I=Id-1001;
         Ar<<W.Counts[I]<<W.Kits[I];
         if(W.Counts[I]<0||W.Counts[I]>4||W.Kits[I]<0||W.Kits[I]>2){Ar.SetError();return;}
     }
@@ -186,6 +192,25 @@ bool FWatch::Decode(const FString& Text)
     struct FBoundedReader : FMemoryReader { explicit FBoundedReader(TArray<uint8>& Bytes):FMemoryReader(Bytes){ArMaxSerializeSize=4096;} } Ar(Data);
     ArchiveWatch(Ar,*this);
     return !Ar.IsError()&&Ar.AtEnd();
+}
+bool FWatch::ValidAt(int T,const FCivilTraffic& Fleet) const
+{
+    if(LastScan< -1||LastScan>T||Next<1||Next>100000000)return false;
+    TSet<int> Numbers;
+    TSet<int64> Channels;
+    for(const auto& R:Reports){
+        const int64 Identity=int64(R.Key)*3+int(R.Source);
+        if(!Fleet.ById.Contains(R.Key)||R.Number<1||R.Number>=Next||Numbers.Contains(R.Number)||Channels.Contains(Identity)||
+           R.Time<0||R.Time>T||R.Bearing<0||R.Bearing>=360||R.Quality<0||R.Quality>1||R.Error<0||R.Error>90||
+           R.Evidence<0||R.Evidence>3||(R.Source==EReport::Intercept?R.RangeM!=-1:R.RangeM<0))return false;
+        Numbers.Add(R.Number);Channels.Add(Identity);
+        int Previous=-1;
+        for(const auto& P:R.Trail){
+            if(P.Time<=Previous||P.Time>R.Time||P.Bearing<0||P.Bearing>=360)return false;
+            Previous=P.Time;
+        }
+    }
+    return Selected==0||Numbers.Contains(Selected);
 }
 bool FWatch::Verify()
 {
