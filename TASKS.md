@@ -28,7 +28,7 @@
 - [x] U4.1 Import atlas drafts into [isolated preview](Unreal/Command.md). Validate Kingston and flag missing Pacific coverage before launch.
 - [x] U4.2 Register [offline packs and Orra survey](Unreal/Pacific.md), isolate Orra geography and validate routes across space and time.
 - [x] U4.2b [Local sea view, coastal relief, settlements, shelter, scheduled separation and navigation](Unreal/Pacific.md).
-- [ ] U4.3 Persist the campaign calendar, roster, reservations and settlement receipts.
+- [x] U4.3 Persist [campaign calendar, roster, reservations and settlement receipts](Unreal/Ledger.md).
 - [ ] U4.4 Play The Missing Ferry and The Second Sailing in both roles with persistent consequences.
 - [ ] U4.5 Create, validate and publish portable campaigns from the editor.
 - [ ] U4.6 Test a trans-Pacific handoff and verify a 30-day campaign.

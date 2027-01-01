@@ -18,14 +18,54 @@ void AStudyHUD::DrawCampaign(const AStudyPawn* View)
     };
     DrawRect(FLinearColor(.001,.006,.014,.95),0,0,Canvas->SizeX,Canvas->SizeY);
     Box(0,0,1080,626,Base);Box(0,0,1080,3,Sea);
-    Row(36,26,TEXT("TRIDENT     /     COMMAND PREVIEW                                      PAUSED     /     NO SAVE CHANGES"),Sea);
+    Row(36,26,D.Persistent?TEXT("TRIDENT     /     SAVED COMMAND                                  PAUSED     /     AUTOSAVE ON"):TEXT("TRIDENT     /     COMMAND PREVIEW                                      PAUSED     /     NO SAVE CHANGES"),Sea);
     Row(36,64,D.Atlas?TEXT("Atlas inspection"):TEXT("The Long Wake"),Paper,2.35);
-    Row(36,117,D.Atlas?D.Origin:TEXT("Northwest Pacific    /    Orra    /    Fictional campaign rehearsal"),Note);
+    if(!D.Persistent)Row(36,117,D.Atlas?D.Origin:TEXT("Northwest Pacific    /    Orra    /    Fictional campaign rehearsal"),Note);
     Box(36,162,1008,1,Sea);
     if(!D.Error.IsEmpty()){
         Row(36,205,TEXT("PREVIEW BLOCKED"),Gold,1.5);
         Row(36,264,D.Error,Paper,1.34);
         Row(36,338,TEXT("K    Inspect the offshore Kingston example"),Sea);
+    }else if(D.Persistent){
+        const auto& H=D.Copy;
+        const int I=H.Receipts.Num();
+        const bool Done=I==D.Campaign.Orders.Num();
+        auto Stamp=[&](int Sec){return (D.Campaign.Start+FTimespan::FromSeconds(Sec)).ToString(TEXT("%Y-%m-%d   %H:%M UTC"));};
+        Row(36,117,Stamp(D.Seconds),Note);
+        Row(36,179,D.Theatre?TEXT("THEATRE COMMAND"):TEXT("CAREER    /    USS FAR LANTERN"),Sea);
+        Row(656,179,FString::Printf(TEXT("CHECKPOINT    %d"),D.Generation),Sea);
+        Box(36,213,583,205,Card);Box(635,213,409,205,Card);
+        Row(54,230,Done?TEXT("Opening orders complete"):D.Campaign.Orders[I].Title,Paper,1.55);
+        if(Done){
+            Row(54,288,TEXT("Both outcomes are saved."),Sea);
+            Row(54,350,TEXT("M    Review shipping at this UTC"),Paper);
+        }else{
+            const auto& O=D.Campaign.Orders[I];
+            const bool Gap=D.Seconds<O.Opens;
+            Row(54,274,(Gap?FString(TEXT("Opens   ")):FString(TEXT("Due   ")))+Stamp(Gap?O.Opens:O.Deadline),Note);
+            if(D.ServiceEnd)Row(54,319,FString(TEXT("25 t transfer until   "))+Stamp(D.ServiceEnd),Gold);
+            else if(Gap)Row(54,319,D.Serviced?TEXT("25 t delivered to Far Lantern"):TEXT("F   Supply lead with 25 t    /    2 hours"),Gold);
+            else if(D.Assignment.IsEmpty()){
+                Row(54,319,D.Theatre?TEXT("A   Assign relief       H   Assign lead"):TEXT("A   Request relief       H   Assign lead"),Sea);
+                Row(54,367,TEXT("Advancing to deadline unassigned defers the order."),Gold,1.04);
+            }else{
+                const int Index=D.Assignment==O.Lead?0:1;
+                Row(54,319,H.Ships[Index].Name+TEXT("   /   committed"),Gold);
+                Row(54,367,FString::Printf(TEXT("%d t reserved until settlement"),O.Fuel/1000),Note);
+            }
+        }
+        for(int K=0;K<3;++K){
+            const auto& S=H.Ships[K];
+            Row(651,231+K*36,S.Name+FString::Printf(TEXT("    %d t"),S.Fuel/1000),Paper,1.12,370);
+        }
+        FString Busy=TEXT("No active relief commitment");
+        for(const auto& R:H.Receipts)if(R.Hull==H.Ships[1].Id&&R.Release>D.Seconds)
+            Busy=FString(TEXT("Relief free   "))+Stamp(R.Release);
+        if(!H.Pending.IsEmpty())Busy=TEXT("Relief reserved for this order");
+        Row(651,357,Busy,Gold,1,370);
+        for(int K=0;K<I;++K)Row(36,433+K*27,D.Campaign.Orders[K].Id+TEXT("    /    ")+H.Receipts[K].Outcome,Note);
+        Row(36,495,D.Message,Gold);
+        Row(36,532,TEXT("N   Wait one hour      Enter   Next event      F5   Save      M   View chart at campaign UTC"),Paper);
     }else if(D.Atlas){
         const auto& A=D.Study;
         Row(36,188,TEXT("WATER AND WEATHER AVAILABLE     /     STATIONARY EXERCISE ONLY"),Sea);
@@ -74,9 +114,9 @@ void AStudyHUD::DrawCampaign(const AStudyPawn* View)
             Row(36,466,TEXT("Committing relief now leaves it busy for tomorrow's sailing."),Note);
         }
         Row(36,491,!View->Theatre.Error.IsEmpty()?View->Theatre.Error:D.Message.IsEmpty()?TEXT("M    Explore Orra     /     Pacific shipping and weather     /     Offline survey"):D.Message,Gold);
-        Row(36,528,TEXT("Tab    Switch role       R    Reset       P    Next case       Changing role or case resets both orders."),Note,1.07);
+        Row(36,528,TEXT("J   Start / resume saved role      Tab   Role      R   Reset      P   Case      Role or case resets preview."),Note,1.07);
     }
     if(D.Atlas)Row(36,521,FString::Printf(TEXT("Left / right    Shift start 6 h       Up / down    Duration  %d h       Start  +%d h"),D.Duration,D.Hour),Sea);
     Box(36,566,1008,1,Sea);
-    Row(36,584,TEXT("C   Campaign     K   Kingston     I   Import atlas     O   Orra layer     F7   Contrast     X   Bridge"),Sea,1.19);
+    Row(36,584,D.Persistent?TEXT("C    Return to rehearsal       F7    Contrast       X    Close and return to paused bridge"):TEXT("C   Campaign     K   Kingston     I   Import atlas     O   Orra layer     F7   Contrast     X   Bridge"),Sea,1.19);
 }

@@ -75,6 +75,8 @@ public:
     void LoadPacific();
     Wake::Desk Command;
     bool CampaignTrial=false;
+    int LedgerPhase=0;
+    void LedgerStep();
     void CampaignStep();
     bool LoadEnvironment();
     bool CheckEnvironment();

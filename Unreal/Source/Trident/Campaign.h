@@ -57,6 +57,16 @@ struct History
 struct Desk
 {
     bool Open=false, Theatre=false, Atlas=false, High=false, Orra=false;
+    bool Persistent=false;
+    int Generation=0,Seconds=0,ServiceEnd=0;
+    FString Journal,Assignment,Folder;
+    bool Serviced=false;
+    FString StartLedger(const FString& Directory);
+    FString Act(TCHAR Action);
+    FString Apply(TCHAR Action);
+    FString Record() const;
+    bool Publish();
+    FString Slot(int G) const;
     Definition Campaign;
     History Copy;
     Area Study;

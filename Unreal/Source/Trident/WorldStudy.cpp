@@ -1,4 +1,5 @@
 #include "WorldStudy.h"
+#include "Offshore.h"
 #include "VoyageWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Cesium3DTileset.h"
@@ -91,6 +92,7 @@ void AStudyPawn::BeginPlay()
     LocalTest=FParse::Param(FCommandLine::Get(),TEXT("LocalTest"));
     PacificFilm=FParse::Param(FCommandLine::Get(),TEXT("PacificFilm"));
     PacificTest=PacificFilm||FParse::Param(FCommandLine::Get(),TEXT("PacificTest"));
+    FParse::Value(FCommandLine::Get(),TEXT("LedgerPhase="),LedgerPhase);
     CampaignTrial=FParse::Param(FCommandLine::Get(),TEXT("CampaignTrial"));
     if((Bridge||TrafficTrial)&&!bSmoke&&Problem.IsEmpty())SelectWeather(Trident::Front,0);
     if(Bridge&&Problem.IsEmpty()){
@@ -157,7 +159,13 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
         if(Press(EKeys::M)&&!Command.Atlas&&Command.Error.IsEmpty()){
             if(!Relief)LoadPacific();
             if(Theatre.Local)LeaveLocal();
-            if(Relief){Theatre.Open=!Theatre.Open;Theatre.Running=false;}
+            if(Relief){
+                Theatre.Open=!Theatre.Open;Theatre.Running=false;
+                if(Theatre.Open&&Command.Persistent){
+                    Theatre.Hour=(Command.Campaign.Start.ToUnixTimestamp()-Offshore::Orra().Epoch+Command.Seconds)/3600.;
+                    Theatre.Advance(0);
+                }
+            }
             return;
         }
         if(Theatre.Open){
@@ -168,7 +176,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
                 return;
             }
             if(Z.Local){
-                if(Press(EKeys::SpaceBar))Z.Running=!Z.Running;
+                if(!Command.Persistent&&Press(EKeys::SpaceBar))Z.Running=!Z.Running;
                 if(Press(EKeys::P))PortView=!PortView;
                 if(Press(EKeys::F8))Z.Steady=!Z.Steady;
                 if(Press(EKeys::Tab)){Z.Select(1);LastOceanTime=-1;}
@@ -193,14 +201,14 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
                 Z.Rate=Rate;
                 LocalView();return;
             }
-            if(Press(EKeys::SpaceBar))Z.Running=!Z.Running;
+            if(!Command.Persistent&&Press(EKeys::SpaceBar))Z.Running=!Z.Running;
             if(Press(EKeys::W))Z.Air=!Z.Air;
             if(Press(EKeys::L))Z.Routes=!Z.Routes;
             if(Press(EKeys::V))Z.Follow=!Z.Follow;
             if(Press(EKeys::Tab))Z.Select(1);
-            if(Press(EKeys::R)){Z.Hour=27;Z.Running=false;Z.Center={154,32};Z.Zoom=1;Z.Follow=false;Z.Selected=0;Z.Select(1);}
+            if(!Command.Persistent&&Press(EKeys::R)){Z.Hour=27;Z.Running=false;Z.Center={154,32};Z.Zoom=1;Z.Follow=false;Z.Selected=0;Z.Select(1);}
             if(Press(EKeys::T))Z.Rate=Z.Rate==1?4:Z.Rate==4?.25:1;
-            if(Press(EKeys::Right)||Press(EKeys::Left)){
+            if(!Command.Persistent&&(Press(EKeys::Right)||Press(EKeys::Left))){
                 Z.Hour=FMath::Clamp(Z.Hour+(Press(EKeys::Right)?1:-1),27.,96.);Z.Running=false;
             }
             if(Press(EKeys::Up)||Press(EKeys::Down)){
@@ -228,6 +236,25 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
             Z.Advance(DeltaSeconds);
             Z.Center.X=FMath::Clamp(Z.Center.X,152.5+1.5/Z.Zoom,155.5-1.5/Z.Zoom);
             Z.Center.Y=FMath::Clamp(Z.Center.Y,30.75+1.25/Z.Zoom,33.25-1.25/Z.Zoom);
+            return;
+        }
+        if(Press(EKeys::J)&&!Command.Atlas&&!Command.Persistent){
+            if(!Relief)LoadPacific();
+            if(Relief){
+                FGuid Run;
+                FString Token;
+                if(LedgerPhase&&(!FParse::Value(FCommandLine::Get(),TEXT("LedgerRun="),Token)||!FGuid::Parse(Token,Run)))return;
+                const FString Directory=LedgerPhase?FPaths::ProjectSavedDir()/TEXT("Tests/LongWake")/Run.ToString():FPaths::ProjectSavedDir()/TEXT("Campaigns");
+                const FString Result=Command.StartLedger(Directory);
+                Command.Message=Result;
+            }
+            return;
+        }
+        if(Command.Persistent){
+            if(Press(EKeys::C)){const bool High=Command.High;Command.Load();Command.High=High;return;}
+            const TCHAR Event=Press(EKeys::A)?'A':Press(EKeys::H)?'H':Press(EKeys::F)?'F':
+                Press(EKeys::N)?'N':Press(EKeys::Enter)?'E':Press(EKeys::F5)?'S':0;
+            if(Event){const FString Result=Command.Act(Event);Command.Message=Result;}
             return;
         }
         if(Press(EKeys::O)){
@@ -430,6 +457,7 @@ void AStudyPawn::Tick(float DeltaSeconds)
         if (bSmoke || Trial) TestStep();
         return;
     }
+    if(LedgerPhase){LedgerStep();return;}
     if(LocalTest){LocalStep();return;}
     if(PacificTest){PacificStep();return;}
     if(CampaignTrial){CampaignStep();if(Command.Open)return;}

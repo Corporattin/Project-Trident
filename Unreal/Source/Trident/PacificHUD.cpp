@@ -40,7 +40,7 @@ void AStudyHUD::DrawPacific(const AStudyPawn* View)
         Label(40,36,FString::Printf(TEXT("ORRA    /    %s    /    %s    /    %s"),*L.Kind.ToUpper(),*L.Destination,Z.Running?TEXT("1x"):TEXT("PAUSED")),Mint,1.16);
         Label(40,71,FString::Printf(TEXT("%.4f N   %.4f E     Waves %.2f m     Current %.2f kn"),P.Y,P.X,View->Hs,Trident::Length(View->LocalHelm.Set)*1.94384),Paper);
         Box(22,734,1212,48,Ink);
-        Label(38,748,TEXT("Enter  Chart     Space  Pause / run     Tab  Ship     H  Approach   P  Port   Arrows  Orbit     Q / E  Zoom     F8  Steady     X  Bridge"),Paper);
+        Label(38,748,View->Command.Persistent?TEXT("Enter   Chart     Campaign time locked     Tab   Ship     H   Approach     P   Port     Arrows   Orbit     Q / E   Zoom     F8   Steady"):TEXT("Enter  Chart     Space  Pause / run     Tab  Ship     H  Approach   P  Port   Arrows  Orbit     Q / E  Zoom     F8  Steady     X  Bridge"),Paper);
         return;
     }
     DrawRect(Ink,0,0,Canvas->SizeX,Canvas->SizeY);
@@ -162,9 +162,9 @@ void AStudyHUD::DrawPacific(const AStudyPawn* View)
     Label(792,504,FString::Printf(TEXT("%.0f hPa       %.1f mm/h       %.0f%% cloud"),W.Pressure,W.Rain,W.Cloud),Paper);
     Label(792,545,Z.Air?TEXT("Wind flow    /    Gold above 3 m wave height"):FString::Printf(TEXT("Slot delay  %.0f min    /    Squares mark service"),V.Delay*60),Gold,1.02);
     Box(792,587,420,1,Mint);
-    Label(792,606,TEXT("Space   Run / pause      T   Rate      R   Reset"),Paper);
+    Label(792,606,View->Command.Persistent?TEXT("Clock locked    /    M   Return to command"):TEXT("Space   Run / pause      T   Rate      R   Reset"),Paper);
     Label(792,640,TEXT("Tab / click   Select       V   Follow       W   Wind"),Paper);
-    Label(792,674,TEXT("Up / down   Zoom       Left / right   1 hour"),Paper);
+    Label(792,674,View->Command.Persistent?TEXT("Up / down   Zoom"):TEXT("Up / down   Zoom       Left / right   1 hour"),Paper);
     Label(792,708,TEXT("Enter   3D      L   Routes      F7   Contrast      M   Return"),Paper);
     Label(25,768,TEXT("Simulated routes and depths    /    No harbor entry                     Weather and waves    Copernicus C3S via Open-Meteo"),Faint,1);
 }
