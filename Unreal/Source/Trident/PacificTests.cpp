@@ -19,11 +19,12 @@ static bool Audit(const Region& D)
     for(const auto& V:D.Voyages){
         const auto& L=D.Lanes[V.Route];
         if(Seen.Contains(V.Id)||V.Free>119||V.Dock<V.Times.Last())return false;
+        for(const auto& Other:D.Voyages)if(Other.Id<V.Id&&Region::Conflict(V,Other))return false;
         Seen.Add(V.Id);
         if(L.Service>0){
             if(V.Dock<Until.FindOrAdd(L.Destination))return false;
             Until[L.Destination]=V.Free;
-            Queued+=V.Dock>V.Times.Last();
+            Queued+=V.Delay>0;
         }
         for(int K=1;K<V.Points.Num();++K){
             if(V.Times[K]<=V.Times[K-1]||!D.Clear(V.Points[K-1],V.Points[K],L.Draft,V.Times[K-1],V.Times[K]))return false;

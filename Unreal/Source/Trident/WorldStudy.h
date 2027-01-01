@@ -56,6 +56,19 @@ public:
     bool Follow=false,Trial=false,Resume=false,Probe=false,WeatherTrial=false;
     Pacific::Chart Theatre;
     UPROPERTY()
+    TObjectPtr<class UProceduralMeshComponent> Island;
+    UPROPERTY()
+    TMap<int,TObjectPtr<class UProceduralMeshComponent>> LocalHulls;
+    FVector2D LandOrigin{-999,-999};
+    Trident::Sample LocalAir;
+    Trident::Helm LocalHelm;
+    void BuildIsland(FVector2D Origin);
+    void LocalView();
+    void LeaveLocal();
+    void LocalStep();
+    bool LocalTest=false,PortView=false;
+    TArray<FVector> PortSites;
+    UPROPERTY()
     TObjectPtr<class UTexture2D> Relief;
     bool PacificTest=false,PacificFilm=false;
     void PacificStep();

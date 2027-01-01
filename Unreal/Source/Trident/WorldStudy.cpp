@@ -88,6 +88,7 @@ void AStudyPawn::BeginPlay()
     Terrain->FinishSpawning(Placement);
     Eye = bSmoke ? Kingston : Basin;
     InitTrip();
+    LocalTest=FParse::Param(FCommandLine::Get(),TEXT("LocalTest"));
     PacificFilm=FParse::Param(FCommandLine::Get(),TEXT("PacificFilm"));
     PacificTest=PacificFilm||FParse::Param(FCommandLine::Get(),TEXT("PacificTest"));
     CampaignTrial=FParse::Param(FCommandLine::Get(),TEXT("CampaignTrial"));
@@ -143,6 +144,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
     auto Press=[PC,Simulated](FKey Key){return Simulated.IsValid()?Simulated==Key:PC->WasInputKeyJustPressed(Key);};
     if(Press(EKeys::X) && Bridge && !Trial){
         if(Command.Open){
+            if(Theatre.Local)LeaveLocal();
             Theatre.Open=false;Theatre.Running=false;
             Command=Wake::Desk{};
             Notice=TEXT("Preview closed. Voyage paused.");
@@ -154,11 +156,43 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
         if(Press(EKeys::F7))Command.High=!Command.High;
         if(Press(EKeys::M)&&!Command.Atlas&&Command.Error.IsEmpty()){
             if(!Relief)LoadPacific();
+            if(Theatre.Local)LeaveLocal();
             if(Relief){Theatre.Open=!Theatre.Open;Theatre.Running=false;}
             return;
         }
         if(Theatre.Open){
             auto& Z=Theatre;
+            if(Press(EKeys::Enter)){
+                if(Z.Local)LeaveLocal();
+                else{Z.Local=true;LastOceanTime=-1;LocalView();}
+                return;
+            }
+            if(Z.Local){
+                if(Press(EKeys::SpaceBar))Z.Running=!Z.Running;
+                if(Press(EKeys::P))PortView=!PortView;
+                if(Press(EKeys::F8))Z.Steady=!Z.Steady;
+                if(Press(EKeys::Tab)){Z.Select(1);LastOceanTime=-1;}
+                if(Press(EKeys::H)){
+                    for(int I=1;I<=Z.Data.Voyages.Num();++I){
+                        const int K=(Z.Selected+I)%Z.Data.Voyages.Num();
+                        const auto& Trip=Z.Data.Voyages[K];
+                        if(Trip.Active(Z.Hour)&&Trip.Dock-Z.Hour<.55&&Z.Data.Lanes[Trip.Route].Service>0){
+                            Z.Selected=K;LastOceanTime=-1;break;
+                        }
+                    }
+                }
+                auto Held=[&](FKey K){return double(Simulated.IsValid()?Simulated==K:PC->IsInputKeyDown(K));};
+                float DX=0,DY=0;
+                if(!Simulated.IsValid()&&PC->IsInputKeyDown(EKeys::RightMouseButton))PC->GetInputMouseDelta(DX,DY);
+                Z.Orbit+=(Held(EKeys::Right)-Held(EKeys::Left))*DeltaSeconds*58+DX*.3;
+                Z.Pitch=FMath::Clamp(Z.Pitch+(Held(EKeys::Up)-Held(EKeys::Down))*DeltaSeconds*32+DY*.3,3.,78.);
+                Z.Range=FMath::Clamp(Z.Range*exp((Held(EKeys::E)-Held(EKeys::Q))*DeltaSeconds-PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis)*.15),160.,3200.);
+                const double Rate=Z.Rate;
+                Z.Rate=1./3600;
+                Z.Advance(DeltaSeconds);
+                Z.Rate=Rate;
+                LocalView();return;
+            }
             if(Press(EKeys::SpaceBar))Z.Running=!Z.Running;
             if(Press(EKeys::W))Z.Air=!Z.Air;
             if(Press(EKeys::L))Z.Routes=!Z.Routes;
@@ -396,6 +430,7 @@ void AStudyPawn::Tick(float DeltaSeconds)
         if (bSmoke || Trial) TestStep();
         return;
     }
+    if(LocalTest){LocalStep();return;}
     if(PacificTest){PacificStep();return;}
     if(CampaignTrial){CampaignStep();if(Command.Open)return;}
     else if (bSmoke) TestStep();

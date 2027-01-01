@@ -60,10 +60,12 @@ void AStudyPawn::BuildCoast()
 
 void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
 {
-    const double Time=Sim->Seconds+Sim->Fraction;
-    const double Metres=DistanceM()+Sim->Fraction*ThroughWater()*1852/3600;
-    const auto Air=Sim->At({ShipLLH.X,ShipLLH.Y},Time);
-    const bool Regional=Sim->SeaMode>=Trident::Front;
+    const bool Orra=Theatre.Local;
+    const bool RenderSea=Follow||Orra;
+    const double Time=Orra?Theatre.Hour*3600:Sim->Seconds+Sim->Fraction;
+    const double Metres=Orra?Time*LocalHelm.Speed:DistanceM()+Sim->Fraction*ThroughWater()*1852/3600;
+    const auto Air=Orra?LocalAir:Sim->At({ShipLLH.X,ShipLLH.Y},Time);
+    const bool Regional=Orra||Sim->SeaMode>=Trident::Front;
     Hs=Air.Values.Hs;
     const double Bright=Regional?.115+.885*Air.Daylight:1;
 
@@ -80,12 +82,12 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
             }
         }
     }
-    const double Knots=Catalog||DistanceM()>=Track.Last().Z?0.:ThroughWater();
+    const double Knots=Orra?LocalHelm.Speed/Trident::Knot:Catalog||DistanceM()>=Track.Last().Z?0.:ThroughWater();
     const double Velocity=Knots*1852/3600;
     // Independent deep-water swell and wind sea. Normalize total variance to (Hs/4)^2.
     const FVector Right=FVector::CrossProduct(Up,F);
     // Fixed tangent axes in Cesium's east-south-up frame, in metres.
-    const auto& N=Sim->Nav;
+    const auto& N=Orra?LocalHelm:Sim->Nav;
     const auto Path=N.WaterPath+(N.Ground-N.Set)*Sim->Fraction;
     const FVector Map=Regional?FVector(Path.East,-Path.North,0):P*.01;
     if(!Spectrum){
@@ -96,13 +98,13 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         }
     }
     if(Water)Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
-    if(Follow && Ocean && LastOceanTime==Time && LastMode==Sim->SeaMode && LastUnits==Sim->Units && LastSpeed==Sim->Speed && LastOffset==Sim->Offset)return;
+    if(RenderSea && Ocean && LastOceanTime==Time && LastMode==Sim->SeaMode && LastUnits==Sim->Units && LastSpeed==Sim->Speed && LastOffset==Sim->Offset)return;
     const double Started=Trial && Follow?FPlatformTime::Seconds():0.;
     const auto HeadingAxis=Trident::AxisOf(N.Heading);
     const FVector LocalForward(HeadingAxis.East,-HeadingAxis.North,0);
     const FVector LocalRight(HeadingAxis.North,HeadingAxis.East,0);
     const FVector WaveF=Regional?LocalForward:F,WaveR=Regional?LocalRight:Right;
-    Spectrum->Evaluate(Map,WaveF,WaveR,Time,Hs,Follow,Regional?&Air:nullptr);
+    Spectrum->Evaluate(Map,WaveF,WaveR,Time,Hs,RenderSea,Regional?&Air:nullptr);
     if(Trial && Follow && Step>0 && Step%60==0){
         UE_LOG(LogTemp,Display,TEXT("Spectral evolution and FFT %.3f ms"),1000*(FPlatformTime::Seconds()-Started));
     }
@@ -155,11 +157,11 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     const FQuat Basis=FRotationMatrix::MakeFromXZ(F,Up).ToQuat();
     Ship->SetWorldLocationAndRotation(P+100*Heave*Up,Basis*FRotator(Pitch,0,-Roll).Quaternion());
     Impact=FMath::Clamp((Bow-Heave-135*LongSlope+.25)/2.5,0.,1.)*FMath::Min(1.,Velocity/9.);
-    if(Coast)Coast->SetVisibility(Follow);
-    Sun->GetLightComponent()->SetIntensity(Follow?float(Regional?Bright*(4.6-3.3*Air.Cloud.value_or(0)):4.-.42*Hs):4.f);
-    Terrain->SetActorHiddenInGame(Follow);
-    if(Ocean)Ocean->SetVisibility(Follow);
-    if(!Follow){LastOceanTime=-1; Sun->SetActorRotation(FRotator(-82,35,0));return;}
+    if(Coast)Coast->SetVisibility(Follow&&!Orra);
+    Sun->GetLightComponent()->SetIntensity(RenderSea?float(Regional?Bright*(4.6-3.3*Air.Cloud.value_or(0)):4.-.42*Hs):4.f);
+    Terrain->SetActorHiddenInGame(RenderSea);
+    if(Ocean)Ocean->SetVisibility(RenderSea);
+    if(!RenderSea){LastOceanTime=-1; Sun->SetActorRotation(FRotator(-82,35,0));return;}
     const bool First=!Ocean;
     LastOceanTime=Time; LastMode=Sim->SeaMode; LastUnits=Sim->Units; LastSpeed=Sim->Speed; LastOffset=Sim->Offset;
     if(First)
@@ -168,7 +170,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         if(!SeaMaterial){Problem=TEXT("Missing ocean material");return;}
 #if WITH_EDITOR
         // Cold shader caches can otherwise produce checkerboard reference images.
-        if(Trial)SeaMaterial->EnsureIsComplete();
+        if(Trial||Orra)SeaMaterial->EnsureIsComplete();
 #endif
         Ocean=NewObject<UProceduralMeshComponent>(this);
         Ocean->SetAbsolute(true,true,true);
@@ -187,7 +189,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         Grid.SetNum(XY.Num()); State.SetNum(XY.Num()); Motion.SetNum(XY.Num());
     }
     Ocean->SetWorldLocationAndRotation(P,Basis);
-    const double HourAngle=((Air.ValidUtc-Trident::Epoch)/3600.+ShipLLH.X/15.+1./6.-12)*PI/12;
+    const double HourAngle=Orra?(fmod(Theatre.Hour,24.)+LocalHelm.Fix.Longitude/15.-12)*PI/12:((Air.ValidUtc-Trident::Epoch)/3600.+ShipLLH.X/15.+1./6.-12)*PI/12;
     const FVector Light=Regional?FVector(-sin(HourAngle),.4,FMath::Max(.09,cos(HourAngle))).GetSafeNormal():FVector(.65,-.69,.46+.2*cos(Time/9600)).GetSafeNormal();
     const auto Wind=Air.Wind.value_or(Trident::Flow{0,0});
     const auto Relative=Wind-N.Ground;
@@ -198,7 +200,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     Sun->SetActorRotation((-Light).Rotation());
     Water->SetVectorParameterValue(TEXT("Observer"),FLinearColor(Observer));
     Water->SetVectorParameterValue(TEXT("Weather"),FLinearColor(fmod(Metres,2048.),Time,Impact));
-    Water->SetVectorParameterValue(TEXT("Origin"),FLinearColor(ShipLLH.X,ShipLLH.Y,FMath::Clamp((Hs-.45)/5.7,0.,1.)));
+    Water->SetVectorParameterValue(TEXT("Origin"),FLinearColor(Orra?N.Fix.Longitude:ShipLLH.X,Orra?N.Fix.Latitude:ShipLLH.Y,FMath::Clamp((Hs-.45)/5.7,0.,1.)));
     Water->SetVectorParameterValue(TEXT("SeaFrame"),FLinearColor(Map.X,Map.Y,atan2(WaveF.Y,WaveF.X)));
     Water->SetVectorParameterValue(TEXT("LightDir"),FLinearColor(Basis.UnrotateVector(Light)));
     // Reconstruct the last kilometres even after time compression or checkpoint reload.
@@ -234,7 +236,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     struct FWash { FVector2D Center,Dir; double Stern,Beam,Strength; };
     TArray<FWash> Washes;
     Water->SetVectorParameterValue(TEXT("CivilSize"),FLinearColor::Black);
-    if(Regional){
+    if(Regional&&!Orra){
         for(int K:Fleet.Nearby({ShipLLH.X,ShipLLH.Y},2200)){
             const auto& C=Fleet.Active[K];
             const auto& Trip=Fleet.Trips[C.Trip];
@@ -255,7 +257,14 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         }
     }
     Slope.SetNumUninitialized(XY.Num());
-    Water->SetVectorParameterValue(TEXT("SeaMotion"),FLinearColor(Catalog?-1.:Velocity,Hs,Time));
+    if(Orra){
+        static const double Lengths[]={155,190,290,215,235,178,148,84,148,290,288,34,190};
+        const double Length=Lengths[Theatre.Data.Voyages[Theatre.Selected].Route];
+        Water->SetVectorParameterValue(TEXT("Civil"),FLinearColor(0,0,0));
+        Water->SetVectorParameterValue(TEXT("CivilSize"),FLinearColor(Length,Length*.144,Velocity));
+        Washes.Add({{0,0},{1,0},Length*.48,Length*.144,FMath::Min(1.,Velocity*.17)});
+    }
+    Water->SetVectorParameterValue(TEXT("SeaMotion"),FLinearColor(Catalog||Orra?-1.:Velocity,Hs,Time));
     for(int I=0;I<Grid.Num();I++)
     {
         FVector& Q=Grid[I];
@@ -270,7 +279,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         const double Shift=Trail[I%Width];
         const double Side=FMath::Abs(Q.Y-Shift);
         const double Crest=Side-.34*Aft-8;
-        const double Amplitude=.006*Velocity*Velocity*exp(-Aft/400.-FMath::Abs(Crest)/18.)*FMath::Min(1.,Aft/20.);
+        const double Amplitude=Orra?0.:.006*Velocity*Velocity*exp(-Aft/400.-FMath::Abs(Crest)/18.)*FMath::Min(1.,Aft/20.);
         Q.Z+=Amplitude*cos(.47*Crest);
         Slope[I].Y-=.47*Amplitude*sin(.47*Crest)*FMath::Sign(Q.Y-Shift);
         if(I<Width||I>=Grid.Num()-Width||I%Width==0||I%Width==Width-1)Q.Z=60000;
@@ -313,7 +322,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
         }
     }
     FRandomStream Rand(231);
-    for(int I=0;I<2900;I++){
+    for(int I=0;I<(Orra?0:2900);I++){
         double Age=fmod(Time+Rand.FRand()*1.6,1.6);
         double Side=I%2?1.:-1.;
         const int Slot=FMath::Min(31,int(Age*20));

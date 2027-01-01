@@ -62,41 +62,56 @@ bool Region::Schedule()
         const auto& L=Lanes[R];
         if(L.Fix.Num()<2||L.Speed<5||L.Interval<1||L.First<0||L.Service<0)return false;
         for(int K=1;K<L.Fix.Num();++K)
-            if(!Clear(L.Fix[K-1],L.Fix[K],L.Draft,0,119))return false;
+            if(!Clear(L.Fix[K-1],L.Fix[K],L.Draft,0,119)){UE_LOG(LogTemp,Warning,TEXT("Unsafe leg %d %d"),R,K);return false;}
         for(double Departure=L.First;Departure<=100;Departure+=L.Interval){
             Track V;V.Route=R; V.Id=42001+Voyages.Num();
-            double T=Departure;
-            V.Points.Add(L.Fix[0]); V.Times.Add(T);
+            V.Times.Add(Departure);
+            Voyages.Add(MoveTemp(V));
+        }
+    }
+    Voyages.Sort([](const Track& A,const Track& B){
+        return A.Times[0]==B.Times[0]?A.Id<B.Id:A.Times[0]<B.Times[0];
+    });
+    // Allocate collision-free windows before release. A delayed departure gets new forcing.
+    for(int Index=0;Index<Voyages.Num();++Index){
+        auto& V=Voyages[Index];
+        const auto& L=Lanes[V.Route];
+        const double Planned=V.Times[0];
+        bool Accepted=false;
+        for(int Slot=0;Slot<120&&!Accepted;++Slot){
+            V.Delay=Slot/12.;
+            double T=Planned+V.Delay;
+            V.Points.Reset(); V.Times.Reset();
+            V.Points.Add(L.Fix[0]);V.Times.Add(T);
             for(int K=1;K<L.Fix.Num();++K){
                 const auto A=L.Fix[K-1],B=L.Fix[K];
                 const FVector2D Leg((B.X-A.X)*60.1*cos((A.Y+B.Y)*PI/360),(B.Y-A.Y)*59.88);
-                const int N=1+int(Leg.Size()/3);
+                const bool Approach=L.Service>0&&K==L.Fix.Num()-1;
+                const int N=1+int(Leg.Size()/(Approach?.25:2.5));
                 if(Leg.Size()<.01)return false;
                 for(int I=0;I<N;++I){
                     Weather W;
-                    if(!At(V.Points.Last(),T,W))return false;
-                    const double Head=.5-.5*FVector2D::DotProduct(W.Swell.GetSafeNormal(),Leg.GetSafeNormal());
+                    if(!Coastal(V.Points.Last(),T,W))return false;
+                    const auto Axis=Leg.GetSafeNormal();
+                    const double Head=.5-.5*FVector2D::DotProduct(W.Swell.GetSafeNormal(),Axis);
                     const double Loss=FMath::Clamp((W.Hs-1.4)*(.02+.062*Head)*(L.Draft<8?1.45:1.),0.,.36);
-                    T+=Leg.Size()/(N*L.Speed*(1-Loss));
+                    double Speed=L.Speed*(1-Loss);
+                    if(Approach)Speed=FMath::Min(Speed,2.+5.*(N-I)/N);
+                    Speed+=1.94384*FVector2D::DotProduct(Axis,W.Current);
+                    T+=Leg.Size()/(N*FMath::Max(1.,Speed));
                     V.Points.Add(A+(B-A)*(double(I+1)/N));V.Times.Add(T);
                 }
             }
-            if(T+L.Service<=119)Voyages.Add(MoveTemp(V));
+            V.Dock=T;V.Free=T+L.Service;
+            if(V.Free>119)return false;
+            Accepted=true;
+            for(int J=0;J<Index;++J)if(Conflict(V,Voyages[J])){Accepted=false;break;}
         }
+        if(!Accepted){UE_LOG(LogTemp,Warning,TEXT("Window conflict %d"),Index);return false;}
     }
-    // One offshore service window at each named destination. Allocate in arrival order.
     Voyages.Sort([](const Track& A,const Track& B){
-        return A.Times.Last()==B.Times.Last()?A.Id<B.Id:A.Times.Last()<B.Times.Last();
+        return A.Dock==B.Dock?A.Id<B.Id:A.Dock<B.Dock;
     });
-    TMap<FString,double> Next;
-    for(auto& V:Voyages){
-        const auto& L=Lanes[V.Route];
-        V.Dock=V.Times.Last();
-        if(L.Service>0)V.Dock=FMath::Max(V.Dock,Next.FindOrAdd(L.Destination));
-        V.Free=V.Dock+L.Service;
-        if(V.Free>119)return false;
-        if(L.Service>0)Next[L.Destination]=V.Free;
-    }
     return !Voyages.IsEmpty();
 }
 
@@ -140,6 +155,16 @@ FString Region::Install(const FString& Folder,TArray<uint8>& Image)
                 Candidate.Lanes.Add(MoveTemp(L));
             }
         }
+    }
+    // Offshore pilot stations, pinned to the fictional relief for revision 1.
+    for(auto& L:Candidate.Lanes){
+        auto Station=[&](double U,double V){L.Fix.Emplace(152.5+U/240.,33.25-V/240.);};
+        if(L.Destination==TEXT("East Haven"))Station(466,404);
+        if(L.Destination==TEXT("Lydon Roads"))Station(458,303);
+        if(L.Destination==TEXT("Cape Sora"))Station(290,178);
+        if(L.Destination==TEXT("Veyra Sound"))Station(480,212);
+        if(L.Destination==TEXT("Narrows"))Station(228,348);
+        if(L.Service==0)L.Interval*=.75;
     }
     if(!Candidate.Schedule())return TEXT("Invalid route or service window. Restore Orra revision 1.");
     *this=MoveTemp(Candidate);

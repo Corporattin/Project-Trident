@@ -1,17 +1,17 @@
 [CmdletBinding()]
-param([switch]$Film,[int]$Width=1280,[int]$Height=800)
+param([switch]$Film,[switch]$Local,[int]$Width=1280,[int]$Height=800)
 $ErrorActionPreference='Stop'
-$mode=if($Film){'PacificFilm'}else{'PacificTest'}
+$mode=if($Local){'LocalTest'}elseif($Film){'PacificFilm'}else{'PacificTest'}
 $log=Join-Path $PSScriptRoot "Saved/Logs/$mode.log"
 $editor="$env:ProgramFiles\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 $start=[DateTime]::UtcNow
 $process=Start-Process -FilePath $editor -ArgumentList @("`"$PSScriptRoot\Trident.uproject`"",'-game',"-$mode",'-NoLiveCoding','-NoP4','-unattended','-NoSound','-NoSplash','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoScreenMessages',"-abslog=`"$log`"") -PassThru -WindowStyle Hidden
 if(!$process.WaitForExit(480000)){ $process.Kill(); throw 'Survey timed out' }
-$marker=if($Film){'ORRA film passed'}else{'ORRA survey passed'}
+$marker=if($Local){'ORRA local passed'}elseif($Film){'ORRA film passed'}else{'ORRA survey passed'}
 if($process.ExitCode -or (Get-Item $log).LastWriteTimeUtc -lt $start -or
     !(Select-String -LiteralPath $log -SimpleMatch $marker) -or
     (Select-String -LiteralPath $log -Pattern 'Log\w+: Error:|Fatal error:')){throw "Check $log"}
-$names=if($Film){0..431 | ForEach-Object {'Orra{0:0000}' -f $_}}else{'PacificMap','PacificDetail','PacificWind','PacificAtlas'}
+$names=if($Local){'OrraViewSea','OrraViewCoast','OrraViewPort'}elseif($Film){0..431 | ForEach-Object {'Orra{0:0000}' -f $_}}else{'PacificMap','PacificDetail','PacificWind','PacificAtlas'}
 foreach($name in $names){
     $shot=Get-Item "$PSScriptRoot/Saved/$name.png"
     if($shot.LastWriteTimeUtc -lt $start -or $shot.Length -lt 40000){throw "Invalid capture $name"}

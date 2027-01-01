@@ -35,6 +35,14 @@ void AStudyHUD::DrawPacific(const AStudyPawn* View)
     };
     auto Screen=[&](FVector2D Q){return FVector2D(385+(Q.X-Z.Center.X)*240*Z.Zoom,399-(Q.Y-Z.Center.Y)*283.2*Z.Zoom);};
     auto Inside=[](FVector2D Q){return Q.X>36&&Q.X<734&&Q.Y>55&&Q.Y<742;};
+    if(Z.Local){
+        Box(22,24,570,79,FLinearColor(.003,.014,.024,.94));
+        Label(40,36,FString::Printf(TEXT("ORRA    /    %s    /    %s    /    %s"),*L.Kind.ToUpper(),*L.Destination,Z.Running?TEXT("1x"):TEXT("PAUSED")),Mint,1.16);
+        Label(40,71,FString::Printf(TEXT("%.4f N   %.4f E     Waves %.2f m     Current %.2f kn"),P.Y,P.X,View->Hs,Trident::Length(View->LocalHelm.Set)*1.94384),Paper);
+        Box(22,734,1212,48,Ink);
+        Label(38,748,TEXT("Enter  Chart     Space  Pause / run     Tab  Ship     H  Approach   P  Port   Arrows  Orbit     Q / E  Zoom     F8  Steady     X  Bridge"),Paper);
+        return;
+    }
     DrawRect(Ink,0,0,Canvas->SizeX,Canvas->SizeY);
     DrawTexture(View->Relief,X+25*S,Y+45*S,720*S,708*S,
         (Z.Center.X-152.5)/3-.5/Z.Zoom,(33.25-Z.Center.Y)/2.5-.5/Z.Zoom,1/Z.Zoom,1/Z.Zoom,Paper,BLEND_Opaque);
@@ -143,20 +151,20 @@ void AStudyHUD::DrawPacific(const AStudyPawn* View)
     Label(792,319,Sailing?TEXT("Arrival"):Z.Hour<V.Dock?TEXT("Queued until"):TEXT("Service ends"),Faint);
     Label(963,319,UTC(Sailing?V.Times.Last():Z.Hour<V.Dock?V.Dock:V.Free)+TEXT(" UTC"),Paper);
     Pacific::Weather W;
-    D.At(P,Z.Hour,W);
+    D.Coastal(P,Z.Hour,W);
     const double From=FMath::Fmod(540.+FMath::RadiansToDegrees(atan2(W.Wind.X,W.Wind.Y)),360.);
     Box(792,363,420,1,Mint);
-    Label(792,383,TEXT("AT VESSEL    /    ERA5 OFFSHORE"),Mint,1.06);
+    Label(792,383,FString::Printf(TEXT("COASTAL    /    %.2f kn set    /    %.0f m deep"),W.Current.Size()*1.94384,-D.Height(P)),Mint,1.06);
     Label(792,422,FString::Printf(TEXT("%.1f kn"),W.Wind.Size()*1.94384),Paper,1.7);
     Label(1008,422,FString::Printf(TEXT("%.2f m"),W.Hs),Paper,1.7);
     Label(792,462,FString::Printf(TEXT("Wind from %03.0f deg"),From),Faint);
     Label(1008,462,FString::Printf(TEXT("Waves    /    %.1f s"),W.Period),Faint);
     Label(792,504,FString::Printf(TEXT("%.0f hPa       %.1f mm/h       %.0f%% cloud"),W.Pressure,W.Rain,W.Cloud),Paper);
-    Label(792,545,Z.Air?TEXT("Wind flow    /    Gold above 3 m wave height"):TEXT("Gold track   /   Selected       Square   /   Service"),Gold,1.02);
+    Label(792,545,Z.Air?TEXT("Wind flow    /    Gold above 3 m wave height"):FString::Printf(TEXT("Slot delay  %.0f min    /    Squares mark service"),V.Delay*60),Gold,1.02);
     Box(792,587,420,1,Mint);
     Label(792,606,TEXT("Space   Run / pause      T   Rate      R   Reset"),Paper);
     Label(792,640,TEXT("Tab / click   Select       V   Follow       W   Wind"),Paper);
     Label(792,674,TEXT("Up / down   Zoom       Left / right   1 hour"),Paper);
-    Label(792,708,TEXT("L   Routes      F7   Contrast      M   Return"),Paper);
+    Label(792,708,TEXT("Enter   3D      L   Routes      F7   Contrast      M   Return"),Paper);
     Label(25,768,TEXT("Simulated routes and depths    /    No harbor entry                     Weather and waves    Copernicus C3S via Open-Meteo"),Faint,1);
 }
