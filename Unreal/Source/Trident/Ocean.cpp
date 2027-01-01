@@ -259,7 +259,7 @@ void AStudyPawn::UpdateOcean(FVector P,FVector F,FVector Up)
     Slope.SetNumUninitialized(XY.Num());
     if(Orra){
         static const double Lengths[]={155,190,290,215,235,178,148,84,148,290,288,34,190};
-        const double Length=Lengths[Theatre.Data.Voyages[Theatre.Selected].Route];
+        const double Length=OnBridge?124.:Lengths[Theatre.Data.Voyages[Theatre.Selected].Route];
         Water->SetVectorParameterValue(TEXT("Civil"),FLinearColor(0,0,0));
         Water->SetVectorParameterValue(TEXT("CivilSize"),FLinearColor(Length,Length*.144,Velocity));
         Washes.Add({{0,0},{1,0},Length*.48,Length*.144,FMath::Min(1.,Velocity*.17)});

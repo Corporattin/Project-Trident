@@ -9,7 +9,7 @@ static bool Audit(const Region& D)
 {
     const FVector2D Sea(155.3,32);
     Weather W;
-    if(!D.At({154,32},0,W)||FMath::Abs(W.Hs-2.68)>.001||D.At(Sea,119.01,W)||
+    if(!D.At(Sea,119,W)||D.At(Sea,119+1./3600,W)||!D.At({154,32},0,W)||FMath::Abs(W.Hs-2.68)>.001||D.At(Sea,119.01,W)||
        D.At({179.9,32},30,W)||D.At({-179.9,32},30,W)||D.At({154,84},30,W)||
        D.Clear({152.6,32},{155.4,32},6,27,34)||D.Clear(Sea,Sea,5,110,120)||
        !D.Clear(Sea,Sea,5,110,119)||D.Lanes.Num()!=13||D.Voyages.Num()<150)return false;
@@ -18,6 +18,12 @@ static bool Audit(const Region& D)
     int Queued=0;
     for(const auto& V:D.Voyages){
         const auto& L=D.Lanes[V.Route];
+        if(L.Kind==TEXT("Ferry")&&V.Free>26&&V.Times[0]<64){
+            FVector2D Dir;
+            const auto P=V.Position(V.Times[0]+1,Dir);
+            if(!D.Coastal(P,V.Times[0]+1,W))return false;
+            UE_LOG(LogTemp,Display,TEXT("ORRA passenger %d departure %.4f dock %.4f free %.4f after 1h %.5f %.5f Hs %.2f"),V.Id,V.Times[0],V.Dock,V.Free,P.X,P.Y,W.Hs);
+        }
         if(Seen.Contains(V.Id)||V.Free>119||V.Dock<V.Times.Last())return false;
         for(const auto& Other:D.Voyages)if(Other.Id<V.Id&&Region::Conflict(V,Other))return false;
         Seen.Add(V.Id);

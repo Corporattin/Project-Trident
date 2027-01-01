@@ -1,5 +1,8 @@
 # Living Caribbean acceptance tracker
 
+- [x] Unreal live watch development slice. Separate LW1 continuations and LW2 watches, delivered visual reports, offshore group orders, fuel, two roles, restart and rendered journeys. [Evidence](Unreal/WatchEvidence.md).
+- [ ] Close outstanding [live watch checks](Unreal/WatchEvidence.md), creator, crossing and packaged release acceptance.
+
 - [x] U2 · Add [open-water waves, hull response and speed-sensitive wakes](Unreal/Ocean.md).
 - [x] U2b [Ship camera, coast, geographic swell, curved wakes, weather, spray and merchant response](Unreal/Ocean.md).
 - [x] Pre-U3 Unreal realism pass. Improve nearshore terrain, lighting, spray, wind ripples, merchant geometry and speed loss in waves.

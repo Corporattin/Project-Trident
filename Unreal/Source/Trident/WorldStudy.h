@@ -74,6 +74,18 @@ public:
     void PacificStep();
     void LoadPacific();
     Wake::Desk Command;
+    UPROPERTY()
+    TObjectPtr<class UWakeDesk> WatchMenu;
+    UPROPERTY()
+    TObjectPtr<class UWakeSession> Live;
+    bool OnBridge=false,LargePrint=false,ShowHelp=false;
+    int LivePhase=0,LiveSeed=17,WatchFrame=0,HoldFrames=0;
+    FString TestRoot;
+    TCHAR Confirm=0;
+    void OpenWatch();
+    void WatchAction(TCHAR Key);
+    void WatchInput();
+    void LiveStep();
     bool CampaignTrial=false;
     int LedgerPhase=0;
     void LedgerStep();

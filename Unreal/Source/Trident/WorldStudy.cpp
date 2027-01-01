@@ -1,5 +1,7 @@
 #include "WorldStudy.h"
 #include "Offshore.h"
+#include "WakeDesk.h"
+#include "WakeSession.h"
 #include "VoyageWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Cesium3DTileset.h"
@@ -13,6 +15,9 @@
 #include "GameFramework/PlayerController.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#ifdef DrawText
+#undef DrawText
+#endif
 
 namespace
 {
@@ -104,6 +109,18 @@ void AStudyPawn::BeginPlay()
             PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
         }
     }
+    FParse::Value(FCommandLine::Get(),TEXT("LivePhase="),LivePhase);
+    FParse::Value(FCommandLine::Get(),TEXT("WatchSeed="),LiveSeed);
+    if(LivePhase){
+        FString Token;
+        FGuid Run;
+        if(!FParse::Value(FCommandLine::Get(),TEXT("WatchRun="),Token)||!FGuid::Parse(Token,Run)){
+            FPlatformMisc::RequestExitWithStatus(false,1);return;
+        }
+        TestRoot=FPaths::ProjectSavedDir()/TEXT("Tests/Watch")/Run.ToString();
+    }
+    if(Bridge&&!Trial&&!LedgerPhase&&!CampaignTrial&&!LocalTest&&!PacificTest&&Problem.IsEmpty()
+        &&(LivePhase||FParse::Param(FCommandLine::Get(),TEXT("LongWake"))||FPlatformProperties::RequiresCookedData()))OpenWatch();
     FrameLocation();
     UE_LOG(LogTemp, Display, TEXT("TRIDENT WGS84 round trip passed. Local terrain %s"), *File);
 }
@@ -155,6 +172,7 @@ void AStudyPawn::ReadControls(float DeltaSeconds, FKey Simulated)
         return;
     }
     if(Command.Open){
+        if(!Command.Persistent&&!Command.Atlas&&!Theatre.Open&&Press(EKeys::W)&&!LedgerPhase&&!CampaignTrial){OpenWatch();return;}
         if(Press(EKeys::F7))Command.High=!Command.High;
         if(Press(EKeys::M)&&!Command.Atlas&&Command.Error.IsEmpty()){
             if(!Relief)LoadPacific();
@@ -457,6 +475,14 @@ void AStudyPawn::Tick(float DeltaSeconds)
         if (bSmoke || Trial) TestStep();
         return;
     }
+    if(WatchMenu){
+        if(LivePhase)LiveStep();
+        else{
+            WatchInput();
+            if(WatchMenu&&Live->Advance(DeltaSeconds))WatchMenu->Refresh();
+        }
+        return;
+    }
     if(LedgerPhase){LedgerStep();return;}
     if(LocalTest){LocalStep();return;}
     if(PacificTest){PacificStep();return;}
@@ -479,6 +505,23 @@ void AStudyHUD::DrawHUD()
     Super::DrawHUD();
     const AStudyPawn* View = Cast<AStudyPawn>(GetOwningPawn());
     if (!Canvas || !View) return;
+    if(View->WatchMenu){
+        if(View->OnBridge){
+            const auto& L=*View->Live;
+            DrawRect(FLinearColor(.004,.02,.04,.95),16,16,Canvas->SizeX-32,86);
+            DrawText(FString::Printf(TEXT("%s     /     %s      /     %.1f kn over ground     /     %d kn limit     /     %.1f t"),
+                *L.Book.Ships[L.State.Unit].Name,*L.Stamp(L.State.Time),L.State.Ships[L.State.Unit].Knots,L.State.Speed,
+                L.State.Ships[L.State.Unit].Fuel()/1000),FLinearColor::White,32,27,nullptr,1.26);
+            const TCHAR* Choices[]={TEXT("M   Return to watch"),TEXT("V   Change speed"),TEXT("T   Advance 5 minutes")};
+            for(int K=0;K<3;++K){
+                const float X=Canvas->SizeX*K/3.f;
+                DrawRect(FLinearColor(.02,.13,.17,.98),X+20,55,Canvas->SizeX/3.f-40,39);
+                DrawText(Choices[K],FLinearColor(.3,.95,.82),X+32,64,nullptr,1.16);
+            }
+
+        }
+        return;
+    }
     if(View->Theatre.Open){DrawPacific(View);return;}
     if(View->Command.Open){DrawCampaign(View);return;}
     if(View->Trial && FParse::Param(FCommandLine::Get(),TEXT("OceanClip")))return;

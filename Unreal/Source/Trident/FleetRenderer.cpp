@@ -77,7 +77,11 @@ UStaticMesh* MakeHull(UObject* Owner,const FString& Kind,int Level,UMaterialInte
     }
     if(!Data.Triangles().Num())return nullptr;
     auto* Result=NewObject<UStaticMesh>(Owner);
-    Result->GetStaticMaterials().Add(FStaticMaterial(Material,Slot,Slot));
+    Result->GetStaticMaterials().Add(FStaticMaterial(Material,Slot
+#if WITH_EDITORONLY_DATA
+        ,Slot
+#endif
+    ));
     UStaticMesh::FBuildMeshDescriptionsParams Options;
     Options.bBuildSimpleCollision=false;Options.bFastBuild=true;
     Options.bAllowCpuAccess=false;Options.bCommitMeshDescription=false;

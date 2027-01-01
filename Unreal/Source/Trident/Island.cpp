@@ -1,4 +1,5 @@
 #include "WorldStudy.h"
+#include "WakeSession.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "SpectralSea.h"
@@ -47,7 +48,7 @@ void AStudyPawn::BuildIsland(FVector2D Origin)
     const double Started=FPlatformTime::Seconds();
     LandOrigin=Origin;
     Batch M;
-    const auto& Region=Theatre.Data;
+    const auto& Region=OnBridge?Live->Region:Theatre.Data;
     auto At=[&](double X,double Y){return Region.Height(Origin+FVector2D(X/94500,-Y/110900));};
     // A dense central grid expands smoothly towards the horizon.
     auto Radius=[](int I){return I*45.+FMath::Sign(I)*FMath::Pow(FMath::Abs(I)/188.,5)*30500.;};
@@ -174,10 +175,11 @@ void AStudyPawn::LocalView()
 {
     using namespace OrraView;
     auto& Z=Theatre;
-    const auto P=Z.Focus();
-    const auto& Trip=Z.Data.Voyages[Z.Selected];
+    const auto P=OnBridge?Live->Fix(Live->State.Ships[Live->State.Unit].Miles):Z.Focus();
+    const auto& Trip=OnBridge?*Live->Target(Live->Index()):Z.Data.Voyages[Z.Selected];
     Pacific::Weather W;
-    if(!Z.Data.Coastal(P,Z.Hour,W)){LeaveLocal();return;}
+    const auto& Waters=OnBridge?Live->Region:Z.Data;
+    if(!Waters.Coastal(P,Z.Hour,W)){LeaveLocal();return;}
     const double Noon=cos((Z.Hour+P.X/15.-12)*PI/12);
     auto& A=LocalAir;
     A.Daylight=FMath::Clamp(.12+.88*Noon,0.,1.);
@@ -191,10 +193,15 @@ void AStudyPawn::LocalView()
     auto& N=LocalHelm;
     FVector2D Dir;
     Trip.Position(Z.Hour,Dir);
+    if(OnBridge){
+        const double M=Live->State.Ships[Live->State.Unit].Miles;
+        Dir=Live->Fix(M+.1)-Live->Fix(M-.1);
+    }
     const auto F=Delta(Dir,{}).GetSafeNormal();
     N.Fix={P.X,P.Y};N.Heading=Trident::BearingOf({F.X,-F.Y});
     N.Set=*A.Current;
-    const FVector Velocity=Delta(Trip.Position(Z.Hour+1./3600,Dir),P);
+    const FVector Velocity=OnBridge?F*(Live->State.Ships[Live->State.Unit].Knots*.514444):
+        Delta(Trip.Position(Z.Hour+1./3600,Dir),P);
     N.Ground={Velocity.X,-Velocity.Y};N.Speed=Velocity.Size();
     const auto Pos=Delta(P,{154,32});N.WaterPath={Pos.X,-Pos.Y};
     const double Angle=Z.Orbit+(Z.Steady?0:F.Rotation().Yaw);
@@ -214,8 +221,12 @@ void AStudyPawn::LocalView()
     };
     Haze(Island);
     for(auto& Pair:LocalHulls)Pair.Value->SetVisibility(false);
-    for(const auto& V:Z.Data.Voyages){
+    for(const auto& V:Waters.Voyages){
         if(!V.Active(Z.Hour))continue;
+        if(OnBridge){
+            double VisualRange=0;
+            if(V.Id!=Trip.Id||!Live->Sight(Live->State,Live->Index(),VisualRange))continue;
+        }
         const auto DeltaM=Delta(V.Position(Z.Hour,Dir),P);
         if(DeltaM.Size()>10500)continue;
         auto& Body=LocalHulls.FindOrAdd(V.Id);

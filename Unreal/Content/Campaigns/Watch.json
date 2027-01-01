@@ -1,0 +1,15 @@
+{
+  "schema": "trident.watch.1",
+  "campaign": "long-wake",
+  "revision": 1,
+  "provenance": "Fictional offshore exercise. Rates, capacities, passenger counts and messages are design assumptions.",
+  "ships": [
+    {"id":"long-wake.ship.sound","hotelKgHour":215,"driveKgHourAt16":1750,"capacityKg":610000},
+    {"id":"long-wake.ship.harbor","hotelKgHour":180,"driveKgHourAt16":1500,"capacityKg":950000},
+    {"id":"long-wake.ship.lantern","hotelKgHour":190,"driveKgHourAt16":1500,"capacityKg":700000}
+  ],
+  "movements": [
+    {"order":"LW-01","trip":42008,"passengers":240,"faultMinutes":24},
+    {"order":"LW-02","trip":42015,"passengers":480,"faultMinutes":0}
+  ]
+}

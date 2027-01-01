@@ -20,6 +20,15 @@ FString ScenarioStamp()
     Rows.Sort();
     FString Stamp=FString::Join(Rows,TEXT("|"));
     for(const auto& Path:Paths){
+#if !WITH_EDITOR
+        // Cooked materials use the asset registry. Keep packaged patrols in their own save domain.
+        if(Path.EndsWith(TEXT(".uasset"))){
+            const FString Asset=FPaths::GetBaseFilename(Path);
+            if(!LoadObject<UMaterialInterface>(nullptr,*(TEXT("/Game/")+Asset+TEXT(".")+Asset)))return {};
+            Stamp+=Path+TEXT(".cooked.1");
+            continue;
+        }
+#endif
         TArray<uint8> Bytes;
         if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/Path))||Bytes.IsEmpty())return {};
         Stamp+=Path+FSHA1::HashBuffer(Bytes.GetData(),Bytes.Num()).ToString();

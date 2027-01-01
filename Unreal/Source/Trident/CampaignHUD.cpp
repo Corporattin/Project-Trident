@@ -114,7 +114,7 @@ void AStudyHUD::DrawCampaign(const AStudyPawn* View)
             Row(36,466,TEXT("Committing relief now leaves it busy for tomorrow's sailing."),Note);
         }
         Row(36,491,!View->Theatre.Error.IsEmpty()?View->Theatre.Error:D.Message.IsEmpty()?TEXT("M    Explore Orra     /     Pacific shipping and weather     /     Offline survey"):D.Message,Gold);
-        Row(36,528,TEXT("J   Start / resume saved role      Tab   Role      R   Reset      P   Case      Role or case resets preview."),Note,1.07);
+        Row(36,528,TEXT("W   Live watch     J   Legacy saved role     Tab   Role     R   Reset     P   Case     Changes reset preview."),Note,1.07);
     }
     if(D.Atlas)Row(36,521,FString::Printf(TEXT("Left / right    Shift start 6 h       Up / down    Duration  %d h       Start  +%d h"),D.Duration,D.Hour),Sea);
     Box(36,566,1008,1,Sea);

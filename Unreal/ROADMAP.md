@@ -1,5 +1,7 @@
 # Trident | Unreal and Cesium technical roadmap
 
+See [watch evidence](WatchEvidence.md) for the current U4.4 implementation and its open checks. U5 remains deferred.
+
 Decision, 29 December 2026. Unreal Engine 5.7 is the new runtime target. Cesium for Unreal provides georeferencing and streaming. The Godot alpha remains playable and supplies regression examples. The browser atlas stays available for data inspection. No career save is migrated in place.
 
 ## First outcome

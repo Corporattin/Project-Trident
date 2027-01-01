@@ -1,5 +1,9 @@
 # Coastal Watch | alpha handoff
 
+## U4.4 live watch development
+
+[Survey.cmd](Unreal/Survey.cmd) opens the two-role watch menu. See [LiveWatch](Unreal/LiveWatch.md) and [test evidence](Unreal/WatchEvidence.md). Opening a legacy copy never converts scripted outcomes into visual reports. The earlier bridge and survey remain under training. U4.4 acceptance is still open.
+
 ## U4.3 | Saved command and U4.2b coastal views
 
 Press X then J from the Unreal bridge to start or resume [saved command](Unreal/Ledger.md). Tab before J chooses the other role. X then M and Enter opens the free [3D survey](Unreal/Pacific.md). The saved clock controls inspection time in saved mode. Keep LedgerCheck.ps1, PacificCheck.ps1 with and without -Local, CampaignCheck.ps1 and the U3 controls. Next U4.4 must replace scripted reports and fixed fuel budgets with local mission handoff while keeping the same recovery guarantees.

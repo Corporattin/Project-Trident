@@ -86,7 +86,7 @@ bool Desk::Publish()
     return true;
 }
 
-FString Desk::StartLedger(const FString& Directory)
+FString Desk::StartLedger(const FString& Directory,bool Create)
 {
     if(!Error.IsEmpty()||Campaign.Orders.Num()!=2)return TEXT("Restore the campaign definition first.");
     Desk Starting;
@@ -113,6 +113,7 @@ FString Desk::StartLedger(const FString& Directory)
     for(int I=0;I<2;++I)Best.ExpectedSlots[I]=Starting.ExpectedSlots[I];
     if(!Best.Generation){
         if(Exists)return TEXT("No compatible save. Both files preserved. Restore the original package or backup.");
+        if(!Create)return TEXT("No saved command found for this role.");
         Best.Generation=1;
         if(!Best.Publish())return TEXT("Could not create a save. Check free space and permissions.");
     }

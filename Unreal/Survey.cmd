@@ -6,4 +6,4 @@ if not exist "%~dp0Binaries\Win64\UnrealEditor-Trident.dll" (
  pause
  exit /b 1
 )
-"%editor%" "%~dp0Trident.uproject" -game -windowed -ResX=1440 -ResY=900 -NoSplash
+"%editor%" "%~dp0Trident.uproject" -game -LongWake -windowed -ResX=1440 -ResY=900 -NoSplash
