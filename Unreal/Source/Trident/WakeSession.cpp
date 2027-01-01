@@ -135,7 +135,7 @@ FString UWakeSession::Apply(Station::State& S,TCHAR Key) const
     if(Key=='F'){
         if(S.Service||S.Transferred||S.Ships[0].Fuel()+25000>S.Ships[0].Capacity||S.Time+7200>W.Open||S.Ships[0].Miles>.01||
             !S.Ships[0].Available(S.Time,W.Reserve)||!S.Ships[2].Available(S.Time,125000))
-            return TEXT("Need two free hours, both ships at East Haven and 125 t aboard Quiet Harbor.");
+            return TEXT("Need two free hours, both ships at East Haven and 125 t aboard the supplier.");
         S.Service=S.Time+7200;return {};
     }
     if(Key=='C'&&S.Service){S.Service=0;return {};}

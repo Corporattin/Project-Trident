@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Campaign.h"
+#include "Workshop.h"
 #include "Station.h"
 #include "WakeSession.generated.h"
 
@@ -12,6 +13,10 @@ class UWakeSession : public UGameInstanceSubsystem
 public:
     Station::State State;
     Wake::Definition Book;
+    Wake::Workshop Studio;
+    FString ExerciseTitle;
+    FString InspectDraft();
+    FString RunPublished(bool Fleet,const FString& Selection);
     Wake::Desk Legacy;
     FString InspectLegacy(const FString& Root,bool Fleet);
     FString CopyLegacy(const FString& Root,Wake::Desk& Output);
@@ -29,7 +34,7 @@ public:
     void Radio(Station::State& S,int I) const;
     FString Configure(const FString& Data);
     FString Preview(const FString& Directory,bool Fleet) const;
-    FString Start(const FString& Directory,bool Fleet,int RunSeed);
+    FString Start(const FString& Directory,bool Fleet,int RunSeed,const FString& Exercise=FString(),bool InspectOnly=false);
     FString Command(TCHAR Key);
     FString Apply(Station::State& S,TCHAR Key) const;
     FString Plan(const Station::State& S,int Hull) const;

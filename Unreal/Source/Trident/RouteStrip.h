@@ -11,10 +11,12 @@ public:
         SLATE_ARGUMENT(TArray<double>, Legs)
         SLATE_ARGUMENT(double, Lead)
         SLATE_ARGUMENT(double, Relief)
+        SLATE_ARGUMENT(FString, LeadName)
+        SLATE_ARGUMENT(FString, ReliefName)
     SLATE_END_ARGS()
     void Construct(const FArguments& Args)
     {
-        Markers=Args._Legs; Posted=Args._Lead; Spare=Args._Relief;
+        Names[0]=Args._LeadName;Names[1]=Args._ReliefName;Markers=Args._Legs; Posted=Args._Lead; Spare=Args._Relief;
     }
     virtual FVector2D ComputeDesiredSize(float) const override {return {350,108};}
     virtual int32 OnPaint(const FPaintArgs&,const FGeometry& G,const FSlateRect&,
@@ -42,7 +44,7 @@ public:
             const float Y=50+32*I;
             const float X=At(I?Spare:Posted);
             const auto Color=I?Gold:Teal;
-            Text(16,Y-11,I?TEXT("Winter Sound"):TEXT("Far Lantern"),Color);
+            Text(16,Y-11,Names[I].Left(13),Color);
             Box(Start,Y,End-Start,2,Grid);
             if(X>Start)Box(Start,Y,X-Start,3,Color);
             Box(X-6,Y-5,12,12,Color);
@@ -51,5 +53,6 @@ public:
     }
 private:
     TArray<double> Markers;
+    FString Names[2];
     double Posted=0,Spare=0;
 };

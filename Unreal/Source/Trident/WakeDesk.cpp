@@ -2,9 +2,17 @@
 #include "WorldStudy.h"
 #include "WakeSession.h"
 #include "RouteStrip.h"
+
+namespace {
+const TCHAR* HullFields[]={TEXT("Stable ship ID"),TEXT("Display name"),TEXT("Capability   /   escort, relief or service"),
+    TEXT("Starting fuel (kg)"),TEXT("Capacity (kg)"),TEXT("Hotel load (kg/h)"),TEXT("Propulsion at 16 kn (kg/h)")};
+const TCHAR* OrderFields[]={TEXT("Order ID"),TEXT("Briefing title"),TEXT("Passenger sailing number"),TEXT("Opens (s from start)"),
+    TEXT("Deadline (s from start)"),TEXT("Release (s from start)"),TEXT("Report age limit (s)"),TEXT("Passenger count"),TEXT("Machinery delay (min)")};
+}
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/SBoxPanel.h"
 #include "Styling/CoreStyle.h"
@@ -20,7 +28,7 @@ TSharedRef<SWidget> UWakeDesk::RebuildWidget()
 void UWakeDesk::ReleaseSlateResources(bool Children)
 {
     Super::ReleaseSlateResources(Children);
-    Rows.Reset();
+    Entry.Reset();Rows.Reset();
 }
 void UWakeDesk::Refresh()
 {
@@ -28,7 +36,7 @@ void UWakeDesk::Refresh()
     auto& P=*Captain.Get();
     auto& L=*P.Live;
     const auto& S=L.State;
-    Rows->ClearChildren();
+    Entry.Reset();Rows->ClearChildren();
     const FLinearColor Teal=P.Contrast?FLinearColor::White:FLinearColor(.21,.9,.78);
     const FLinearColor Paper(.89,.95,1),Amber(1,.72,.28);
     const int Scale=P.LargePrint?10:4;
@@ -51,6 +59,43 @@ void UWakeDesk::Refresh()
               .Font(FCoreStyle::GetDefaultFontStyle("Bold",14+Scale))]];
     };
     Label(TEXT("TRIDENT      /      ORRA     •     NORTHWEST PACIFIC                                    FICTIONAL EXERCISE"),14,Teal);
+    if(L.Studio.Editing){
+        auto& Draft=L.Studio;
+        Label(TEXT("Create an offshore exercise"),25,Paper);
+        Label(TEXT("Orra   /   6 to 10 October 2017     /     East Haven to Lydon Roads"),14,Teal);
+        FString Current=Draft.Value(Draft.Field);
+        FString Prompt=Draft.Describe(Draft.Field);
+        if(Draft.Field>=8){
+            TArray<FString> Items;Current.ParseIntoArray(Items,TEXT("|"),false);
+            const bool Hull=Draft.Field<=10;
+            Draft.Column=FMath::Clamp(Draft.Column,0,Hull?6:8);
+            Prompt=FString::Printf(TEXT("%s %d    /    %s"),Hull?TEXT("Hull"):TEXT("Order"),
+                Draft.Field-(Hull?7:10),Hull?HullFields[Draft.Column]:OrderFields[Draft.Column]);
+            Current=Items.IsValidIndex(Draft.Column)?Items[Draft.Column]:FString();
+        }
+        Label(Prompt,15,Paper);
+        Rows->AddSlot().AutoHeight().Padding(6,7)
+            [SAssignNew(Entry,SEditableTextBox).Text(FText::FromString(Current))
+             .Font(FCoreStyle::GetDefaultFontStyle("Regular",16+Scale))
+             .OnTextCommitted_Lambda([Owner=Captain](const FText&,ETextCommit::Type Reason){
+                 if(Reason==ETextCommit::OnEnter&&Owner.IsValid())Owner->WatchAction('S');
+             })];
+        Label(Draft.Message,14,Amber);
+        Line();Button('B',TEXT("Previous"));Button('N',TEXT("Next"));Button('S',TEXT("Apply edit"));Button('A',TEXT("Add order"));
+        Line();Button('U',TEXT("Undo"));Button('R',TEXT("Redo"));Button('T',TEXT("Example"));Button('Z',TEXT("Blank"));
+        Line();Button('I',TEXT("Atlas center"));Button('F',TEXT("Import exercise"));Button('V',TEXT("Validate"));Button('P',TEXT("Publish"));
+        Line();Button('1',TEXT("Play Career"));Button('2',TEXT("Play Theatre"));Button('L',TEXT("Prior revision"));Button('X',TEXT("Back"));
+        Label(TEXT("Enter applies a field. Each applied change saves the draft. Increase the revision before publishing edits. Play opens the active publication."),14,Paper);
+        Label(Draft.Value(3)+TEXT("    /    ")+Draft.Value(4)+TEXT("    /    revision ")+Draft.Value(2),14,Teal);
+        for(int K=8;K<Draft.Count();++K){
+            TArray<FString> Fields;Draft.Value(K).ParseIntoArray(Fields,TEXT("|"),false);
+            if(Fields.Num()!=(K<=10?7:9))continue;
+            const FString Info=K<=10?Fields[1]+TEXT("    /    ")+Fields[2]+TEXT("    /    ")+Fields[3]+TEXT(" kg"):
+                Fields[1]+TEXT("    /    sailing ")+Fields[2]+TEXT("    /    ")+Fields[7]+TEXT(" passengers");
+            Label(Info,13,K==Draft.Field?Amber:Paper);
+        }
+        return;
+    }
     if(!L.Active){
         Label(TEXT("The Long Wake"),39,Paper);
         Label(TEXT("Two evacuations. Two escorts. A ship sent today may still be on watch tomorrow."),18,Paper);
@@ -67,10 +112,11 @@ void UWakeDesk::Refresh()
         }
         Line();Button('4',TEXT("Inspect Career archive"));Button('5',TEXT("Inspect Theatre archive"));
         Line();Button('1',TEXT("Career  /  start or continue"));Button('2',TEXT("Theatre  /  start or continue"));
-        Line();Button('3',TEXT("Training and legacy saves"));Button('X',TEXT("Caribbean bridge"));
+        Line();Button('W',TEXT("Create exercise"));Button('3',TEXT("Training and legacy saves"));Button('X',TEXT("Caribbean bridge"));
         Label(TEXT("Each role keeps a separate watch. Legacy J files remain in training with scripted outcomes."),14,Paper);
         return;
     }
+    if(!L.ExerciseTitle.IsEmpty())Label(L.ExerciseTitle,18,Teal);
     const int I=L.Index();
     Label(FString::Printf(TEXT("%s     /     %s      •      %s   %dx    /    SAVED %d"),
         S.Fleet?TEXT("THEATRE"):TEXT("CAREER"),*L.Stamp(S.Time),L.Running?TEXT("RUNNING"):TEXT("PAUSED"),L.Rate,L.Generation),17,Paper);
@@ -108,7 +154,7 @@ void UWakeDesk::Refresh()
                 }
             }
             FString Advice=S.Answer?TEXT("Relief requested. Decision due ")+L.Stamp(S.Answer):
-                S.Request==3?TEXT("Relief withheld. Assign Far Lantern or defer."):
+                S.Request==3?TEXT("Relief withheld. Assign your posted ship or defer."):
                 S.Unit<0?TEXT("Choose an escort. Waiting until the deadline without one defers the sailing."):
                 !S.Watching?TEXT("Lookout stood down. Resume to reacquire."):
                 S.Accepted?FString::Printf(TEXT("Watch accepted    /    %d min close escort logged"),S.OnStation/60):
@@ -121,7 +167,7 @@ void UWakeDesk::Refresh()
     }
     if(!P.Confirm&&!P.LargePrint)
         Rows->AddSlot().AutoHeight().Padding(6,4)
-            [SNew(SRouteStrip).Legs(L.Distance).Lead(S.Ships[0].Miles).Relief(S.Ships[1].Miles)];
+            [SNew(SRouteStrip).Legs(L.Distance).Lead(S.Ships[0].Miles).Relief(S.Ships[1].Miles).LeadName(L.Book.Ships[0].Name).ReliefName(L.Book.Ships[1].Name)];
     for(int K=0;K<3;++K){
         const auto& H=S.Ships[K];
         const FString Status=H.Lost?TEXT("Lost"):H.Free>S.Time?TEXT("Committed until ")+L.Stamp(H.Free):
@@ -147,7 +193,7 @@ void UWakeDesk::Refresh()
     }
     if(!L.Done()){
         if(!Gap&&S.Unit<0&&!S.Answer){
-            Line();Button('H',TEXT("Far Lantern"));Button('A',S.Fleet?TEXT("Assign Winter Sound"):TEXT("Request Winter Sound"));
+            Line();Button('H',L.Book.Ships[0].Name);Button('A',FString(S.Fleet?TEXT("Assign "):TEXT("Request "))+L.Book.Ships[1].Name);
         }
         if((Gap&&!S.Transferred)||S.Answer){Line();if(!S.Service&&Gap&&!S.Transferred)Button('F',TEXT("Transfer 25 t  /  2 h"));else if(S.Service||S.Answer)Button('C',TEXT("Cancel"));}
         if(S.Unit>=0){
@@ -161,4 +207,63 @@ void UWakeDesk::Refresh()
     }
     Line();Button('G',TEXT("Guide"));Button('P',TEXT("Text size"));Button('X',TEXT("Main menu"));
     if(P.ShowHelp)Label(TEXT("Watch for the visual report, then accept the watch. Stay close for 15 minutes. A visual can expire even after a successful escort. N and T advance by at most the stated time. E stops for a sighting or deadline. F7 contrast. F8 steady view."),14,Paper);
+}
+void UWakeDesk::SetField(const FString& NewValue)
+{
+    if(Entry)Entry->SetText(FText::FromString(NewValue));
+}
+bool UWakeDesk::Typing() const
+{
+    return Entry.IsValid()&&(Entry->HasKeyboardFocus()||Entry->HasFocusedDescendants());
+}
+void UWakeDesk::Edit(TCHAR Key)
+{
+    if(!Captain.IsValid())return;
+    auto& Session=*Captain->Live;
+    auto& Draft=Session.Studio;
+    FString Why,Success=TEXT("Draft saved.");
+    if(Key=='X'){Draft.Editing=false;Session.Notice=TEXT("Draft retained. Return to Create to reopen.");}
+    else if(Key=='B'||Key=='N'){
+        const int Step=Key=='N'?1:-1;
+        const int Limit=Draft.Field<8?0:Draft.Field<=10?6:8;
+        Draft.Column+=Step;
+        if(Draft.Column<0||Draft.Column>Limit){
+            Draft.Field+=Step;
+            if(Draft.Field==7)Draft.Field+=Step;
+            if(Draft.Field>=Draft.Count())Draft.Field=1;
+            if(Draft.Field<1)Draft.Field=Draft.Count()-1;
+            Draft.Column=Step>0||Draft.Field<8?0:Draft.Field<=10?6:8;
+        }
+        Success=TEXT("Edit the selected field. Press Enter or Apply edit.");
+    }else if(Key=='S'&&Entry){
+        FString Value=Entry->GetText().ToString().TrimStartAndEnd();
+        if(Value.Contains(TEXT("|")))Why=TEXT("This field cannot contain a vertical bar.");
+        else{
+            if(Draft.Field>=8){
+                TArray<FString> Items;Draft.Value(Draft.Field).ParseIntoArray(Items,TEXT("|"),false);
+                Items.SetNum(Draft.Field<=10?7:9);
+                Items[Draft.Column]=Value;Value=FString::Join(Items,TEXT("|"));
+            }
+            Why=Draft.Change(Draft.Field,Value);
+        }
+    }
+    else if(Key=='A'){Why=Draft.Change(Draft.Count(),TEXT("next|New watch|42016|129600|144000|154800|1800|200|0"));Draft.Field=Draft.Count()-1;Draft.Column=0;}
+    else if(Key=='U'||Key=='R')Why=Draft.Travel(Key=='R');
+    else if(Key=='I')Why=Draft.ImportArea();
+    else if(Key=='F'){
+        FString Body;
+        Why=Draft.ReadPublished({},Body);
+        if(Why.IsEmpty())Why=Draft.Store(Body);
+    }else if(Key=='V'||Key=='P'){
+        Why=Session.InspectDraft();
+        Success=TEXT("Routes and schedule checked. Review roles and publish this revision.");
+        if(Why.IsEmpty()&&Key=='P'){
+            Why=Draft.Publish();
+            Success=TEXT("Active revision in Saved/Workshop/")+Draft.Revision+TEXT(".trident");
+        }
+    }else if(Key=='1'||Key=='2'||Key=='L'){
+        Why=Session.RunPublished(Key=='2',Key=='L'?TEXT("Rollback.txt"):TEXT("Active.txt"));
+    }else return;
+    Draft.Message=Why.IsEmpty()?Success:Why;
+    Refresh();
 }

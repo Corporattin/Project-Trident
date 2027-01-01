@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([int]$Width=1280,[int]$Height=800,[int]$Seed=17,[int[]]$Scenario=@(1,2,3,5,6,7),
-      [string]$ReportDirectory="$PSScriptRoot/Saved/Tests/Watch",[string]$Package,[string]$LegacyFixtures,[switch]$Record)
+      [string]$ReportDirectory="$PSScriptRoot/Saved/Tests/Watch",[string]$Package,[string]$LegacyFixtures,[switch]$Record,[string]$ImportFile)
 $ErrorActionPreference='Stop'
 $run=[guid]::NewGuid().ToString('N').ToUpperInvariant()
 $out=Join-Path $ReportDirectory $run
@@ -21,6 +21,11 @@ if($LegacyFixtures){
         }
     }
     $Scenario+=4
+}
+if($ImportFile){
+    $workspace=if($Package){"$out/Profile/Saved/Tests/Watch/$run/Workshop"}else{"$PSScriptRoot/Saved/Tests/Watch/$run/Workshop"}
+    New-Item -ItemType Directory -Force $workspace | Out-Null
+    Copy-Item -LiteralPath $ImportFile -Destination "$workspace/Import.trident"
 }
 if($Record){$base+='-WatchRecord'}
 foreach($phase in $Scenario){

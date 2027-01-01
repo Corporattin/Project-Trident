@@ -74,7 +74,7 @@ FString UWakeSession::Command(TCHAR Key)
     State=MoveTemp(Candidate);
     return {};
 }
-FString UWakeSession::Start(const FString& Directory,bool Fleet,int RunSeed)
+FString UWakeSession::Start(const FString& Directory,bool Fleet,int RunSeed,const FString& Exercise,bool InspectOnly)
 {
     Active=false;Running=false;Debt=0;
     Folder=Directory;
@@ -82,13 +82,30 @@ FString UWakeSession::Start(const FString& Directory,bool Fleet,int RunSeed)
     State={};State.Fleet=Fleet;
     Generation=0;Journal.Reset();Windows.Reset();Distance.Reset();Line.Reset();
     const FString Root=FPaths::ProjectContentDir()/TEXT("Campaigns");
-    const FString Json=Wake::Read(Root/TEXT("LongWake.json"));
-    FString Why=Wake::Parse(Json,Book);
+    const FString Json=Exercise.IsEmpty()?Wake::Read(Root/TEXT("LongWake.json")):Exercise;
+    FString Config;
+    ExerciseTitle.Reset();
+    FString Why;
+    if(Exercise.IsEmpty()){
+        Why=Wake::Parse(Json,Book);
+        Config=Wake::Read(Root/TEXT("Watch.json"));
+    }else{
+        Why=Studio.Validate(Json,Book,Config);
+        if(Why.IsEmpty()){
+            TArray<FString> Fields;
+            Exercise.ParseIntoArray(Fields,TEXT("\n"),false);
+            ExerciseTitle=Fields[3];
+        }
+    }
     if(!Why.IsEmpty())return Why;
     TArray<uint8> Picture;
     Why=Region.Install(Root,Picture);
     if(!Why.IsEmpty())return Why;
-    const FString Config=Wake::Read(Root/TEXT("Watch.json"));
+    if(!Exercise.IsEmpty()){
+        const FVector2D Center(Book.Center.Longitude,Book.Center.Latitude);
+        if(!Region.Clear(Center,Center,6,Hour(0),Hour(Book.Orders.Last().Release)))
+            return TEXT("Center lacks a clear offshore water margin. Move it or keep a draft.");
+    }
     Why=Configure(Config);
     if(!Why.IsEmpty())return Why;
     Identity=FString::Printf(TEXT("%s.%d.%s.%08x.%08x"),*Book.Id,Book.Revision,*Book.Pack,Digest(Json),Digest(Config));
@@ -98,6 +115,7 @@ FString UWakeSession::Start(const FString& Directory,bool Fleet,int RunSeed)
         Distance.Add(Distance.Last()+FVector2D(D.X*51.,D.Y*59.88).Size());
     }
     Radio(State,0);
+    if(InspectOnly)return {};
     Station::State Best=State;
     bool Invalid=false;
     for(int I=0;I<2;++I){
@@ -202,4 +220,19 @@ FString UWakeSession::Preview(const FString& Directory,bool Fleet) const
     }
     if(!Best&&Exists)return Role+TEXT("    /    Restore a compatible backup.");
     return Info;
+}
+FString UWakeSession::InspectDraft()
+{
+    return Start(Studio.Root/TEXT("Preview"),false,17,Studio.Text,true);
+}
+FString UWakeSession::RunPublished(bool Fleet,const FString& Selection)
+{
+    const FString Id=Wake::Read(Studio.Root/Selection);
+    if(Id.IsEmpty())return TEXT("No published revision selected.");
+    FString Data;
+    auto Why=Studio.ReadPublished(Id,Data);
+    if(!Why.IsEmpty())return Why;
+    Why=Start(Studio.Root/TEXT("Branches")/Id,Fleet,17,Data);
+    if(Why.IsEmpty())Studio.Editing=false;
+    return Why;
 }

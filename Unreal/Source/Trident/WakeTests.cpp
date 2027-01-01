@@ -1,5 +1,6 @@
 #include "WorldStudy.h"
 #include "WakeSession.h"
+#include "WakeDesk.h"
 #include "UnrealClient.h"
 #include "InputKeyEventArgs.h"
 #include <source_location>
@@ -23,6 +24,30 @@ void AStudyPawn::LiveStep()
         }
         return Pass;
     };
+    if(!Step&&LivePhase==9){
+        auto& D=L.Studio;
+        D.Root=TestRoot/TEXT("AuthorChecks");
+        D.Restore();
+        if(!Check(D.Store(D.Example(false)).IsEmpty()))return;
+        const FString Original=D.Text;
+        if(!Check(D.Change(5,TEXT("88")).IsEmpty()&&!L.InspectDraft().IsEmpty()&&D.Travel(false).IsEmpty()&&D.Text==Original))return;
+        if(!Check(D.Change(8,D.Value(9)).IsEmpty()&&!L.InspectDraft().IsEmpty()&&D.Travel(false).IsEmpty()))return;
+        if(!Check(L.InspectDraft().IsEmpty()&&D.Publish().IsEmpty()))return;
+        const auto First=D.Revision;
+        if(!Check(D.Change(3,TEXT("Other title")).IsEmpty()&&!D.Publish().IsEmpty()&&
+            D.Travel(false).IsEmpty()&&Wake::Read(D.Root/TEXT("Active.txt"))==First))return;
+        const auto H=D.Value(8);
+        if(!Check(D.Change(8,D.Value(10)).IsEmpty()&&D.Change(10,H).IsEmpty()&&D.Change(2,TEXT("2")).IsEmpty()))return;
+        if(!Check(D.Change(D.Count(),TEXT("third|Recovery|42016|129600|144000|154800|1800|200|0")).IsEmpty()))return;
+        if(!Check(L.InspectDraft().IsEmpty()&&D.Publish().IsEmpty()&&D.Revision!=First))return;
+        if(!Check(L.RunPublished(true,TEXT("Active.txt")).IsEmpty()&&L.Windows.Num()==3&&L.Book.Ships[0].Id==TEXT("swift")))return;
+        for(int K=0;K<6&&!L.Done();++K)if(!Check(L.Command('E').IsEmpty()))return;
+        if(!Check(L.Done()&&S.Results.size()==3&&L.RunPublished(false,TEXT("Rollback.txt")).IsEmpty()&&L.Windows.Num()==2))return;
+        FString Bad;
+        if(!Check(!D.ReadPublished(TEXT("../bad"),Bad).IsEmpty()))return;
+        UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
+        FPlatformMisc::RequestExit(false);return;
+    }
     if(!Step&&LivePhase==7){
         const auto Root=TestRoot/TEXT("Faults");
         if(!Check(L.Start(Root,false,LiveSeed).IsEmpty()))return;
@@ -126,10 +151,12 @@ void AStudyPawn::LiveStep()
     }
     const TCHAR* Keys=LivePhase==1?TEXT(" 1DAYET"):LivePhase==2?TEXT(" 1EBMVTMEFYNEEAHYEBE"):LivePhase==3?TEXT(" 2HYLEEAYLE"):
         LivePhase==5?TEXT(" 2AYEBMVTMEFYNEEAHYEBE"):
-        LivePhase==6?TEXT(" 1NNNAYEHYULEEAYEBEBE"):TEXT("");
+        LivePhase==6?TEXT(" 1NNNAYEHYULEEAYEBEBE"):
+        LivePhase==8?TEXT(" WTNNSVP1HYREEAYEEBE"):LivePhase==10?TEXT(" WFP2AYEBEEHYEBE"):TEXT("");
     const int Count=FCString::Strlen(Keys);
     if(Step>=Count){
-        if(!Check(L.Active&&((LivePhase==5&&L.Done()&&S.Results[0].Escorted&&S.Results[1].Escorted&&S.Results[1].Unit==0)
+        if(!Check(L.Active&&(((LivePhase==8||LivePhase==10)&&L.Done()&&L.Book.Id==TEXT("harbour-light")&&S.Results.size()==2)
+           ||(LivePhase==5&&L.Done()&&S.Results[0].Escorted&&S.Results[1].Escorted&&S.Results[1].Unit==0)
            ||(LivePhase==6&&L.Done()&&!S.Results[0].Confirmed&&S.Results[0].Unresolved==240&&S.Results[1].Unit==1)
            ||(LivePhase==1&&S.Unit==1&&S.Time==1200)||
            (LivePhase==2&&L.Done()&&S.Transferred&&S.Results[0].Escorted&&S.Results[1].Escorted
@@ -138,6 +165,7 @@ void AStudyPawn::LiveStep()
         FPlatformMisc::RequestExit(false);return;
     }
     const int Before=S.Time;
+    if(LivePhase==8&&Step==5)WatchMenu->SetField(TEXT("The night convoy"));
     if(Step){
         auto* PC=CastChecked<APlayerController>(GetController());
         const FKey K=Keys[Step]=='1'?EKeys::One:Keys[Step]=='2'?EKeys::Two:FKey(FName(*FString::Chr(Keys[Step])));
@@ -154,7 +182,9 @@ void AStudyPawn::LiveStep()
     if(Keys[Step]=='M'&&!Check(S.Time==Before))return;
     if(LivePhase==2&&Step==4&&!Check(OnBridge&&S.Accepted))return;
     if(LivePhase==2&&Step==14&&!Check(S.Unit<0&&!Confirm&&L.Notice.Contains(TEXT("committed"))))return;
-    if(Step==1&&!Check(L.Active&&(LivePhase!=2||(S.Unit==1&&S.Time==1200))))return;
+    if(LivePhase==8&&Step==8&&!Check(L.Active&&L.Book.Id==TEXT("harbour-light")&&L.ExerciseTitle==TEXT("The night convoy")))return;
+    if(LivePhase==10&&Step==4&&!Check(L.Active&&L.ExerciseTitle==TEXT("The night convoy")&&S.Fleet))return;
+    if(Step==1&&LivePhase!=8&&LivePhase!=10&&!Check(L.Active&&(LivePhase!=2||(S.Unit==1&&S.Time==1200))))return;
     if(LivePhase==1&&Step==2&&!Check(!Confirm&&L.Generation==1&&S.Unit<0&&L.Notice.Contains(TEXT("Career"))))return;
     if(LivePhase==1&&Step==4&&!Check(S.Answer==900&&S.Unit<0))return;
     UE_LOG(LogTemp,Display,TEXT("WATCH phase %d step %d t=%d gen=%d unit=%d reports=%d %s"),LivePhase,Step,S.Time,L.Generation,S.Unit,int(S.Reports.size()),*L.Notice);
