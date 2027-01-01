@@ -60,6 +60,7 @@ struct Desk
     bool Persistent=false;
     int Generation=0,Seconds=0,ServiceEnd=0;
     FString Journal,Assignment,Folder;
+    FString PackageText,ExpectedSlots[2];
     bool Serviced=false;
     FString StartLedger(const FString& Directory);
     FString Act(TCHAR Action);

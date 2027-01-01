@@ -58,9 +58,8 @@ FString Desk::Slot(int G) const
 
 FString Desk::Record() const
 {
-    const auto Package=Read(FPaths::ProjectContentDir()/TEXT("Campaigns/LongWake.json"));
     FString S=FString::Printf(TEXT("LW1|%d|%s|%d|%s|%08x|%d|%s|%d|%s|%d|%d"),
-        Generation,*Campaign.Id,Campaign.Revision,*Campaign.Pack,FCrc::StrCrc32(*Package),int(Theatre),
+        Generation,*Campaign.Id,Campaign.Revision,*Campaign.Pack,FCrc::StrCrc32(*PackageText),int(Theatre),
         *Journal,Seconds,*Assignment,ServiceEnd,int(Serviced));
     for(const Ship& H:Copy.Ships)S+=FString::Printf(TEXT("|%s,%d,%d"),*H.Id,H.Fuel,int(H.Lost));
     for(const Receipt& R:Copy.Receipts)S+=FString::Printf(TEXT("|%s,%s,%s,%d"),*R.Id,*R.Hull,*R.Outcome,R.Release);
@@ -69,13 +68,22 @@ FString Desk::Record() const
 
 bool Desk::Publish()
 {
+    if(Generation<=0||Generation>=100000000||Journal.Len()>256||PackageText.IsEmpty()
+       ||Read(FPaths::ProjectContentDir()/TEXT("Campaigns/LongWake.json"))!=PackageText)return false;
+    // A resumed session must never replace another session's newer checkpoint.
+    for(int I=0;I<2;++I){
+        const FString Path=Slot(I);
+        if(FPaths::FileExists(Path)!=!ExpectedSlots[I].IsEmpty()||Read(Path)!=ExpectedSlots[I])return false;
+    }
     if(!IFileManager::Get().MakeDirectory(*Folder,true))return false;
     const FString Target=Slot(Generation),Stage=Target+TEXT(".pending");
     const FString Payload=Record();
     if(!FFileHelper::SaveStringToFile(Payload,*Stage,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
        ||Read(Stage)!=Payload)return false;
     // Only replace the older generation. An interruption leaves the previous slot readable.
-    return IFileManager::Get().Move(*Target,*Stage,true,false,false,true)&&Read(Target)==Payload;
+    if(!IFileManager::Get().Move(*Target,*Stage,true,false,false,true)||Read(Target)!=Payload)return false;
+    ExpectedSlots[Generation%2]=Payload;
+    return true;
 }
 
 FString Desk::StartLedger(const FString& Directory)
@@ -84,7 +92,7 @@ FString Desk::StartLedger(const FString& Directory)
     Desk Starting;
     Starting.Open=Starting.Persistent=true;
     Starting.High=High;Starting.Theatre=Theatre;Starting.Campaign=Campaign;
-    Starting.Folder=Directory;Starting.Reset();
+    Starting.PackageText=PackageText;Starting.Folder=Directory;Starting.Reset();
     Desk Best=Starting;
     bool Exists=false,Rejected=false;
     for(int I=0;I<2;++I){
@@ -92,6 +100,7 @@ FString Desk::StartLedger(const FString& Directory)
         if(!FPaths::FileExists(Path))continue;
         Exists=true;
         const FString Saved=Read(Path);
+        Starting.ExpectedSlots[I]=Saved;
         TArray<FString> Fields;Saved.ParseIntoArray(Fields,TEXT("|"),false);
         if(Fields.Num()<16||Fields[7].Len()>256){Rejected=true;continue;}
         Desk Test=Starting;
@@ -101,6 +110,7 @@ FString Desk::StartLedger(const FString& Directory)
         if(!Valid||Test.Record()!=Saved){Rejected=true;continue;}
         if(Test.Generation>Best.Generation)Best=MoveTemp(Test);
     }
+    for(int I=0;I<2;++I)Best.ExpectedSlots[I]=Starting.ExpectedSlots[I];
     if(!Best.Generation){
         if(Exists)return TEXT("No compatible save. Both files preserved. Restore the original package or backup.");
         Best.Generation=1;
@@ -119,7 +129,7 @@ FString Desk::Act(TCHAR Action)
         if(!Why.IsEmpty())return Why;
     }
     ++Next.Generation;
-    if(!Next.Publish())return TEXT("Checkpoint failed. Previous state retained.");
+    if(!Next.Publish())return TEXT("Save failed. Check storage or reopen if files changed.");
     *this=MoveTemp(Next);
     return FString::Printf(TEXT("Saved checkpoint %d"),Generation);
 }

@@ -14,15 +14,29 @@ void AStudyPawn::LedgerStep()
     Key(EKeys::X);Key(EKeys::J);
     bool Ok=D.Persistent;
     if(Ok)switch(LedgerPhase){
-    case 1:
+    case 1:{
+        auto Stale=D;
+        const FString Block=D.Slot(2)+TEXT(".pending");
+        auto& Files=IFileManager::Get();
+        if(!Files.MakeDirectory(*Block,true))Ok=false;
+        Key(EKeys::H);
+        Ok=Ok&&D.Generation==1&&D.Assignment.IsEmpty()&&Wake::Read(D.Slot(1))==D.Record();
+        if(!Files.DeleteDirectory(*Block,false,false))Ok=false;
         Key(EKeys::H);Key(EKeys::N);
-        Ok=D.Seconds==3600&&D.Assignment==D.Copy.Ships[0].Id&&D.Generation==3;
+        Ok=Ok&&D.Seconds==3600&&D.Assignment==D.Copy.Ships[0].Id&&D.Generation==3;
         Key(EKeys::A);
         Ok=Ok&&D.Generation==3&&D.Copy.Ships[0].Fuel==650000;
+        const FString Previous=Wake::Read(D.Slot(2));
+        Stale.Act('A');
+        if(Stale.Generation!=1||Previous!=Wake::Read(D.Slot(2))){
+            UE_LOG(LogTemp,Error,TEXT("Stale session replaced fallback generation"));
+            Ok=false;
+        }
         Key(EKeys::M);Key(EKeys::SpaceBar);Key(EKeys::Right);
         Ok=Ok&&Theatre.Hour==28&&!Theatre.Running;
         Key(EKeys::M);
         break;
+    }
     case 2:
         Ok=D.Generation==3&&D.Seconds==3600&&D.Assignment==D.Copy.Ships[0].Id;
         Key(EKeys::Enter);Key(EKeys::F);Key(EKeys::N);

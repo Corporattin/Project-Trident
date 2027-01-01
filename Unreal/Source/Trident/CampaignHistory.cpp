@@ -52,7 +52,8 @@ void Desk::Load()
 {
     *this=Desk{};
     Open=true;
-    Error=Parse(Read(FPaths::ProjectContentDir()/TEXT("Campaigns/LongWake.json")),Campaign);
+    PackageText=Read(FPaths::ProjectContentDir()/TEXT("Campaigns/LongWake.json"));
+    Error=Parse(PackageText,Campaign);
     Reset();
 }
 

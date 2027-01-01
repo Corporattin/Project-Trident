@@ -33,3 +33,17 @@ The two alternating files per role live under Unreal/Saved/Campaigns. The writer
 [LedgerCheck.ps1](LedgerCheck.ps1) launches five fresh UE processes with a unique test folder under Saved/Tests/LongWake. [Input tests](Source/Trident/LedgerTests.cpp) cover active assignment, partial transfer, completed transfer, relief, deliberately truncated latest generation, abandoned staged write, retry and independent role histories. The test never modifies player saves. Captures are Saved/Ledger1.png through Ledger5.png. Run [CampaignCheck.ps1](CampaignCheck.ps1) separately to verify rehearsal isolation and [PacificCheck.ps1](PacificCheck.ps1) with and without -Local to test the two survey views.
 
 The UE 5.7 development build passed all five restarts at 1024 by 640, including recovery to generation 9 and one settlement back to generation 10. The integrated build passed the campaign rehearsal, both Pacific suites and the standard U3 checks run individually, including the missing-file fixture, audit, voyage, spectral replay, watch, traffic, regional weather, atlas and survey. The optional scale run, paired GPU benchmark, packaged builds and power-loss durability were not tested.
+
+### U4.4 checkpoint • LW1 preservation only
+
+Editor Development 5.7.4 with Cesium 2.33.0. Baseline 198e958 and revised LedgerCheck.ps1 -Width 1024 -Height 640 both passed phases 1–5. The four final role/slot files matched by SHA-256. Local evidence under Saved/Base198-01a2d057-2f2f-78c6-804c-5cb6bbe9b85f/run and Saved/Tests/LongWake/B92DCE527B494471ACB132AD192C3DED. Phase 1 first failed with “Stale session replaced fallback generation” in StaleFailure.log in the baseline folder.
+
+| Check | Observation | Status |
+|---|---|---|
+| WorldStudy → Ledger → CampaignHUD | Career H N reaches 04:00, generation 3. Enter F N resumes mid-transfer. After completion and opening, A Enter settles at 15:00 next day. Theatre A Enter Enter reaches 03:00 with relief occupied. A refused. | Legacy pass |
+| LedgerTests phase 1 | Directory blocking pending file leaves generation 1 unchanged. Retry succeeds. Older desk copy cannot overwrite generation 2. | Pass |
+| Ledger::Publish | Compare loaded package and both observed slot texts before staging. Reopen after external changes. An unreadable or empty existing slot blocks writes until backed up and repaired. | Sequential protection only. Concurrent writers remain unsupported. Package swap needs injection. |
+| Ledger::Apply / CampaignHistory | Relief or second order still manufactures identification. Availability compares opening even after release. Lead releases at deadline. | Open. Isolate LW1 before changing outcomes. Test zero evidence and exact release. |
+| PacificHUD / WorldStudy | Tab and H expose survey targets. Orra.pack starts 6 October 00Z with 120 hourly samples. | Open. Separate authorized views and test hour 119 plus one second. |
+
+No LW2 migration or live watch yet. Preserve legacy receipts without interpreting them as observations.
