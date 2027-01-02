@@ -81,6 +81,8 @@ public:
     bool OnBridge=false,LargePrint=false,ShowHelp=false;
     int LivePhase=0,LiveSeed=17,WatchFrame=0,HoldFrames=0;
     FString TestRoot;
+    double LastWatchFrame=0;
+    FString FrameRows;
     TCHAR Confirm=0;
     void OpenWatch();
     void WatchAction(TCHAR Key);

@@ -1,5 +1,7 @@
 # Living Caribbean acceptance tracker
 
+See [Unreal campaign release evidence and remaining U5 gates](Unreal/Readiness.md). The live watches, bounded Orra workshop and synthetic Pacific line are playable development slices. Full U4 acceptance remains open.
+
 - [x] Unreal live watch development slice. Separate LW1 continuations and LW2 watches, delivered visual reports, offshore group orders, fuel, two roles, restart and rendered journeys. [Evidence](Unreal/WatchEvidence.md).
 - [ ] Close outstanding [live watch checks](Unreal/WatchEvidence.md), creator, crossing and packaged release acceptance.
 

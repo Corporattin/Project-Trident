@@ -6,6 +6,7 @@ public class Trident : ModuleRules
     {
         if (target.Type == TargetType.Game)
         {
+            RuntimeDependencies.Add("$(EngineDir)/Plugins/Runtime/SunPosition/Resources/SunPosition.png", StagedFileType.UFS);
             foreach (string pattern in new[] {"*.csv", "*.mask", "*.dat"})
                 RuntimeDependencies.Add("$(ProjectDir)/Content/" + pattern, StagedFileType.UFS);
         }

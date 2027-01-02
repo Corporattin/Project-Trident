@@ -28,7 +28,17 @@ public:
     TArray<FVector2D> Line;
     FString Folder,Journal,Identity,Expected[2],Notice;
     int Seed=17,Generation=0;
-    bool Active=false;
+    bool Active=false,Disposable=false;
+    // Physical key order can change without changing saved command letters.
+    FString BindingPath,Bindings;
+    bool Remapping=false;
+    TCHAR SelectedKey=0;
+    static FString Defaults(){return TEXT("HADNTEBVFLCKJROUQPG");}
+    TCHAR Physical(TCHAR Action) const;
+    TCHAR Logical(TCHAR Key) const;
+    void RestoreKeys(const FString& Root);
+    void ChooseKey(TCHAR Action);
+    FString Rehearse(TCHAR Preset);
     int Rate=60;
     bool Running=false;
     double Debt=0;

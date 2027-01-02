@@ -1,7 +1,9 @@
 #include "WakeDesk.h"
 #include "WorldStudy.h"
+#include "Engine/GameViewportClient.h"
 #include "WakeSession.h"
 #include "RouteStrip.h"
+#include "PassageChart.h"
 
 namespace {
 const TCHAR* HullFields[]={TEXT("Stable ship ID"),TEXT("Display name"),TEXT("Capability   /   escort, relief or service"),
@@ -9,6 +11,8 @@ const TCHAR* HullFields[]={TEXT("Stable ship ID"),TEXT("Display name"),TEXT("Cap
 const TCHAR* OrderFields[]={TEXT("Order ID"),TEXT("Briefing title"),TEXT("Passenger sailing number"),TEXT("Opens (s from start)"),
     TEXT("Deadline (s from start)"),TEXT("Release (s from start)"),TEXT("Report age limit (s)"),TEXT("Passenger count"),TEXT("Machinery delay (min)")};
 }
+#include "Framework/Application/SlateApplication.h"
+#include "Layout/WidgetPath.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Input/SButton.h"
@@ -17,13 +21,36 @@ const TCHAR* OrderFields[]={TEXT("Order ID"),TEXT("Briefing title"),TEXT("Passen
 #include "Widgets/SBoxPanel.h"
 #include "Styling/CoreStyle.h"
 
+void UWakeDesk::NativeConstruct()
+{
+    Super::NativeConstruct();
+    if(!FParse::Param(FCommandLine::Get(),TEXT("WatchDrawBehind"))){
+        DeskViewport=GetWorld()->GetGameViewport();
+        if(DeskViewport.IsValid()){
+            OriginalSuppression=DeskViewport->bDisableWorldRendering;
+            DeskViewport->bDisableWorldRendering=true;
+        }
+    }
+}
+void UWakeDesk::NativeDestruct()
+{
+    if(DeskViewport.IsValid())DeskViewport->bDisableWorldRendering=OriginalSuppression;
+    DeskViewport.Reset();
+    Super::NativeDestruct();
+}
+void UWakeDesk::DisplayBridge(bool Enabled)
+{
+    if(DeskViewport.IsValid())DeskViewport->bDisableWorldRendering=!Enabled||OriginalSuppression;
+    SetVisibility(Enabled?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
+}
+
 TSharedRef<SWidget> UWakeDesk::RebuildWidget()
 {
     auto Body=SNew(SScrollBox)
         +SScrollBox::Slot()[SAssignNew(Rows,SVerticalBox)];
     Refresh();
     return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-        .BorderBackgroundColor(FLinearColor(.004,.016,.031,.98)).Padding(FMargin(42,25))[Body];
+        .BorderBackgroundColor(FLinearColor(.004,.016,.031,1)).Padding(FMargin(42,25))[Body];
 }
 void UWakeDesk::ReleaseSlateResources(bool Children)
 {
@@ -36,7 +63,7 @@ void UWakeDesk::Refresh()
     auto& P=*Captain.Get();
     auto& L=*P.Live;
     const auto& S=L.State;
-    Entry.Reset();Rows->ClearChildren();
+    Entry.Reset();Commands.Reset();Rows->ClearChildren();
     const FLinearColor Teal=P.Contrast?FLinearColor::White:FLinearColor(.21,.9,.78);
     const FLinearColor Paper(.89,.95,1),Amber(1,.72,.28);
     const int Scale=P.LargePrint?10:4;
@@ -48,16 +75,32 @@ void UWakeDesk::Refresh()
     TSharedPtr<SHorizontalBox> Bar;
     auto Line=[&](){Rows->AddSlot().AutoHeight().Padding(0,4)[SAssignNew(Bar,SHorizontalBox)];};
     auto Button=[&](TCHAR Key,FString Copy){
+        TSharedPtr<SButton> Control;
         Bar->AddSlot().FillWidth(1).Padding(5,2)
-          [SNew(SButton).ContentPadding(FMargin(13,10)).ButtonColorAndOpacity(FLinearColor(.028,.165,.21))
+          [SAssignNew(Control,SButton).ContentPadding(FMargin(13,10)).ButtonColorAndOpacity(FLinearColor(.028,.165,.21))
             .OnClicked_Lambda([Owner=Captain,Key](){
                 if(Owner.IsValid())Owner->WatchAction(Key);
                 return FReply::Handled();
             })
-            [SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("%c    %s"),Key,*Copy)))
+            [SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("%c    %s"),(L.Active||L.Remapping)?L.Physical(Key):Key,*Copy)))
               .ColorAndOpacity(FLinearColor::White).AutoWrapText(true)
               .Font(FCoreStyle::GetDefaultFontStyle("Bold",14+Scale))]];
+        Commands.Add(Key,Control);
     };
+    if(L.Remapping){
+        Label(TEXT("Desk shortcuts"),24,Paper);
+        Label(L.Notice,14,Amber);
+        const TCHAR* Actions[]={TEXT("Lead"),TEXT("Relief"),TEXT("Direct"),TEXT("Hour"),TEXT("5 minutes"),
+            TEXT("Next event"),TEXT("Take watch"),TEXT("Speed"),TEXT("Transfer"),TEXT("Lookout"),
+            TEXT("Cancel"),TEXT("Handoff"),TEXT("Group"),TEXT("Delegate"),TEXT("Spacing"),TEXT("Uncertainty"),
+            TEXT("Rate"),TEXT("Text size"),TEXT("Guide")};
+        const auto Keys=L.Defaults();
+        for(int K=0;K<Keys.Len();++K){
+            if(K%4==0)Line();
+            Button(Keys[K],FString(Keys[K]==L.SelectedKey?TEXT("Selected   "):TEXT(""))+Actions[K]);
+        }
+        Line();Button('Z',TEXT("Reset defaults"));Button('X',TEXT("Back"));return;
+    }
     if(L.OceanRun.Open){
         const auto& D=L.OceanRun;
         const auto& V=D.Ship;
@@ -66,16 +109,29 @@ void UWakeDesk::Refresh()
         const auto Local=UTC+FTimespan::FromHours(FMath::RoundToInt(Point.X/15));
         Label(TEXT("PACIFIC    /    STRATEGIC ONLY     +     SYNTHETIC WEATHER 01"),14,Teal);
         Label(FString::Printf(TEXT("Northlight     /     %s     /     leg %02d"),V.Leg%2?TEXT("Westbound"):TEXT("Eastbound"),V.Leg+1),24,Paper);
-        Label(UTC.ToString(TEXT("%Y-%m-%d %H:%M:%S UTC"))+Local.ToString(TEXT("     /     %d %b %H:%M ship time")),15,Teal);
+        Label(UTC.ToString(TEXT("%Y-%m-%d %H:%M:%S UTC"))+Local.ToString(TEXT("     /     %Y-%m-%d %H:%M ship time")),15,Teal);
         Label(FString::Printf(TEXT("%.5f N    %.5f %s     /     track %.2f deg    /    %.1f of 1927.3 km"),
             Point.Y,FMath::Abs(Point.X),Point.X<0?TEXT("W"):TEXT("E"),Point.Z,V.Mm/1e6),16,Paper);
+        TArray<FVector2D> Trace;
+        for(int K=0;K<D.Route.Num();K+=20)Trace.Emplace(D.Route[K].X,D.Route[K].Y);
+        const FVector2D Here(Point.X<0?Point.X+360:Point.X,Point.Y);
+        Rows->AddSlot().AutoHeight().Padding(6,3)
+          [SNew(SPassageChart).Track(Trace).Vessel(Here).West(bool(V.Leg%2))];
+        const double SolarHour=FMath::Fmod((V.Time%86400)/3600.+Here.X/15.,24.);
+        const double Lat=FMath::DegreesToRadians(Point.Y);
+        const double Decl=.4091*sin(2*UE_PI*(279+V.Time/86400.-81)/365.);
+        const double SunAngle=FMath::RadiansToDegrees(asin(sin(Lat)*sin(Decl)+cos(Lat)*cos(Decl)*cos((SolarHour-12)*UE_PI/12)));
+        const double Speed=V.Until?0:8.5-.12*V.Wave+(V.Leg%2?-V.Current:V.Current);
+        const FString Eta=V.Until?TEXT("Alongside"):(UTC+FTimespan::FromSeconds((V.Length-V.Mm)/1000./Speed)).ToString(TEXT("ETA at current speed   %Y-%m-%d %H:%M UTC"));
+        Label(FString::Printf(TEXT("%.1f kn    /    %s    /    Sun %+.1f deg    /    %s"),
+            Speed*3600/1852,*Eta,SunAngle,SunAngle>0?TEXT("Daylight"):SunAngle>-6?TEXT("Twilight"):TEXT("Night")),14,Teal);
         Label(FString::Printf(TEXT("Wind %.1f m/s    Waves %.2f m    Visibility %.1f km    Current %+.2f m/s east"),
             V.Wind,V.Wave,V.Visibility,V.Current),14,Paper);
         Label(FString::Printf(TEXT("Fuel %.2f t    /    Received %.2f t    /    %d services complete"),V.Fuel/1e6,V.Loaded/1e6,V.Leg),15,Paper);
         if(V.Until)Label(FString::Printf(TEXT("Offshore service %02d    /    release in %d min"),V.Leg+1,(V.Until-V.Time+59)/60),15,Amber);
         Label(D.Message,14,Amber);
         Line();Button('E',TEXT("Next event"));Button('T',TEXT("One hour"));Button('X',TEXT("Menu"));
-        Label(TEXT("170 E    /    Date line    /    170 W      NOAA ETOPO 2022 relief. No local navigation."),13,Teal);
+        Label(TEXT("Latitude exaggerated. Approximate solar elevation. NOAA ETOPO 2022 relief. No local navigation."),13,Teal);
         return;
     }
     Label(TEXT("TRIDENT      /      ORRA     •     NORTHWEST PACIFIC                                    FICTIONAL EXERCISE"),14,Teal);
@@ -105,6 +161,8 @@ void UWakeDesk::Refresh()
         Line();Button('U',TEXT("Undo"));Button('R',TEXT("Redo"));Button('T',TEXT("Example"));Button('Z',TEXT("Blank"));
         Line();Button('I',TEXT("Atlas center"));Button('F',TEXT("Import exercise"));Button('V',TEXT("Validate"));Button('P',TEXT("Publish"));
         Line();Button('1',TEXT("Play Career"));Button('2',TEXT("Play Theatre"));Button('L',TEXT("Prior revision"));Button('X',TEXT("Back"));
+        Label(TEXT("Rehearse draft    /    X discards the run"),14,Teal);
+        Line();Button('H',TEXT("Career"));Button('D',TEXT("Theatre"));Button('C',TEXT("Prior loss"));Button('O',TEXT("Low fuel"));Button('J',TEXT("No lookout"));
         Label(TEXT("Enter applies a field. Each applied change saves the draft. Increase the revision before publishing edits. Play opens the active publication."),14,Paper);
         Label(Draft.Value(3)+TEXT("    /    ")+Draft.Value(4)+TEXT("    /    revision ")+Draft.Value(2),14,Teal);
         for(int K=8;K<Draft.Count();++K){
@@ -132,15 +190,17 @@ void UWakeDesk::Refresh()
         }
         Line();Button('4',TEXT("Inspect Career archive"));Button('5',TEXT("Inspect Theatre archive"));
         Line();Button('1',TEXT("Career  /  start or continue"));Button('2',TEXT("Theatre  /  start or continue"));
-        Line();Button('6',TEXT("Northlight   /   30 days of synthetic Pacific weather"));
+        Line();Button('R',TEXT("Desk shortcuts"));Button('6',TEXT("Northlight   /   30 days of synthetic Pacific weather"));
         Line();Button('W',TEXT("Create exercise"));Button('3',TEXT("Training and legacy saves"));Button('X',TEXT("Caribbean bridge"));
         Label(TEXT("Each role keeps a separate watch. Legacy J files remain in training with scripted outcomes."),14,Paper);
         return;
     }
+    if(L.Disposable)Label(TEXT("REHEARSAL    /    X discards this run"),14,Amber);
     if(!L.ExerciseTitle.IsEmpty())Label(L.ExerciseTitle,18,Teal);
     const int I=L.Index();
-    Label(FString::Printf(TEXT("%s     /     %s      •      %s   %dx    /    SAVED %d"),
+    if(!L.Disposable)Label(FString::Printf(TEXT("%s     /     %s      •      %s   %dx    /    SAVED %d"),
         S.Fleet?TEXT("THEATRE"):TEXT("CAREER"),*L.Stamp(S.Time),L.Running?TEXT("RUNNING"):TEXT("PAUSED"),L.Rate,L.Generation),17,Paper);
+    if(L.Disposable)Label((S.Fleet?FString(TEXT("THEATRE    /    ")):FString(TEXT("CAREER    /    ")))+L.Stamp(S.Time),17,Paper);
     const bool Gap=!L.Done()&&S.Time<L.Windows[I].Open;
     if(L.Done())Label(TEXT("Evacuation review"),26,Paper);
     else{
@@ -168,6 +228,13 @@ void UWakeDesk::Refresh()
             if(S.Unit>=0){
                 const auto& H=S.Ships[S.Unit];
                 const auto X=L.Fix(H.Miles);
+                if(P.ShowHelp){
+                    const auto& Ship=L.Book.Ships[S.Unit];
+                    Label(FString::Printf(TEXT("%s   /   Last track %.0f deg   /   %.1f kn through water   /   current along track %+.1f kn"),
+                        *Ship.Name,H.Course,H.ThroughWater,H.AlongSet),14,Paper);
+                    Label(FString::Printf(TEXT("Limit %d kn    /    reserve %.1f t    /    margin now %+.2f t"),
+                        S.Speed,W.Reserve/1000.,(H.Fuel()-W.Reserve)/1000.),14,Paper);
+                }
                 Pacific::Weather Air;
                 if(L.Region.Coastal(X,L.Hour(S.Time),Air)){
                     Label(FString::Printf(TEXT("%.3f N   %.3f E    /    %.1f kn over ground    /    wind %.1f m/s    /    waves %.1f m    /    visibility %.1f km"),
@@ -227,8 +294,24 @@ void UWakeDesk::Refresh()
         Line();Button(' ',L.Running?TEXT("Space   Pause"):TEXT("Space   Run"));Button('Q',TEXT("Rate"));Button('T',TEXT("5 minutes"));Button('N',TEXT("1 hour"));Button('E',TEXT("Next event"));
     }
     Line();Button('G',TEXT("Guide"));Button('P',TEXT("Text size"));Button('X',TEXT("Main menu"));
-    if(P.ShowHelp)Label(TEXT("Watch for the visual report, then accept the watch. Stay close for 15 minutes. A visual can expire even after a successful escort. N and T advance by at most the stated time. E stops for a sighting or deadline. F7 contrast. F8 steady view."),14,Paper);
+    if(P.ShowHelp)Label(TEXT("Watch for the visual report, then accept the watch. Stay close for 15 minutes. A visual can expire even after a successful escort. Hour and five-minute steps stop at decisions. Next event stops for a sighting or deadline. F7 contrast. F8 steady view."),14,Paper);
 }
+bool UWakeDesk::PointerTest(TCHAR Action)
+{
+    const auto Target=Commands.FindRef(Action).Pin();
+    if(!Target)return false;
+    auto& App=FSlateApplication::Get();
+    const auto& G=Target->GetCachedGeometry();
+    const FVector2D At=G.LocalToAbsolute(G.GetLocalSize()*.5);
+    auto Path=App.LocateWindowUnderMouse(At,App.GetInteractiveTopLevelWindows());
+    if(!Path.ContainsWidget(Target.Get()))return false;
+    const TSet<FKey> Up,Down={EKeys::LeftMouseButton};
+    const FModifierKeysState Mods;
+    App.RoutePointerMoveEvent(Path,FPointerEvent(0,At,At,Up,EKeys::Invalid,0,Mods),true);
+    if(!App.RoutePointerDownEvent(Path,FPointerEvent(0,At,At,Down,EKeys::LeftMouseButton,0,Mods)).IsEventHandled())return false;
+    return App.RoutePointerUpEvent(Path,FPointerEvent(0,At,At,Up,EKeys::LeftMouseButton,0,Mods)).IsEventHandled();
+}
+
 void UWakeDesk::SetField(const FString& NewValue)
 {
     if(Entry)Entry->SetText(FText::FromString(NewValue));
@@ -282,6 +365,8 @@ void UWakeDesk::Edit(TCHAR Key)
             Why=Draft.Publish();
             Success=TEXT("Active revision in Saved/Workshop/")+Draft.Revision+TEXT(".trident");
         }
+    }else if(Key=='H'||Key=='D'||Key=='C'||Key=='O'||Key=='J'){
+        Why=Session.Rehearse(Key);
     }else if(Key=='1'||Key=='2'||Key=='L'){
         Why=Session.RunPublished(Key=='2',Key=='L'?TEXT("Rollback.txt"):TEXT("Active.txt"));
     }else return;

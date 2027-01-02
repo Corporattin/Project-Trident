@@ -21,7 +21,7 @@ struct Window {
     int Open,Deadline,Release,Age,Reserve,Passengers,Trip;
 };
 struct Hull {
-    double Miles=0,Knots=0;
+    double Miles=0,Knots=0,ThroughWater=0,AlongSet=0,Course=0;
     int Free=0;
     int64_t Initial=0,Supply=0,Burn=0; // kg * 3600, including fractional burn
     int Hotel=0,Drive=0,Capacity=0;

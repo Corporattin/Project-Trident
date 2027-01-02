@@ -67,7 +67,7 @@ FString UWakeSession::Command(TCHAR Key)
     if(!Why.IsEmpty())return Why;
     FString Tail=Journal;
     Tail.AppendChar(Key);
-    Why=Write(Candidate,Tail,Generation+1);
+    if(!Disposable)Why=Write(Candidate,Tail,Generation+1);
     if(!Why.IsEmpty())return Why;
     ++Generation;
     Journal=MoveTemp(Tail);
@@ -76,7 +76,7 @@ FString UWakeSession::Command(TCHAR Key)
 }
 FString UWakeSession::Start(const FString& Directory,bool Fleet,int RunSeed,const FString& Exercise,bool InspectOnly)
 {
-    Active=false;Running=false;Debt=0;
+    Active=false;Disposable=false;Running=false;Debt=0;
     Folder=Directory;
     Seed=RunSeed;
     State={};State.Fleet=Fleet;
@@ -225,6 +225,19 @@ FString UWakeSession::InspectDraft()
 {
     return Start(Studio.Root/TEXT("Preview"),false,17,Studio.Text,true);
 }
+FString UWakeSession::Rehearse(TCHAR Preset)
+{
+    // Reuse definition loading and rules, bypass every branch read and write.
+    const auto Why=Start(Studio.Root/TEXT("Preview"),Preset=='D',17,Studio.Text,true);
+    if(!Why.IsEmpty())return Why;
+    Disposable=true;Active=true;Studio.Editing=false;
+    Notice=TEXT("Rehearsal. Use X to discard this run and return to the draft.");
+    if(Preset=='C'){State.Ships[0].Lost=true;Notice=TEXT("Prior loss. Request relief or defer.");}
+    if(Preset=='O'){State.Ships[1].Initial=0;Notice=TEXT("Relief depleted. Try assigning the lead ship.");}
+    if(Preset=='J'){State.Watching=false;Notice=TEXT("Lookout off. Resume lookout after assignment or risk an uncertain outcome.");}
+    return {};
+}
+
 FString UWakeSession::RunPublished(bool Fleet,const FString& Selection)
 {
     const FString Id=Wake::Read(Studio.Root/Selection);

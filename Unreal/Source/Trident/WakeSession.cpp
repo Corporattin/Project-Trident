@@ -169,7 +169,7 @@ FString UWakeSession::Apply(Station::State& S,TCHAR Key) const
             if(H.Lost||H.Fuel()<=W.Reserve)continue;
             Pacific::Weather Air;
             if(!Region.Coastal(Fix(H.Miles),T,Air))return TEXT("No weather here. Position preserved.");
-            if(S.Service&&(Air.Hs>4||Air.Wind.Size()>22))S.Service=0;
+            if(S.Service&&K!=1&&(Air.Hs>4||Air.Wind.Size()>22))S.Service=0;
             const double Destination=K==S.Unit?FMath::Max(0.,Goal-.85):
                 K==S.Wing?FMath::Max(0.,Goal-(S.Tight?1.25:1.55)):H.Free>S.Time?H.Miles:0.;
             const double Delta=Destination-H.Miles;
@@ -181,10 +181,14 @@ FString UWakeSession::Apply(Station::State& S,TCHAR Key) const
             H.Knots=FMath::Min(fabs(Delta)*3600/Dt,FMath::Max(0.,Limit));
             H.Miles+=FMath::Sign(Delta)*H.Knots*Dt/3600.;
             const double Power=H.Knots>0?FMath::Max(0.,(H.Knots-Set)/(1-Loss)):0.;
+            H.ThroughWater=FMath::Max(0.,H.Knots-Set);
+            H.AlongSet=Set;
+            if(H.Knots>0)H.Course=FMath::Fmod(360.+FMath::RadiansToDegrees(atan2(Axis.X,Axis.Y)),360.);
             H.Burn+=int64(H.Rate(Power,Air.Hs))*Dt;
             if(H.Fuel()<W.Reserve)return TEXT("Reserve threatened. Reduce speed or defer.");
         }
         S.Time+=Dt;
+        if(S.Time==S.Service&&(S.Ships[2].Fuel()<125000||S.Ships[0].Fuel()+25000>S.Ships[0].Capacity))S.Service=0;
         if(S.Time==S.Service){
             S.Ships[2].Supply-=25000LL*3600;S.Ships[0].Supply+=25000LL*3600;
             S.Service=0;S.Transferred=true;

@@ -2,6 +2,50 @@
 #include "WakeDesk.h"
 #include "WakeSession.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/FileHelper.h"
+
+TCHAR UWakeSession::Physical(TCHAR Action) const
+{
+    int At;
+    return Defaults().FindChar(Action,At)&&Bindings.IsValidIndex(At)?Bindings[At]:Action;
+}
+TCHAR UWakeSession::Logical(TCHAR Key) const
+{
+    int At;
+    return Bindings.FindChar(Key,At)?Defaults()[At]:Key;
+}
+void UWakeSession::RestoreKeys(const FString& Root)
+{
+    BindingPath=Root/TEXT("WatchKeys.txt");
+    const auto Keys=Wake::Read(BindingPath);
+    Bindings=Defaults();
+    if(Keys.Len()!=Bindings.Len())return;
+    for(TCHAR C:Bindings){int At;if(!Keys.FindChar(C,At))return;}
+    Bindings=Keys;
+}
+void UWakeSession::ChooseKey(TCHAR Action)
+{
+    if(Action=='X'){SelectedKey=0;Remapping=false;Notice=TEXT("Settings closed.");return;}
+    FString Next=Bindings;
+    if(Action=='Z')Next=Defaults();
+    else{
+        int A=0,B=0;
+        if(!Defaults().FindChar(Action,A))return;
+        if(!SelectedKey){SelectedKey=Action;Notice=TEXT("Choose the other action to swap shortcuts.");return;}
+        if(!Defaults().FindChar(SelectedKey,B))return;
+        Swap(Next[A],Next[B]);
+    }
+    SelectedKey=0;
+    const FString Temp=BindingPath+TEXT(".part");
+    auto& Files=IFileManager::Get();
+    if(!Files.MakeDirectory(*FPaths::GetPath(BindingPath),true)||
+        !FFileHelper::SaveStringToFile(Next,*Temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)||
+        Wake::Read(Temp)!=Next||!Files.Move(*BindingPath,*Temp,true,false,false,true)){
+        Notice=TEXT("Could not save keys. Check storage.");return;
+    }
+    Bindings=Next;
+    Notice=TEXT("Desk shortcuts saved. Choose two actions to swap again.");
+}
 
 void AStudyPawn::OpenWatch()
 {
@@ -9,6 +53,7 @@ void AStudyPawn::OpenWatch()
     Command={};
     Live=GetGameInstance()->GetSubsystem<UWakeSession>();
     Live->Active=false;
+    Live->RestoreKeys(LivePhase?TestRoot:FPaths::ProjectSavedDir());
     Live->Notice=TEXT("Choose your posting. Watches resume paused.");
     WatchMenu=CreateWidget<UWakeDesk>(CastChecked<APlayerController>(GetController()),UWakeDesk::StaticClass());
     WatchMenu->Captain=this;
@@ -18,7 +63,7 @@ void AStudyPawn::WatchInput()
 {
     auto* PC=Cast<APlayerController>(GetController());
     if(!PC||WatchMenu->Typing())return;
-    if(PC->WasInputKeyJustPressed(EKeys::F6)){WatchAction('G');return;}
+    if(PC->WasInputKeyJustPressed(EKeys::F6)){if(Live->Active)WatchAction('G');return;}
     if(PC->WasInputKeyJustPressed(EKeys::F7)){Contrast=!Contrast;WatchMenu->Refresh();return;}
     if(PC->WasInputKeyJustPressed(EKeys::F8)){Theatre.Steady=!Theatre.Steady;return;}
     if(OnBridge){
@@ -35,7 +80,8 @@ void AStudyPawn::WatchInput()
     for(const auto& K:{EKeys::One,EKeys::Two,EKeys::Three,EKeys::Six,EKeys::W,EKeys::S,EKeys::I,EKeys::SpaceBar,EKeys::O,EKeys::K,EKeys::Q,EKeys::J,EKeys::R,EKeys::Four,EKeys::Five,EKeys::X,EKeys::H,EKeys::A,EKeys::D,EKeys::N,
         EKeys::T,EKeys::E,EKeys::B,EKeys::V,EKeys::M,EKeys::F,EKeys::L,EKeys::C,EKeys::U,EKeys::Y,EKeys::Z,EKeys::P,EKeys::G}){
         if(PC->WasInputKeyJustPressed(K)){
-            WatchAction(K==EKeys::SpaceBar?' ':K==EKeys::One?'1':K==EKeys::Two?'2':K==EKeys::Three?'3':K==EKeys::Four?'4':K==EKeys::Five?'5':K==EKeys::Six?'6':K.GetFName().ToString()[0]);
+            const TCHAR Pressed=K==EKeys::SpaceBar?' ':K==EKeys::One?'1':K==EKeys::Two?'2':K==EKeys::Three?'3':K==EKeys::Four?'4':K==EKeys::Five?'5':K==EKeys::Six?'6':K.GetFName().ToString()[0];
+            WatchAction((Live->Active&&!OnBridge)||Live->Remapping?Live->Logical(Pressed):Pressed);
             return;
         }
     }
@@ -44,6 +90,7 @@ void AStudyPawn::WatchAction(TCHAR Key)
 {
     auto& L=*Live;
     auto& S=L.State;
+    if(L.Remapping){L.ChooseKey(Key);WatchMenu->Refresh();return;}
     if(L.OceanRun.Open){
         if(Key=='X')L.OceanRun.Open=false;
         if(Key=='E'||Key=='T')L.OceanRun.Jump(Key=='T');
@@ -64,6 +111,9 @@ void AStudyPawn::WatchAction(TCHAR Key)
                     return;
                 }
             }
+        }else if(Key=='R'){
+            L.Remapping=true;L.SelectedKey=0;
+            L.Notice=TEXT("Select two actions to swap desk shortcuts. Bridge and editor keys stay fixed.");
         }else if(Key=='6'){
             if(!L.OceanRun.Load((LivePhase?TestRoot:FPaths::ProjectSavedDir())/TEXT("Crossing"),LiveSeed))
                 L.Notice=L.OceanRun.Message;
@@ -120,9 +170,14 @@ void AStudyPawn::WatchAction(TCHAR Key)
                 const int Latest=S.Time+int(Miles*3600/(S.Speed*.75));
                 L.Notice=FString::Printf(TEXT("Preview   /   %s until %s. Direct run %.1f to %.1f h. Estimated %.1f t remaining at sustained power.%s"),
                     *L.Book.Ships[Key=='H'?0:1].Name,*L.Stamp(W.Release),(Earliest-S.Time)/3600.,(Latest-S.Time)/3600.,
-                    H.Fuel()/1000-Burn,L.Index()==0?TEXT(" Unavailable at the next opening."):TEXT(""));
+                    H.Fuel()/1000-Burn,L.Windows.IsValidIndex(L.Index()+1)&&W.Release>L.Windows[L.Index()+1].Open?TEXT(" Unavailable at the next opening."):TEXT(""));
             }
         }
+        WatchMenu->Refresh();return;
+    }
+    if(Key=='X'&&L.Disposable){
+        L.Disposable=L.Active=false;L.Studio.Editing=true;
+        L.Studio.Message=TEXT("Rehearsal discarded. Draft and published watches unchanged.");
         WatchMenu->Refresh();return;
     }
     if(Key=='X'){L.Active=false;L.Notice=TEXT("Watch saved. Choose either posting to resume.");}
@@ -132,18 +187,20 @@ void AStudyPawn::WatchAction(TCHAR Key)
         OnBridge=!OnBridge;
         if(OnBridge){
             Theatre.Local=true;Theatre.Orbit=165;Theatre.Range=190;Theatre.Pitch=7;
-            WatchMenu->SetVisibility(ESlateVisibility::Collapsed);
+            WatchMenu->DisplayBridge(true);
         }
     }else if(Key){
         const bool Pending=S.HandoffDue!=0;
+        const bool Servicing=S.Service!=0;
         const auto Why=L.Command(Key);
-        L.Notice=Why.IsEmpty()?TEXT("Saved. Time is paused."):Why;
+        L.Notice=Why.IsEmpty()?(L.Disposable?TEXT("Rehearsal paused. No writes."):TEXT("Saved. Time is paused.")):Why;
+        if(Servicing&&!S.Service&&!S.Transferred&&Key!='C')L.Notice=TEXT("Transfer interrupted by conditions or stock. Neither ship received a credit.");
         if(Pending&&!S.HandoffDue)L.Notice=S.LastHandoff==S.Time?TEXT("Acknowledged. Previous escort returning."):
             TEXT("Receiving unit could not confirm. Original escort retains watch.");
     }else L.Notice=TEXT("Cancelled. Nothing changed.");
     if(OnBridge&&S.Unit>=0){Theatre.Hour=L.Hour(S.Time);LocalView();}
     else if(Theatre.Local){
-        OnBridge=false;LeaveLocal();WatchMenu->SetVisibility(ESlateVisibility::Visible);
+        OnBridge=false;LeaveLocal();WatchMenu->DisplayBridge(false);
     }
     WatchMenu->Refresh();
 }

@@ -9,16 +9,28 @@
 
 void AStudyPawn::LiveStep()
 {
+    const bool Measure=FParse::Param(FCommandLine::Get(),TEXT("WatchMeasure"));
+    if(Measure){
+        const double Now=FPlatformTime::Seconds();
+        if(LastWatchFrame>0){
+            FrameRows+=FString::Printf(TEXT("%d,%d,%d,%.5f,%.2f\n"),Step-1,int(OnBridge),Live->State.Time,
+                (Now-LastWatchFrame)*1000,FPlatformMemory::GetStats().UsedPhysical/1048576.);
+        }else FrameRows=TEXT("step,bridge,sim,ms,rss_mib\n");
+        LastWatchFrame=Now;
+    }
     if(FScreenshotRequest::IsScreenshotRequested())return;
     if(HoldFrames){
         if(OnBridge)LocalView();
-        FScreenshotRequest::RequestScreenshot(TestRoot/FString::Printf(TEXT("Watch%d-%03d.png"),LivePhase,WatchFrame++),true,false);
+        if(!Measure)FScreenshotRequest::RequestScreenshot(TestRoot/FString::Printf(TEXT("Watch%d-%03d.png"),LivePhase,WatchFrame++),true,false);
         --HoldFrames;return;
     }
     auto& L=*Live;
     const auto& S=L.State;
     auto Finish=[&](){
         const FString Result=FString::Printf(TEXT("WATCH journey passed phase %d"),LivePhase);
+        if(Measure&&!FFileHelper::SaveStringToFile(FrameRows,*(TestRoot/FString::Printf(TEXT("Timing%d.csv"),LivePhase)))){
+            FPlatformMisc::RequestExitWithStatus(false,1);return;
+        }
         const bool Saved=FFileHelper::SaveStringToFile(Result,*(TestRoot/FString::Printf(TEXT("Phase%d.ok"),LivePhase)));
         FPlatformMisc::RequestExitWithStatus(false,Saved?0:1);
     };
@@ -46,19 +58,41 @@ void AStudyPawn::LiveStep()
         const auto First=D.Revision;
         if(!Check(D.Change(3,TEXT("Other title")).IsEmpty()&&!D.Publish().IsEmpty()&&
             D.Travel(false).IsEmpty()&&Wake::Read(D.Root/TEXT("Active.txt"))==First))return;
+        for(TCHAR Preset:{'C','O','J','H','D'}){
+            if(!Check(L.Rehearse(Preset).IsEmpty()&&L.Disposable&&S.Fleet==(Preset=='D')))return;
+            if(Preset=='C'&&!Check(!L.Command('H').IsEmpty()))return;
+            if(Preset=='O'&&!Check(!L.Command('A').IsEmpty()))return;
+            if(!Check(L.Command(Preset=='C'?'A':'H').IsEmpty()&&L.Command('E').IsEmpty()
+                &&!FPaths::FileExists(L.Slot(2))&&!FPaths::FileExists(L.Slot(3))))return;
+            if(Preset=='J'&&!Check(S.Results.size()==1&&!S.Results.front().Confirmed))return;
+        }
+        if(!Check(D.Text==Original&&Wake::Read(D.Root/TEXT("Active.txt"))==First))return;
         const auto H=D.Value(8);
         if(!Check(D.Change(8,D.Value(10)).IsEmpty()&&D.Change(10,H).IsEmpty()&&D.Change(2,TEXT("2")).IsEmpty()))return;
         if(!Check(D.Change(D.Count(),TEXT("third|Recovery|42016|129600|144000|154800|1800|200|0")).IsEmpty()))return;
+        auto& Files=IFileManager::Get();
+        const auto Staged=D.Root/TEXT("Active.txt.part");
+        if(!Check(Files.MakeDirectory(*Staged,true)&&!D.Publish().IsEmpty()&&Wake::Read(D.Root/TEXT("Active.txt"))==First
+            &&Files.DeleteDirectory(*Staged,false,false)))return;
         if(!Check(L.InspectDraft().IsEmpty()&&D.Publish().IsEmpty()&&D.Revision!=First))return;
         if(!Check(L.RunPublished(true,TEXT("Active.txt")).IsEmpty()&&L.Windows.Num()==3&&L.Book.Ships[0].Id==TEXT("swift")))return;
         for(int K=0;K<6&&!L.Done();++K)if(!Check(L.Command('E').IsEmpty()))return;
         if(!Check(L.Done()&&S.Results.size()==3&&L.RunPublished(false,TEXT("Rollback.txt")).IsEmpty()&&L.Windows.Num()==2))return;
         FString Bad;
         if(!Check(!D.ReadPublished(TEXT("../bad"),Bad).IsEmpty()))return;
+        if(!Check(FFileHelper::SaveStringToFile(TEXT("Trident-1 truncated\ninvalid"),*(D.Root/TEXT("Import.trident")))
+            &&!D.ReadPublished({},Bad).IsEmpty()&&Wake::Read(D.Root/TEXT("Active.txt"))==D.Revision))return;
+        Wake::Definition Wrong;FString Config;
+        if(!Check(!D.Validate(Original.Replace(TEXT("orra.1"),TEXT("missing.2")),Wrong,Config).IsEmpty()))return;
         UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
         Finish();return;
     }
     if(!Step&&LivePhase==7){
+        WatchAction('R');WatchAction('H');WatchAction('E');
+        L.RestoreKeys(TestRoot);
+        if(!Check(L.Remapping&&L.Logical('E')=='H'&&L.Physical('H')=='E'))return;
+        WatchAction('Z');WatchAction('X');
+        if(!Check(!L.Remapping&&L.Bindings==L.Defaults()))return;
         const auto Root=TestRoot/TEXT("Faults");
         if(!Check(L.Start(Root,false,LiveSeed).IsEmpty()))return;
         if(!Check(S.Claims(L.Windows[0])==2&&S.Latest(L.Windows[0],S.Time)<0))return;
@@ -102,6 +136,11 @@ void AStudyPawn::LiveStep()
             if(!Check(!L.Advance(3600)&&S.Time==300))return;
         }
         if(!Check(L.Start(Root,true,LiveSeed).IsEmpty()))return;
+        auto Thin=S;
+        if(!Check(L.Apply(Thin,'E').IsEmpty()&&Thin.Results.size()==1))return;
+        Thin.Ships[2].Initial=125000LL*3600+Thin.Ships[2].Burn;
+        if(!Check(L.Apply(Thin,'F').IsEmpty()&&L.Apply(Thin,'E').IsEmpty()&&!Thin.Transferred&&
+           !Thin.Service&&Thin.Ships[2].Supply==0&&Thin.Ships[0].Supply==0))return;
         auto Team=S;
         if(!Check(L.Apply(Team,'H').IsEmpty()&&L.Apply(Team,'J').IsEmpty()&&Team.Wing==1&&
             !L.Apply(Team,'A').IsEmpty()&&L.Apply(Team,'R').IsEmpty()))return;
@@ -159,12 +198,24 @@ void AStudyPawn::LiveStep()
         Station::Hull H;H.Free=108000;
         for(int T:{107999,108000,108001})if(!Check(H.Available(T,0)==(T>=108000)))return;
     }
-    const TCHAR* Keys=LivePhase>=12&&LivePhase<=17?TEXT(" 6E"):LivePhase==18?TEXT(" 6EEEEEEEE"):LivePhase==1?TEXT(" 1DAYET"):LivePhase==2?TEXT(" 1EBMVTMEFYNEEAHYEBE"):LivePhase==3?TEXT(" 2HYLEEAYLE"):
+    const bool Pointer=LivePhase==19||LivePhase==20;
+    const TCHAR* Keys=LivePhase==21?TEXT(" WFP1HYREEAYEEBE"):LivePhase==22?TEXT(" 1PGHYETGPMVTM"):LivePhase==19?TEXT(" 1HYREEAYEEBE"):LivePhase==20?TEXT(" 2AYEBEEHYEBE"):LivePhase>=12&&LivePhase<=17?TEXT(" 6E"):LivePhase==18?TEXT(" 6EEEEEEEE"):LivePhase==1?TEXT(" 1DAYET"):LivePhase==2?TEXT(" 1EBMVTMEFYNEEAHYEBE"):LivePhase==3?TEXT(" 2HYLEEAYLE"):
         LivePhase==5?TEXT(" 2AYEBMVTMEFYNEEAHYEBE"):
         LivePhase==6?TEXT(" 1NNNAYEHYULEEAYEBEBE"):
         LivePhase==8?TEXT(" WTNNSVP1HYREEAYEEBE"):LivePhase==10?TEXT(" WFP2AYEBEEHYEBE"):TEXT("");
     const int Count=FCString::Strlen(Keys);
-    if(Step>=Count&&LivePhase>=12){
+    if(Step>=Count&&Pointer){
+        if(!Check(L.Active&&L.Done()&&S.Results.size()==2&&S.Fleet==(LivePhase==20)&&
+            S.Results[0].Unit==(LivePhase==19?0:1)&&S.Results[1].Unit==(LivePhase==19?1:0)))return;
+        UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
+        Finish();return;
+    }
+    if(Step>=Count&&LivePhase==22){
+        if(!Check(L.Active&&!LargePrint&&!ShowHelp&&!OnBridge&&S.Unit==0&&S.Speed==22))return;
+        UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
+        Finish();return;
+    }
+    if(Step>=Count&&LivePhase>=12&&LivePhase<=18){
         auto& D=L.OceanRun;
         const int Event=LivePhase==18?8:LivePhase-11;
         if(!Check(D.Open&&D.Ship.Leg==Event/4&&D.Ship.Mark==FMath::Min(2,Event%4)&&
@@ -173,7 +224,7 @@ void AStudyPawn::LiveStep()
         Finish();return;
     }
     if(Step>=Count){
-        if(!Check(L.Active&&(((LivePhase==8||LivePhase==10)&&L.Done()&&L.Book.Id==TEXT("harbour-light")&&S.Results.size()==2)
+        if(!Check(L.Active&&(((LivePhase==8||LivePhase==10||LivePhase==21)&&L.Done()&&L.Book.Id==TEXT("harbour-light")&&S.Results.size()==2)
            ||(LivePhase==5&&L.Done()&&S.Results[0].Escorted&&S.Results[1].Escorted&&S.Results[1].Unit==0)
            ||(LivePhase==6&&L.Done()&&!S.Results[0].Confirmed&&S.Results[0].Unresolved==240&&S.Results[1].Unit==1)
            ||(LivePhase==1&&S.Unit==1&&S.Time==1200)||
@@ -184,14 +235,18 @@ void AStudyPawn::LiveStep()
     }
     const int Before=S.Time;
     if(LivePhase==8&&Step==5)WatchMenu->SetField(TEXT("The night convoy"));
-    if(Step){
+    if(Step&&Pointer){
+        if(!Check(WatchMenu->PointerTest(Keys[Step])))return;
+    }else if(Step){
         auto* PC=CastChecked<APlayerController>(GetController());
         const FKey K=Keys[Step]=='6'?EKeys::Six:Keys[Step]=='1'?EKeys::One:Keys[Step]=='2'?EKeys::Two:FKey(FName(*FString::Chr(Keys[Step])));
         if(!ReadyAt){
             PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,IE_Pressed,1));
             ReadyAt=1;return;
         }
+        const double Started=FPlatformTime::Seconds();
         WatchInput();
+        if(Measure)UE_LOG(LogTemp,Display,TEXT("WATCH input step=%d key=%c ms=%.5f"),Step,Keys[Step],1000*(FPlatformTime::Seconds()-Started));
         PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,IE_Released,0));
         ReadyAt=0;
     }
@@ -201,12 +256,13 @@ void AStudyPawn::LiveStep()
     if(LivePhase==2&&Step==4&&!Check(OnBridge&&S.Accepted))return;
     if(LivePhase==2&&Step==14&&!Check(S.Unit<0&&!Confirm&&L.Notice.Contains(TEXT("committed"))))return;
     if(LivePhase==8&&Step==8&&!Check(L.Active&&L.Book.Id==TEXT("harbour-light")&&L.ExerciseTitle==TEXT("The night convoy")))return;
+    if(LivePhase==21&&Step==4&&!Check(L.Active&&L.ExerciseTitle==TEXT("The night convoy")&&!S.Fleet))return;
     if(LivePhase==10&&Step==4&&!Check(L.Active&&L.ExerciseTitle==TEXT("The night convoy")&&S.Fleet))return;
     if(Step==1&&LivePhase<11&&LivePhase!=8&&LivePhase!=10&&!Check(L.Active&&(LivePhase!=2||(S.Unit==1&&S.Time==1200))))return;
     if(LivePhase==1&&Step==2&&!Check(!Confirm&&L.Generation==1&&S.Unit<0&&L.Notice.Contains(TEXT("Career"))))return;
     if(LivePhase==1&&Step==4&&!Check(S.Answer==900&&S.Unit<0))return;
     UE_LOG(LogTemp,Display,TEXT("WATCH phase %d step %d t=%d gen=%d unit=%d reports=%d %s"),LivePhase,Step,S.Time,L.Generation,S.Unit,int(S.Reports.size()),*L.Notice);
-    HoldFrames=FParse::Param(FCommandLine::Get(),TEXT("WatchRecord"))?17:0;
-    FScreenshotRequest::RequestScreenshot(TestRoot/FString::Printf(TEXT("Watch%d-%03d.png"),LivePhase,WatchFrame++),true,false);
+    HoldFrames=Measure?24:FParse::Param(FCommandLine::Get(),TEXT("WatchRecord"))?17:0;
+    if(!Measure)FScreenshotRequest::RequestScreenshot(TestRoot/FString::Printf(TEXT("Watch%d-%03d.png"),LivePhase,WatchFrame++),true,false);
     ++Step;
 }

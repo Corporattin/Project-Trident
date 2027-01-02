@@ -13,7 +13,8 @@ FString Voyage::Receipt() const
 
 void Voyage::Advance(int Seconds,int Limit,bool Stop)
 {
-    const int Target=FMath::Min3(Time+Seconds,Limit,End);
+    if(Seconds<=0||Time>=End)return;
+    const int Target=FMath::Min(Time+FMath::Min(Seconds,End-Time),Limit);
     while(Time<Target){
         ++Time;
         const double P=Time*(2*UE_PI/172800.)+Seed*.1;
@@ -72,7 +73,9 @@ bool Desk::Load(const FString& Folder,int Seed)
         Message=TEXT("Passage checkpoint incompatible. Restore the original file or seed.");
         TArray<FString> Parts;Prior.ParseIntoArray(Parts,TEXT("|"));
         if(Parts.Num()!=16)return false;
-        Ship.Advance(FCString::Atoi(*Parts[2]));
+        int Elapsed=0;
+        if(!LexTryParseString(Elapsed,*Parts[2])||Elapsed<0||Elapsed>Voyage::End)return false;
+        Ship.Advance(Elapsed);
         if(Ship.Receipt()!=Prior)return false;
     }
     Open=true;Message=TEXT("Paused. Each jump saves. East station occupied for two hours on arrival.");
@@ -106,6 +109,25 @@ void Desk::Jump(bool Hour)
 
 bool Desk::Verify() const
 {
+    Desk Test=*this;
+    Test.Ship=Voyage();
+    Test.Ship.Seed=Ship.Seed;
+    for(int Leg=0;Leg<2;++Leg){
+        Test.Ship.Advance(Voyage::End,Voyage::End,true);
+        const auto A=Test.Position();
+        Test.Ship.Advance(Voyage::End,Voyage::End,true);
+        const auto B=Test.Position();
+        const double East=Leg?-1.:1.;
+        if(FMath::Abs(A.X*East-179.9)>.0001||FMath::Abs(B.X*East+179.9)>.0001||
+            FMath::Abs(A.Y-B.Y)>.0001||FMath::Abs(A.Z-B.Z)>.2)return false;
+        Test.Ship.Advance(Voyage::End,Voyage::End,true);
+        const int Release=Test.Ship.Until;
+        const auto Loaded=Test.Ship.Loaded;
+        Test.Ship.Advance(Release-Test.Ship.Time-1);
+        if(Test.Ship.Loaded!=Loaded||Release<=0)return false;
+        Test.Ship.Advance(1);
+        if(Test.Ship.Loaded<=Loaded||Test.Ship.Leg!=Leg+1||Test.Ship.Until)return false;
+    }
     Voyage Reference;
     for(int Batch:{1,60,7200}){
         const double Start=FPlatformTime::Seconds();

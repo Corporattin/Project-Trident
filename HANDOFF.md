@@ -1,5 +1,7 @@
 # Coastal Watch | alpha handoff
 
+See [Unreal campaign release evidence and remaining U5 gates](Unreal/Readiness.md). The live watches, bounded Orra workshop and synthetic Pacific line are playable development slices. Full U4 acceptance remains open.
+
 ## U4.4 live watch development
 
 [Survey.cmd](Unreal/Survey.cmd) opens the two-role watch menu. See [LiveWatch](Unreal/LiveWatch.md) and [test evidence](Unreal/WatchEvidence.md). Opening a legacy copy never converts scripted outcomes into visual reports. The earlier bridge and survey remain under training. U4.4 acceptance is still open.
