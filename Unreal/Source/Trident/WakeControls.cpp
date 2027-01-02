@@ -32,10 +32,10 @@ void AStudyPawn::WatchInput()
         if(PC->WasInputKeyJustPressed(EKeys::Right))Theatre.Orbit+=15;
         LocalView();
     }
-    for(const auto& K:{EKeys::One,EKeys::Two,EKeys::Three,EKeys::W,EKeys::S,EKeys::I,EKeys::SpaceBar,EKeys::O,EKeys::K,EKeys::Q,EKeys::J,EKeys::R,EKeys::Four,EKeys::Five,EKeys::X,EKeys::H,EKeys::A,EKeys::D,EKeys::N,
+    for(const auto& K:{EKeys::One,EKeys::Two,EKeys::Three,EKeys::Six,EKeys::W,EKeys::S,EKeys::I,EKeys::SpaceBar,EKeys::O,EKeys::K,EKeys::Q,EKeys::J,EKeys::R,EKeys::Four,EKeys::Five,EKeys::X,EKeys::H,EKeys::A,EKeys::D,EKeys::N,
         EKeys::T,EKeys::E,EKeys::B,EKeys::V,EKeys::M,EKeys::F,EKeys::L,EKeys::C,EKeys::U,EKeys::Y,EKeys::Z,EKeys::P,EKeys::G}){
         if(PC->WasInputKeyJustPressed(K)){
-            WatchAction(K==EKeys::SpaceBar?' ':K==EKeys::One?'1':K==EKeys::Two?'2':K==EKeys::Three?'3':K==EKeys::Four?'4':K==EKeys::Five?'5':K.GetFName().ToString()[0]);
+            WatchAction(K==EKeys::SpaceBar?' ':K==EKeys::One?'1':K==EKeys::Two?'2':K==EKeys::Three?'3':K==EKeys::Four?'4':K==EKeys::Five?'5':K==EKeys::Six?'6':K.GetFName().ToString()[0]);
             return;
         }
     }
@@ -44,6 +44,11 @@ void AStudyPawn::WatchAction(TCHAR Key)
 {
     auto& L=*Live;
     auto& S=L.State;
+    if(L.OceanRun.Open){
+        if(Key=='X')L.OceanRun.Open=false;
+        if(Key=='E'||Key=='T')L.OceanRun.Jump(Key=='T');
+        WatchMenu->Refresh();return;
+    }
     if(L.Studio.Editing){WatchMenu->Edit(Key);return;}
     if(!L.Active){
         const FString Root=LivePhase?(LivePhase>=5?TestRoot/FString::FromInt(LivePhase):TestRoot):
@@ -59,6 +64,9 @@ void AStudyPawn::WatchAction(TCHAR Key)
                     return;
                 }
             }
+        }else if(Key=='6'){
+            if(!L.OceanRun.Load((LivePhase?TestRoot:FPaths::ProjectSavedDir())/TEXT("Crossing"),LiveSeed))
+                L.Notice=L.OceanRun.Message;
         }else if(Key=='W'){
             L.Studio.Root=(LivePhase?TestRoot:FPaths::ProjectSavedDir())/TEXT("Workshop");
             L.Studio.Editing=true;

@@ -33,7 +33,13 @@ foreach($phase in $Scenario){
     $options=$base+@("-LivePhase=$phase","-WatchRun=$run","-WatchSeed=$Seed",'-NoLiveCoding','-NoP4','-unattended','-NoSound','-NoSplash','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoScreenMessages',"-abslog=`"$log`"")
     $options -join ' ' | Set-Content "$out/phase$phase.txt"
     $p=Start-Process -FilePath $editor -ArgumentList $options -WindowStyle Hidden -PassThru
-    if(!$p.WaitForExit(180000)){$p.Kill();throw "Watch phase $phase timed out"}
+    if(!$p.WaitForExit($(if($Record){900000}else{180000}))){$p.Kill();throw "Watch phase $phase timed out"}
+    if($Package -and $editor -match 'Shipping'){
+        $marker="$out/Profile/Saved/Tests/Watch/$run/Phase$phase.ok"
+        if($p.ExitCode -or !(Test-Path $marker) -or (Get-Content $marker -Raw) -ne "WATCH journey passed phase $phase"){throw "Missing Shipping success $marker"}
+        Write-Output "Passed Shipping phase $phase"
+        continue
+    }
     if($p.ExitCode -or !(Select-String -LiteralPath $log -SimpleMatch "WATCH journey passed phase $phase") -or
        (Select-String -LiteralPath $log -Pattern 'Log\w+: Error:|Fatal error:|Ensure condition failed')){throw "Check $log"}
     Write-Output "Passed phase $phase"

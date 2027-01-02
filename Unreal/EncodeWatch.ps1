@@ -1,10 +1,10 @@
-param([Parameter(Mandatory)][string]$Folder)
+param([Parameter(Mandatory)][string]$Folder,[ValidateSet("Career","Theatre","Creator","Passage")][string[]]$Roles=@("Career","Theatre"))
 $ErrorActionPreference='Stop'
 $Folder=(Resolve-Path -LiteralPath $Folder).Path
 $ffmpeg=python -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())'
 if($LASTEXITCODE){throw 'Cannot locate ffmpeg'}
-foreach($role in 'Career','Theatre'){
-    $phases=if($role -eq 'Career'){1,2}else{5}
+foreach($role in $Roles){
+    $phases=if($role -eq 'Career'){1,2}elseif($role -eq 'Creator'){8}elseif($role -eq 'Passage'){18}else{5}
     $inputOptions=@()
     $count=0
     foreach($phase in $phases){

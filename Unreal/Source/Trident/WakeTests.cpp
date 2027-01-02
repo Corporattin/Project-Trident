@@ -17,6 +17,11 @@ void AStudyPawn::LiveStep()
     }
     auto& L=*Live;
     const auto& S=L.State;
+    auto Finish=[&](){
+        const FString Result=FString::Printf(TEXT("WATCH journey passed phase %d"),LivePhase);
+        const bool Saved=FFileHelper::SaveStringToFile(Result,*(TestRoot/FString::Printf(TEXT("Phase%d.ok"),LivePhase)));
+        FPlatformMisc::RequestExitWithStatus(false,Saved?0:1);
+    };
     auto Check=[&](bool Pass,std::source_location Where=std::source_location::current()){
         if(!Pass){
             UE_LOG(LogTemp,Error,TEXT("WATCH divergence line %d phase %d step %d t=%d action=%s notice=%s"),int(Where.line()),LivePhase,Step,S.Time,*L.Journal,*L.Notice);
@@ -24,6 +29,11 @@ void AStudyPawn::LiveStep()
         }
         return Pass;
     };
+    if(!Step&&LivePhase==11){
+        if(!Check(L.OceanRun.Load(TestRoot/TEXT("Checks"),LiveSeed)&&L.OceanRun.Verify()))return;
+        UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
+        Finish();return;
+    }
     if(!Step&&LivePhase==9){
         auto& D=L.Studio;
         D.Root=TestRoot/TEXT("AuthorChecks");
@@ -46,7 +56,7 @@ void AStudyPawn::LiveStep()
         FString Bad;
         if(!Check(!D.ReadPublished(TEXT("../bad"),Bad).IsEmpty()))return;
         UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
-        FPlatformMisc::RequestExit(false);return;
+        Finish();return;
     }
     if(!Step&&LivePhase==7){
         const auto Root=TestRoot/TEXT("Faults");
@@ -119,7 +129,7 @@ void AStudyPawn::LiveStep()
         if(!Check(L.Apply(Single,'E').IsEmpty()&&Single.Ships[0].Burn==Team.Ships[0].Burn&&
             Single.Results[0].Age==Team.Results[0].Age&&Single.Ships[1].Burn<Team.Ships[1].Burn))return;
         UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
-        FPlatformMisc::RequestExit(false);return;
+        Finish();return;
     }
     if(!Step&&LivePhase==4){
         WatchAction('4');
@@ -137,7 +147,7 @@ void AStudyPawn::LiveStep()
                 &&Copy.Generation==L.Legacy.Generation+1&&Wake::Read(L.Legacy.Slot(L.Legacy.Generation))==Original))return;
         }
         UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
-        FPlatformMisc::RequestExit(false);return;
+        Finish();return;
     }
     if(!Step){
         for(int Limit:{1800,3600})for(int Offset:{-1,0,1}){
@@ -149,11 +159,19 @@ void AStudyPawn::LiveStep()
         Station::Hull H;H.Free=108000;
         for(int T:{107999,108000,108001})if(!Check(H.Available(T,0)==(T>=108000)))return;
     }
-    const TCHAR* Keys=LivePhase==1?TEXT(" 1DAYET"):LivePhase==2?TEXT(" 1EBMVTMEFYNEEAHYEBE"):LivePhase==3?TEXT(" 2HYLEEAYLE"):
+    const TCHAR* Keys=LivePhase>=12&&LivePhase<=17?TEXT(" 6E"):LivePhase==18?TEXT(" 6EEEEEEEE"):LivePhase==1?TEXT(" 1DAYET"):LivePhase==2?TEXT(" 1EBMVTMEFYNEEAHYEBE"):LivePhase==3?TEXT(" 2HYLEEAYLE"):
         LivePhase==5?TEXT(" 2AYEBMVTMEFYNEEAHYEBE"):
         LivePhase==6?TEXT(" 1NNNAYEHYULEEAYEBEBE"):
         LivePhase==8?TEXT(" WTNNSVP1HYREEAYEEBE"):LivePhase==10?TEXT(" WFP2AYEBEEHYEBE"):TEXT("");
     const int Count=FCString::Strlen(Keys);
+    if(Step>=Count&&LivePhase>=12){
+        auto& D=L.OceanRun;
+        const int Event=LivePhase==18?8:LivePhase-11;
+        if(!Check(D.Open&&D.Ship.Leg==Event/4&&D.Ship.Mark==FMath::Min(2,Event%4)&&
+           (D.Ship.Until>0)==(Event%4==3)&&D.Prior==D.Ship.Receipt()))return;
+        UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d lon=%.7f %s"),LivePhase,D.Position().X,*D.Prior);
+        Finish();return;
+    }
     if(Step>=Count){
         if(!Check(L.Active&&(((LivePhase==8||LivePhase==10)&&L.Done()&&L.Book.Id==TEXT("harbour-light")&&S.Results.size()==2)
            ||(LivePhase==5&&L.Done()&&S.Results[0].Escorted&&S.Results[1].Escorted&&S.Results[1].Unit==0)
@@ -162,13 +180,13 @@ void AStudyPawn::LiveStep()
            (LivePhase==2&&L.Done()&&S.Transferred&&S.Results[0].Escorted&&S.Results[1].Escorted
                 &&S.Results[0].Unit==1&&S.Results[1].Unit==0&&S.Ships[0].Supply+S.Ships[2].Supply==0)||(LivePhase==3&&L.Done()&&!S.Results[0].Confirmed&&!S.Results[1].Confirmed))))return;
         UE_LOG(LogTemp,Display,TEXT("WATCH journey passed phase %d"),LivePhase);
-        FPlatformMisc::RequestExit(false);return;
+        Finish();return;
     }
     const int Before=S.Time;
     if(LivePhase==8&&Step==5)WatchMenu->SetField(TEXT("The night convoy"));
     if(Step){
         auto* PC=CastChecked<APlayerController>(GetController());
-        const FKey K=Keys[Step]=='1'?EKeys::One:Keys[Step]=='2'?EKeys::Two:FKey(FName(*FString::Chr(Keys[Step])));
+        const FKey K=Keys[Step]=='6'?EKeys::Six:Keys[Step]=='1'?EKeys::One:Keys[Step]=='2'?EKeys::Two:FKey(FName(*FString::Chr(Keys[Step])));
         if(!ReadyAt){
             PC->InputKey(FInputKeyEventArgs::CreateSimulated(K,IE_Pressed,1));
             ReadyAt=1;return;
@@ -184,7 +202,7 @@ void AStudyPawn::LiveStep()
     if(LivePhase==2&&Step==14&&!Check(S.Unit<0&&!Confirm&&L.Notice.Contains(TEXT("committed"))))return;
     if(LivePhase==8&&Step==8&&!Check(L.Active&&L.Book.Id==TEXT("harbour-light")&&L.ExerciseTitle==TEXT("The night convoy")))return;
     if(LivePhase==10&&Step==4&&!Check(L.Active&&L.ExerciseTitle==TEXT("The night convoy")&&S.Fleet))return;
-    if(Step==1&&LivePhase!=8&&LivePhase!=10&&!Check(L.Active&&(LivePhase!=2||(S.Unit==1&&S.Time==1200))))return;
+    if(Step==1&&LivePhase<11&&LivePhase!=8&&LivePhase!=10&&!Check(L.Active&&(LivePhase!=2||(S.Unit==1&&S.Time==1200))))return;
     if(LivePhase==1&&Step==2&&!Check(!Confirm&&L.Generation==1&&S.Unit<0&&L.Notice.Contains(TEXT("Career"))))return;
     if(LivePhase==1&&Step==4&&!Check(S.Answer==900&&S.Unit<0))return;
     UE_LOG(LogTemp,Display,TEXT("WATCH phase %d step %d t=%d gen=%d unit=%d reports=%d %s"),LivePhase,Step,S.Time,L.Generation,S.Unit,int(S.Reports.size()),*L.Notice);

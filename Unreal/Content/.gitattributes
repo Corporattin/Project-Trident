@@ -7,3 +7,4 @@ Campaigns/Orra.pack text eol=lf
 Campaigns/Orra.csv text eol=lf
 *.z binary
 *.f32 binary
+Campaigns/Seam.csv text eol=lf

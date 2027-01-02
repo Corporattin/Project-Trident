@@ -4,6 +4,7 @@
 #include "Campaign.h"
 #include "Workshop.h"
 #include "Station.h"
+#include "Crossing.h"
 #include "WakeSession.generated.h"
 
 UCLASS()
@@ -14,6 +15,7 @@ public:
     Station::State State;
     Wake::Definition Book;
     Wake::Workshop Studio;
+    Passage::Desk OceanRun;
     FString ExerciseTitle;
     FString InspectDraft();
     FString RunPublished(bool Fleet,const FString& Selection);

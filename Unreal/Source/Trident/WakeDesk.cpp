@@ -58,6 +58,26 @@ void UWakeDesk::Refresh()
               .ColorAndOpacity(FLinearColor::White).AutoWrapText(true)
               .Font(FCoreStyle::GetDefaultFontStyle("Bold",14+Scale))]];
     };
+    if(L.OceanRun.Open){
+        const auto& D=L.OceanRun;
+        const auto& V=D.Ship;
+        const auto Point=D.Position();
+        const auto UTC=FDateTime(2017,10,6)+FTimespan::FromSeconds(V.Time);
+        const auto Local=UTC+FTimespan::FromHours(FMath::RoundToInt(Point.X/15));
+        Label(TEXT("PACIFIC    /    STRATEGIC ONLY     +     SYNTHETIC WEATHER 01"),14,Teal);
+        Label(FString::Printf(TEXT("Northlight     /     %s     /     leg %02d"),V.Leg%2?TEXT("Westbound"):TEXT("Eastbound"),V.Leg+1),24,Paper);
+        Label(UTC.ToString(TEXT("%Y-%m-%d %H:%M:%S UTC"))+Local.ToString(TEXT("     /     %d %b %H:%M ship time")),15,Teal);
+        Label(FString::Printf(TEXT("%.5f N    %.5f %s     /     track %.2f deg    /    %.1f of 1927.3 km"),
+            Point.Y,FMath::Abs(Point.X),Point.X<0?TEXT("W"):TEXT("E"),Point.Z,V.Mm/1e6),16,Paper);
+        Label(FString::Printf(TEXT("Wind %.1f m/s    Waves %.2f m    Visibility %.1f km    Current %+.2f m/s east"),
+            V.Wind,V.Wave,V.Visibility,V.Current),14,Paper);
+        Label(FString::Printf(TEXT("Fuel %.2f t    /    Received %.2f t    /    %d services complete"),V.Fuel/1e6,V.Loaded/1e6,V.Leg),15,Paper);
+        if(V.Until)Label(FString::Printf(TEXT("Offshore service %02d    /    release in %d min"),V.Leg+1,(V.Until-V.Time+59)/60),15,Amber);
+        Label(D.Message,14,Amber);
+        Line();Button('E',TEXT("Next event"));Button('T',TEXT("One hour"));Button('X',TEXT("Menu"));
+        Label(TEXT("170 E    /    Date line    /    170 W      NOAA ETOPO 2022 relief. No local navigation."),13,Teal);
+        return;
+    }
     Label(TEXT("TRIDENT      /      ORRA     •     NORTHWEST PACIFIC                                    FICTIONAL EXERCISE"),14,Teal);
     if(L.Studio.Editing){
         auto& Draft=L.Studio;
@@ -112,6 +132,7 @@ void UWakeDesk::Refresh()
         }
         Line();Button('4',TEXT("Inspect Career archive"));Button('5',TEXT("Inspect Theatre archive"));
         Line();Button('1',TEXT("Career  /  start or continue"));Button('2',TEXT("Theatre  /  start or continue"));
+        Line();Button('6',TEXT("Northlight   /   30 days of synthetic Pacific weather"));
         Line();Button('W',TEXT("Create exercise"));Button('3',TEXT("Training and legacy saves"));Button('X',TEXT("Caribbean bridge"));
         Label(TEXT("Each role keeps a separate watch. Legacy J files remain in training with scripted outcomes."),14,Paper);
         return;
